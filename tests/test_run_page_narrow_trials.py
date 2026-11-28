@@ -288,9 +288,11 @@ _FOLLOW_ON_BOXES = """(td) => {
 @pytest.mark.parametrize("width", [320, 390])
 def test_in_a_browser_the_follow_on_stays_in_the_value_column(chromium, tmp_path, width):
     page = _open_g1(chromium, tmp_path, width)
-    cell = page.locator("section.trials table.failed td").filter(
-        has=page.locator("span.muted", has_text="then touched the left wall")
-    ).first
+    cell = (
+        page.locator("section.trials table.failed td")
+        .filter(has=page.locator("span.muted", has_text="then touched the left wall"))
+        .first
+    )
     boxes = cell.evaluate(_FOLLOW_ON_BOXES)
     value, follow, cell_box = boxes["value"], boxes["follow"], boxes["cell"]
     assert "then touched the left wall" in boxes["text"]["follow"]
@@ -310,9 +312,11 @@ def test_in_a_browser_every_evidence_link_stays_in_the_value_column(chromium, tm
     row in the 7rem label column unless the links share one wrapper.
     """
     page = _open(chromium, tmp_path, width)
-    cell = page.locator("section.trials table.failed td[data-label='Evidence']").filter(
-        has=page.locator("a", has_text="recording")
-    ).first
+    cell = (
+        page.locator("section.trials table.failed td[data-label='Evidence']")
+        .filter(has=page.locator("a", has_text="recording"))
+        .first
+    )
     boxes = cell.evaluate(
         """td => ({cell: td.getBoundingClientRect().x,
                    links: [...td.querySelectorAll('a')].map(a => [a.textContent,
@@ -321,3 +325,17 @@ def test_in_a_browser_every_evidence_link_stays_in_the_value_column(chromium, tm
     assert len(boxes["links"]) >= 2, boxes
     for text, x in boxes["links"]:
         assert x - boxes["cell"] > 40, (text, boxes)  # not in the 7rem label column
+
+
+def test_evidence_links_are_wrapped_together_only_when_the_cell_has_any(tmp_path):
+    """A non-empty Evidence cell is one grid item; an empty one stays empty so td:empty hides it."""
+    page = _page(tmp_path)
+    assert (
+        "<td data-label='Evidence'><span class='cell-value'>"
+        "<a href='evidence/seed-04.mp4'>video</a> "
+        "<a href='evidence/seed-04.mcap'>recording</a></span></td>"
+    ) in page
+    g1 = render(report(bundle("g1")), "html")
+    assert "<td data-label='Evidence'></td>" in g1
+    assert "<td data-label='Evidence'><span class='cell-value'></span></td>" not in g1
+    assert "<td data-label='Evidence'><span class='cell-value'>" not in g1

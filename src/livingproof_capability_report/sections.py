@@ -429,6 +429,11 @@ def failures(report, summary):
     return "".join(out)
 
 
+def _value(inner):
+    """One grid item for a stacked failed-trials cell; empty cells stay truly empty."""
+    return f"<span class='cell-value'>{inner}</span>" if inner else ""
+
+
 def trials(report, summary, retention=None):
     """#40 trial grid: one row per non-passing trial, passes as chips; no JSON column."""
     results = {r["id"]: r for r in report["source_bundle"]["results"]}
@@ -467,7 +472,7 @@ def trials(report, summary, retention=None):
             f"<td data-label='Primary failure, then the others'>"
             f"<span class='cell-value'>{esc(main)}<br>"
             f"<span class='muted'>{esc(then)}</span></span></td>"
-            f"<td data-label='Evidence'>{links.strip()}</td></tr>"
+            f"<td data-label='Evidence'>{_value(links.strip())}</td></tr>"
         )
     out = [f"<section class='trials'><h3>Trials · {esc(narrative._robot(summary['system']))}</h3>"]
     if rows:
