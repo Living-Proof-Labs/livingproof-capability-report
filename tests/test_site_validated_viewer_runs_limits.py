@@ -110,3 +110,64 @@ def test_site_does_not_change_add_or_delete_files_under_trusted_viewer(tmp_path)
         )
         == []
     )
+
+
+# --- Vera's recheck of 92a156b: checksum file mode, stale temporaries, bound fragment ------
+
+
+def _mode(path):
+    import stat
+
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def test_write_published_checksums_keeps_the_mode_of_the_file_it_replaces(tmp_path):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    (folder / "a.txt").write_text("a", encoding="utf-8")
+    sums = folder / "SHA256SUMS"
+    sums.write_text("old\n", encoding="utf-8")
+    sums.chmod(0o640)
+    _site().write_published_checksums(folder)
+    assert _mode(sums) == 0o640
+    assert sums.read_text(encoding="utf-8").endswith("  a.txt\n")
+
+
+def test_every_checksum_file_a_build_writes_is_world_readable(tmp_path):
+    reports = _history(tmp_path)
+    _next(tmp_path, reports, validated_viewer_runs=[RUN], now="2027-01-01T00:00:00Z")
+    sums = sorted(reports.glob("*/*/runs/*/SHA256SUMS"))
+    assert len(sums) == 2
+    assert {_mode(path) for path in sums} == {0o644}
+
+
+def test_a_stale_checksum_temporary_is_removed_and_never_listed(tmp_path):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    (folder / "a.txt").write_text("a", encoding="utf-8")
+    stale = folder / ".SHA256SUMS.abc123_x.tmp"
+    stale.write_text("left by a crash", encoding="utf-8")
+    _site().write_published_checksums(folder)
+    assert not stale.exists()
+    names = [line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()]
+    assert names == ["a.txt"]
+
+
+def test_a_same_run_replace_replaces_the_whole_run_including_trusted_viewer(tmp_path):
+    # Replacing a run with the same id (a retry) replaces everything the old run held, its
+    # viewer assets too: they were bound to the old report. `site` changes nothing under
+    # trusted-viewer/ of a run it keeps; a replaced run is a new run.
+    from test_site_validated_viewer_runs import _incoming
+
+    run_id = RUN.rsplit("/", 1)[1]
+
+    reports = _history(tmp_path)
+    _site().build(
+        reports,
+        _incoming(tmp_path, run_id, "2026-11-28T07:48:59Z"),
+        repository="Living-Proof-Labs/verification-reports-action",
+        allow_replace_run_id=run_id,
+        validated_viewer_runs=[RUN],
+    )
+    assert not (reports / RUN / "trusted-viewer").exists()
+    assert "<iframe " not in (reports / RUN / "index.html").read_text(encoding="utf-8")
