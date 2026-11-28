@@ -567,6 +567,13 @@ livingproof-capability-report render bundle/manifest.json --format html -o repor
   --history-href ../ --history-label "Run history"
 ```
 
+`--pinned-inputs pins.json` (HTML only) takes a JSON list of the resolved pin records the
+caller holds, each with a `name` and a `status` (`verified`, `not-published`, `resolved` or
+`fixture`). The page gets a "Pinned inputs" section with one line per pin, such as
+`livingproof-capability-report: verified (attestation matched)`, placed after the evidence
+and before the full lossless report. An absent or empty list renders no section, and the
+other formats refuse the flag. The caller supplies the data and renders no HTML itself.
+
 These three flags also apply when rendering a saved `report.json` to HTML, except
 `--evidence-links`, which still applies only while reading a bundle 1.1.0 manifest.
 Absent flags keep the previous render, except that a public page no longer shows a

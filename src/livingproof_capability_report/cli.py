@@ -157,6 +157,15 @@ def validate_command(manifest):
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Local report assets, including pinned viewer and adjacent data. Required for viewers.",
 )
+@click.option(
+    "--pinned-inputs",
+    "pinned_inputs",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help=(
+        "HTML only: JSON list of the resolved pin records (name and status). "
+        "The page gets a Pinned inputs section. Omit it to render none."
+    ),
+)
 @errors
 def render_command(
     report_file,
@@ -171,6 +180,7 @@ def render_command(
     evidence_retention,
     trusted_viewers,
     asset_root,
+    pinned_inputs,
 ):
     """Render stored decisions; never grade or overwrite existing files.
 
@@ -216,6 +226,11 @@ def render_command(
         history = {"href": history_href, "label": history_label}
     from .trusted_viewer import TrustedViewer
 
+    pinned = None
+    if pinned_inputs is not None:
+        pinned = decode(pinned_inputs.read_text(encoding="utf-8"))
+        if not isinstance(pinned, list):
+            raise ValueError("Pinned inputs must be a list of records")
     viewers = None
     if trusted_viewers is not None:
         pins = decode(trusted_viewers.read_text(encoding="utf-8"))
@@ -241,6 +256,7 @@ def render_command(
         retention=evidence_retention,
         trusted_viewers=viewers,
         asset_root=asset_root,
+        pinned_inputs=pinned,
     )
     if output is not None and output.is_dir():
         if selected_format != "markdown":
