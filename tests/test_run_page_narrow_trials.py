@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from test_evaluator_cards import _chromium
 from test_publish import RUN, example, stored
+from test_sections import bundle, report
 
 from livingproof_capability_report import html_theme, links
 from livingproof_capability_report.core import render
@@ -217,3 +218,87 @@ def test_in_a_browser_the_desktop_table_keeps_its_columns(chromium, tmp_path, wi
     cell = page.locator("section.trials table.failed tbody tr:first-child td").first
     assert cell.evaluate("e => getComputedStyle(e).display") == "table-cell"
     assert cell.evaluate("e => getComputedStyle(e, '::before').content") in {"none", "normal"}
+
+
+# --- a muted follow-on stays with the primary value, including when stacked ----------------
+
+
+_SEED4_FAILURE = (
+    "drifted 0.58 m &gt; 0.49 m from the centreline at 10.56 s<br>"
+    "<span class='muted'>then touched the left wall at 10.62 s (0.005 m in); then touched "
+    "the left wall at 11.10 s (0.036 m in)</span>"
+)
+
+
+def test_the_muted_follow_on_is_wrapped_with_the_primary_value():
+    """The span must not be a direct child of the cell, or the stacked grid takes it."""
+    page = render(report(bundle("g1")), "html")
+    assert (
+        "<td data-label='Primary failure, then the others'>"
+        f"<span class='cell-value'>{_SEED4_FAILURE}</span></td>"
+    ) in page
+    failed = re.search(r"<table class='failed'>.*?</table>", page, re.S).group(0)
+    # No primary-failure cell leaves the follow-on as a sibling of the value.
+    assert (
+        re.findall(
+            r"<td data-label='Primary failure, then the others'>(?:(?!</td>).)*?"
+            r"<br><span class='muted'>",
+            failed,
+            re.S,
+        )
+        == []
+    )
+    assert (
+        failed.count("<td data-label='Primary failure, then the others'><span class='cell-value'>")
+        == 8
+    )
+
+
+def _open_g1(chromium, tmp_path, width):
+    path = tmp_path / "g1-run.html"
+    path.write_text(render(report(bundle("g1")), "html"), encoding="utf-8")
+    page = chromium.new_page(viewport={"width": width, "height": 900})
+    page.goto(path.as_uri())
+    page.evaluate("document.querySelectorAll('details').forEach(e => e.open = true)")
+    return page
+
+
+_FOLLOW_ON_BOXES = """(td) => {
+  const muted = td.querySelector("span.muted");
+  const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.textContent.trim()) return NodeFilter.FILTER_REJECT;
+      if (muted.contains(node)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const text = walker.nextNode();
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const value = range.getBoundingClientRect();
+  const follow = muted.getBoundingClientRect();
+  const cell = td.getBoundingClientRect();
+  return {
+    value: {x: value.x, top: value.top, bottom: value.bottom, width: value.width},
+    follow: {x: follow.x, top: follow.top, bottom: follow.bottom, width: follow.width},
+    cell: {x: cell.x, width: cell.width},
+    text: {value: text.textContent.trim(), follow: muted.textContent.trim()},
+  };
+}"""
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_in_a_browser_the_follow_on_stays_in_the_value_column(chromium, tmp_path, width):
+    page = _open_g1(chromium, tmp_path, width)
+    cell = page.locator("section.trials table.failed td").filter(
+        has=page.locator("span.muted", has_text="then touched the left wall")
+    ).first
+    boxes = cell.evaluate(_FOLLOW_ON_BOXES)
+    value, follow, cell_box = boxes["value"], boxes["follow"], boxes["cell"]
+    assert "then touched the left wall" in boxes["text"]["follow"]
+    # Same grid column: the follow-on shares the value's left edge / x-range, below it.
+    assert abs(follow["x"] - value["x"]) <= 4, boxes
+    assert value["x"] <= follow["x"] + 4 <= value["x"] + value["width"], boxes
+    assert follow["top"] >= value["bottom"] - 2, boxes
+    # Not in the label column under PRIMARY FAILURE (the 7rem first track).
+    assert follow["x"] - cell_box["x"] > 40, boxes
