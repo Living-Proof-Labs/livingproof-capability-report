@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 from urllib.parse import urlencode
 
+__all__ = ["TrustedViewer", "expected_viewer_frames", "viewer_panels"]
 
 # The one viewer frame a native panel holds: FRAME_START, the escaped src, FRAME_END. The
 # site command's --validated-viewer-run matches exactly this markup and nothing looser.

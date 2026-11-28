@@ -4,6 +4,12 @@ from .core import render
 from .evaluators import _panel, advisory_views
 from .trusted_viewer import viewer_panels
 
+__all__ = [
+    "compose_viewer_page",
+    "shell_after_removing_viewer",
+    "validate_viewer_page",
+]
+
 
 def _fragments(report, trusted_viewers, asset_root):
     # Keep the ordinary report integrity/grade validation, including bundle digest.

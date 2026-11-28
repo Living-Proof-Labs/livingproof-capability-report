@@ -44,3 +44,11 @@ twice without writes; the unchanged Action sanitizer rejects an extra iframe.
 This uses the already prepared explicit valid local report fixture, not a claim
 that a historical published report's stale digest has been repaired. No data or
 executable viewer is committed here. No release, publish or Action push occurred.
+
+## Public surface
+
+`viewer_page` declares `compose_viewer_page`, `validate_viewer_page` and
+`shell_after_removing_viewer` in `__all__`; `trusted_viewer` declares `TrustedViewer`,
+`viewer_panels` and `expected_viewer_frames`. Those are the names a caller such as
+verification-reports-action may import. Anything else in these modules is internal and
+can change without notice. `tests/test_public_viewer_surface.py` pins the lists.
