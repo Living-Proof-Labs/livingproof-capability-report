@@ -1222,6 +1222,41 @@ time { white-space: nowrap; }
 .eval-panel h4 { margin: 0 0 0.2rem; font-size: 0.95rem; color: var(--link); }
 .eval-panel .purpose, .eval-panel .more { margin: 0.35rem 0 0; }
 .eval-panel .meta, .descriptor-note { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.86rem; }
+/* Run Integrity verdict band (#163): the words carry the meaning, the icon and colour repeat it. */
+.eval-verdict {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  margin: 0.7rem 0 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--chip-pass-fg) 30%, transparent);
+  background: var(--chip-pass-bg);
+  color: var(--chip-pass-fg);
+}
+.eval-verdict.is-untrusted {
+  border-color: color-mix(in srgb, var(--chip-fail-fg) 45%, transparent);
+  border-left: 4px solid var(--chip-fail-fg);
+  background: var(--chip-fail-bg);
+  color: var(--chip-fail-fg);
+}
+.eval-verdict > div { min-width: 0; }
+.eval-verdict p { margin: 0; overflow-wrap: anywhere; }
+.eval-verdict-title { font-weight: 700; font-size: 1.02rem; line-height: 1.35; }
+.eval-verdict-detail { margin-top: 0.1rem; font-size: 0.9rem; }
+.eval-verdict-icon {
+  flex: 0 0 1.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.12rem;
+  border-radius: 999px;
+  background: var(--chip-pass-fg);
+  color: var(--chip-pass-bg);
+}
+.eval-verdict.is-untrusted .eval-verdict-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); }
+.eval-verdict-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
 /* One labelled row of facts at the bottom of every evaluator panel (#162). */
 .eval-details {
   display: grid;

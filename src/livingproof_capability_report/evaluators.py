@@ -292,6 +292,83 @@ def not_graded_note(status):
     return NOT_GRADED.get(status, NOT_GRADED_UNKNOWN)
 
 
+def _integrity_counts(checks):
+    """``(applied, failed, not_checked)`` from the stored ``integrity.checks``.
+
+    Only checks that applied are counted. ``not_checked`` lists the subjects a
+    check could not compare, as stored, in order and without repeats.
+    """
+    applied = failed = 0
+    skipped = []
+    for check in checks if isinstance(checks, list) else []:
+        if not isinstance(check, dict) or check.get("applicable") is False:
+            continue
+        applied += 1
+        if check.get("success") is False:
+            failed += 1
+        for item in check.get("not_checked") or []:
+            subject = _visible(item.get("subject")) if isinstance(item, dict) else ""
+            if subject and subject not in skipped:
+                skipped.append(subject)
+    return {"applied": applied, "failed": failed, "not_checked": skipped}
+
+
+def _count(number, one, many):
+    return f"{number} {one if number == 1 else many}"
+
+
+def _not_checked_sentence(skipped):
+    if not skipped:
+        return ""
+    verb = "was" if len(skipped) == 1 else "were"
+    return f"{_count(len(skipped), 'item', 'items')} {verb} not checked: {', '.join(skipped)}."
+
+
+def integrity_verdict(view):
+    """``(trusted, headline, detail)`` for a graded integrity result, else None (#163).
+
+    COMPLETED reads "This run can be trusted." and ERROR "This run can't be
+    trusted."; any other status (INCONCLUSIVE, or one this report does not know)
+    has no verdict and keeps its "Not graded" note. The counts come only from
+    the stored checks that applied. The percentage is never shown.
+    """
+    status = view.get("status")
+    if status not in GRADED_STATUSES:
+        return None
+    counts = view.get("integrity_checks") or {"applied": 0, "failed": 0, "not_checked": []}
+    applied, failed = counts["applied"], counts["failed"]
+    sentences = []
+    if status == "ERROR":
+        if failed and applied:
+            sentences.append(f"{failed} of {_count(applied, 'check', 'checks')} failed.")
+        sentences.append("Treat this run as inconclusive.")
+        sentences.append("This is about the test system, not the robot.")
+    elif applied and not failed:
+        sentences.append("The 1 check passed." if applied == 1 else f"All {applied} checks passed.")
+    elif applied:
+        sentences.append(f"{applied - failed} of {_count(applied, 'check', 'checks')} passed.")
+    skipped = _not_checked_sentence(counts["not_checked"])
+    if skipped:
+        sentences.append(skipped)
+    if status == "ERROR":
+        return False, "This run can't be trusted.", " ".join(sentences)
+    return True, "This run can be trusted.", " ".join(sentences)
+
+
+def _verdict_band(view):
+    verdict = integrity_verdict(view)
+    if verdict is None:
+        return ""
+    trusted, headline, detail = verdict
+    klass, icon = ("is-trusted", _CHECK) if trusted else ("is-untrusted", _CROSS)
+    detail_html = f"<p class='eval-verdict-detail'>{esc(detail)}</p>" if detail else ""
+    return (
+        f"<div class='eval-verdict {klass}'>"
+        f"<span class='eval-verdict-icon' aria-hidden='true'>{icon}</span>"
+        f"<div><p class='eval-verdict-title'>{esc(headline)}</p>{detail_html}</div></div>"
+    )
+
+
 def _apply_integrity(view, document):
     """Surface stored run-level integrity status, percentage and scope when present."""
     integrity = document.get("integrity")
@@ -306,6 +383,7 @@ def _apply_integrity(view, document):
     percentage = _percentage(run.get("percentage"))
     if percentage is not None:
         view["percentage"] = percentage
+    view["integrity_checks"] = _integrity_counts(integrity.get("checks"))
     scope = _visible(run.get("scope")) or _visible(integrity.get("scope"))
     if scope:
         view["scope"] = scope
@@ -809,16 +887,12 @@ def _details_row(view, *, show_time=True):
 
 def _panel(view, *, show_time=True):
     bits = [f"<h4>{esc(view['title'])}</h4>"]
-    if view.get("status"):
+    # A graded integrity result says its verdict in words under the purpose (#163),
+    # so the bare status and percentage lines are not shown. Other statuses keep
+    # the status line beside their "Not graded" note.
+    band = _verdict_band(view)
+    if view.get("status") and not band:
         bits.append(f"<p class='meta'>Status: {esc(view['status'])}</p>")
-    percentage = view.get("percentage")
-    if percentage is not None:
-        shown = (
-            str(int(percentage))
-            if type(percentage) is float and percentage.is_integer()
-            else str(percentage)
-        )
-        bits.append(f"<p class='meta'>{esc(shown)}%</p>")
     if view.get("not_graded"):
         # Neutral: the muted .meta style the status line uses, not a failing chip.
         bits.append(f"<p class='meta not-graded'>{esc(view['not_graded'])}</p>")
@@ -826,6 +900,8 @@ def _panel(view, *, show_time=True):
         bits.append(f"<p class='meta'>Scope: {esc(view['scope'])}</p>")
     if view["purpose"]:
         bits.append(f"<p class='purpose'>{esc(view['purpose'])}</p>")
+    if band:
+        bits.append(band)
     if view.get("summary"):
         bits.append(f"<p class='more'>{esc(view['summary'])}</p>")
     if view["details"]:
@@ -891,7 +967,6 @@ def _loose_panel(view, *, show_time=True):
     if view["missing_descriptor"]:
         bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
-
 
 def _callout_icon(view):
     return f"<span class='callout-icon' aria-hidden='true'>{_icon_html(view)}</span>"
