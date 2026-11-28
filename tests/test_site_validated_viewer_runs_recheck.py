@@ -2,16 +2,15 @@
 
 - A listed run is meant to be checked like `validate_viewer_page`. For where the panel sits in
   the page, `site` and `validate_viewer_page` give the same verdict on every variant below.
-- The fragment values (sha256, run, configuration, trial) are only checked for shape, so a
-  well-formed value that does not belong to the run's report is accepted although
-  `validate_viewer_page` refuses it. These are strict xfails: they start to fail loudly
-  (XPASS) once `site` binds the values to the run's report.
+- The fragment values (sha256, run, configuration, trial) are bound to the run's report: a
+  well-formed value that does not belong to it is refused, as `validate_viewer_page` refuses
+  it.
 - The fragment shape is exact: digest length and case, empty or odd values, the trial number,
   the recording file name, whitespace and entity forms are all refused.
 - `shell_after_removing_viewer`, which `site` now calls, gets direct tests.
 - `write_published_checksums`: a dangling or directory SHA256SUMS is refused, a failed rename
   keeps the old file and leaves no temporary file, and the file keeps the mode a plain write
-  would give it (the temporary file is created 0600 and renamed over it; strict xfail).
+  would give it (the temporary file is created 0600, then chmod-ed before the rename).
 """
 
 from __future__ import annotations
@@ -136,10 +135,6 @@ VALUE_FAULTS = {
 }
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="site checks the shape of the fragment values, not that they belong to the report",
-)
 @pytest.mark.parametrize("fault", sorted(VALUE_FAULTS))
 def test_the_fragment_values_must_belong_to_the_runs_report(tmp_path, fault):
     reports = _history(tmp_path)
@@ -208,9 +203,6 @@ def test_an_unreadable_file_keeps_the_old_SHA256SUMS_and_leaves_no_temporary(tmp
     assert sorted(p.name for p in folder.iterdir()) == ["SHA256SUMS", "a.txt"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="the temporary file is created 0600, so the renamed file keeps 0600"
-)
 def test_SHA256SUMS_keeps_the_mode_a_plain_file_gets(tmp_path):
     folder = _folder(tmp_path)
     plain = folder / "plain"

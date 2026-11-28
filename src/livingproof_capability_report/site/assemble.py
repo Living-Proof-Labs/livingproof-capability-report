@@ -15,13 +15,14 @@ import re
 import shutil
 import subprocess
 import sys
+import stat
 import tempfile
 import urllib.parse
 from collections.abc import Iterable
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
-from ..trusted_viewer import FRAME_END, FRAME_START
+from ..trusted_viewer import FRAME_END, FRAME_START, expected_viewer_frames
 from ..viewer_page import shell_after_removing_viewer
 from .details import DetailsPathError, cited_details_uris, read_cited_details, safe_relative
 from .common import (
@@ -1283,14 +1284,27 @@ def reporter_html(folder: Path) -> str:
     return ""
 
 
+_CHECKSUM_TEMPORARY = re.compile(r"\.SHA256SUMS\.[A-Za-z0-9_]+\.tmp")
+
+
 def write_published_checksums(folder: Path) -> None:
     """Write `folder/SHA256SUMS`: the SHA-256 of every other file under it, sorted by path.
 
     A run folder's checksum list as the site publishes it. Callers that add files to a
     published run folder (a trusted viewer, for example) call this afterwards. A
     symlinked `SHA256SUMS` is refused (the write never follows it). The file is written
-    to a temporary name in the same folder and renamed into place.
+    to a temporary name in the same folder and renamed into place, with the mode the
+    previous `SHA256SUMS` had, or the mode a plain new file gets (0666 under the umask).
+    A temporary file an earlier crash left behind is removed and never listed.
     """
+    target = folder / "SHA256SUMS"
+    if target.is_symlink():
+        raise SiteError(f"{folder}: SHA256SUMS is a symlink; refusing to write through it")
+    if target.exists() and not target.is_file():
+        raise SiteError(f"{folder}: SHA256SUMS is not a regular file")
+    for stale in folder.iterdir():
+        if _CHECKSUM_TEMPORARY.fullmatch(stale.name) and (stale.is_symlink() or stale.is_file()):
+            stale.unlink()
     names = sorted(
         path.relative_to(folder).as_posix()
         for path in folder.rglob("*")
@@ -1298,20 +1312,24 @@ def write_published_checksums(folder: Path) -> None:
     )
     if any(name == ORIGINAL_HTML or name.endswith("/" + ORIGINAL_HTML) for name in names):
         raise SiteError(f"{folder}: {ORIGINAL_HTML} is not a published file")
-    target = folder / "SHA256SUMS"
-    if target.is_symlink():
-        raise SiteError(f"{folder}: SHA256SUMS is a symlink; refusing to write through it")
-    if target.exists() and not target.is_file():
-        raise SiteError(f"{folder}: SHA256SUMS is not a regular file")
     lines = [f"{_sha256(folder / name)}  {name}" for name in names]
     payload = ("\n".join(lines) + "\n") if lines else ""
-    fd, tmp_name = tempfile.mkstemp(prefix=".SHA256SUMS.", suffix=".tmp", dir=folder)
+    if target.is_file():
+        mode = stat.S_IMODE(target.stat().st_mode)
+    else:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
+    # mkstemp creates 0600; the file is chmod-ed to its intended mode before the rename.
+    fd, name = tempfile.mkstemp(prefix=".SHA256SUMS.", suffix=".tmp", dir=folder)
+    temporary = Path(name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload)
-        Path(tmp_name).replace(target)
-    except Exception:
-        Path(tmp_name).unlink(missing_ok=True)
+            os.fchmod(handle.fileno(), mode)
+        temporary.replace(target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
         raise
 
 
@@ -1684,6 +1702,32 @@ def validated_viewer_run_folders(
     return folders
 
 
+def _shell_without_bound_viewer(folder: Path, path: Path, text: str, frame: str) -> str:
+    """The page with its viewer panel put back, once the frame belongs to the run's report.
+
+    The four fragment values (recording digest, run, configuration, trial) must be the ones
+    the run's own report.json binds for one advisory result, and the recording the report
+    cites, a published file beside report.json, must have that digest. Nothing under
+    `trusted-viewer/` is read.
+    """
+    try:
+        report = read_report(folder / "report.json")
+        bound = {key: value[0] for key, value in expected_viewer_frames(report).items()}
+        if frame not in bound.values():
+            raise ValueError("Published viewer differs from the native bound panel")
+        details = next(
+            value[1] for value in expected_viewer_frames(report).values() if value[0] == frame
+        )
+        recording = folder / details["uri"]
+        if recording.is_symlink() or not recording.is_file():
+            raise ValueError("The report's recording is not a published file of this run")
+        if _sha256(recording) != details["sha256"]:
+            raise ValueError("Recording digest differs from report")
+        return shell_after_removing_viewer(text, report, frame, bound=bound)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise SiteError(f"restored {path}: {error}") from None
+
+
 def recheck_restored_run(folder: Path, *, validated_viewer: bool = False) -> None:
     """Check a run restored from the last deployment that this build does not republish.
 
@@ -1712,12 +1756,7 @@ def recheck_restored_run(folder: Path, *, validated_viewer: bool = False) -> Non
                     f"restored {path}: --validated-viewer-run needs exactly one trusted viewer "
                     f"frame as the reporter composes it, found {len(frames)}"
                 )
-            try:
-                text = shell_after_removing_viewer(
-                    text, read_report(folder / "report.json"), frames[0]
-                )
-            except ValueError as error:
-                raise SiteError(f"restored {path}: {error}") from None
+            text = _shell_without_bound_viewer(folder, path, text, frames[0])
         if checked_report_html(text, f"restored {path}") != text:
             raise SiteError(
                 f"restored {path}: holds a <script> that is not a known reporter script"

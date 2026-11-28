@@ -64,18 +64,26 @@ def validate_viewer_page(page, report, *, trusted_viewers, asset_root, validate_
     _checked_shell(page, validate_shell)
 
 
-def shell_after_removing_viewer(page, report, frame):
+def shell_after_removing_viewer(page, report, frame, *, bound=None):
     """Return the page with the composed viewer panel replaced by the original panel.
 
     The frame has to be a whole element in the exact place `compose_viewer_page` puts it
     (inside the native advisory panel). The same bytes inside a start tag, an attribute
     value or a script do not form that panel and are refused. This does not read
     `trusted-viewer/`; the caller supplies the frame it already matched.
+
+    `bound` maps an evaluator id to the one frame that evaluator's result may carry (see
+    `trusted_viewer.expected_viewer_frames`). When it is given, the panel must be the one
+    of an evaluator whose bound frame is exactly `frame`, so a frame whose digest, run,
+    configuration or trial does not belong to that result is refused, as
+    `validate_viewer_page` refuses it.
     """
     if not isinstance(page, str) or not isinstance(frame, str) or not frame:
         raise ValueError("A page and the composed viewer frame are required")
     found = None
     for view in advisory_views(report):
+        if bound is not None and bound.get(view["identity"]) != frame:
+            continue
         original = _panel(view, show_time=False)
         decorated = _panel(dict(view, trusted_viewer_html=frame), show_time=False)
         count = page.count(decorated)

@@ -66,6 +66,72 @@ def _index(value):
     return type(value) is int and value > 0
 
 
+def _bound_trial(document, report):
+    """The one trial a document records, bound to its observation: `(selected, details)`."""
+    advisory = document["advisory"]
+    trials = advisory.get("trials", [])
+    if len(trials) != 1 or not _index(trials[0].get("index")):
+        raise ValueError("Trusted viewer requires one positive integer trial index")
+    trial = trials[0]
+    results = [
+        r
+        for r in report["source_bundle"]["results"]
+        if trial["observation_sha256"] in {e["sha256"] for e in r.get("evidence", [])}
+    ]
+    if len(results) != 1:
+        raise ValueError("Trusted viewer requires one observation-bound result")
+    result = results[0]
+    selected = dict(
+        run_id=result["provenance"]["run_id"],
+        configuration=result["system"]["id"].rsplit("/", 1)[-1],
+        index=trial["index"],
+        observation_sha256=trial["observation_sha256"],
+    )
+    details = advisory["details_file"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.json", details["uri"]):
+        raise ValueError("Recording must be a local JSON basename")
+    return selected, details
+
+
+def _frame(viewer_href, details_sha256, selected):
+    fragment = urlencode(
+        dict(
+            file="data/recording.json",
+            sha256=details_sha256,
+            run=selected["run_id"],
+            configuration=selected["configuration"],
+            trial=selected["index"],
+        )
+    )
+    return FRAME_START + escape(viewer_href + "#" + fragment, quote=True) + FRAME_END
+
+
+# Where a published run keeps its viewer: the one filename `site` accepts a frame for.
+PUBLISHED_VIEWER_HREF = "trusted-viewer/viewer.html"
+
+
+def expected_viewer_frames(report):
+    """The frame each advisory result of `report` would carry once published.
+
+    Maps evaluator id to `(frame, details_file)`, derived from the report alone (the same
+    values `viewer_panels` binds), for a viewer at `PUBLISHED_VIEWER_HREF`. A result that
+    records no single bound trial and recording has no entry. Reads no file.
+    """
+    from .evaluators import advisory_documents
+
+    frames = {}
+    for document in advisory_documents(report):
+        try:
+            selected, details = _bound_trial(document, report)
+            frames[document["evaluator"]["id"]] = (
+                _frame(PUBLISHED_VIEWER_HREF, details["sha256"], selected),
+                details,
+            )
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return frames
+
+
 def viewer_panels(items, report, asset_root):
     """Validate local bytes and report identity before producing any HTML."""
     from .evaluators import advisory_documents
@@ -99,28 +165,8 @@ def viewer_panels(items, report, asset_root):
             or identity.get("kind") != "advisory"
         ):
             raise ValueError("Trusted viewer evaluator identity mismatch")
-        advisory = document["advisory"]
-        trials = advisory.get("trials", [])
-        if len(trials) != 1 or not _index(trials[0].get("index")):
-            raise ValueError("Trusted viewer requires one positive integer trial index")
-        trial = trials[0]
-        results = [
-            r
-            for r in report["source_bundle"]["results"]
-            if trial["observation_sha256"] in {e["sha256"] for e in r.get("evidence", [])}
-        ]
-        if len(results) != 1:
-            raise ValueError("Trusted viewer requires one observation-bound result")
-        result = results[0]
-        selected = dict(
-            run_id=result["provenance"]["run_id"],
-            configuration=result["system"]["id"].rsplit("/", 1)[-1],
-            index=trial["index"],
-            observation_sha256=trial["observation_sha256"],
-        )
-        details = advisory["details_file"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+\.json", details["uri"]):
-            raise ValueError("Recording must be a local JSON basename")
+        selected, details = _bound_trial(document, report)
+
         raw = _read(asset_root, details["uri"], 16 * 1024 * 1024)
         if hashlib.sha256(raw).hexdigest() != details["sha256"]:
             raise ValueError("Recording digest differs from report")
@@ -144,15 +190,5 @@ def viewer_panels(items, report, asset_root):
         adjacent = str(PurePosixPath(item.viewer_href).parent / "data/recording.json")
         if _read(asset_root, adjacent, 16 * 1024 * 1024) != raw:
             raise ValueError("Viewer data copy differs from report recording")
-        fragment = urlencode(
-            dict(
-                file="data/recording.json",
-                sha256=details["sha256"],
-                run=selected["run_id"],
-                configuration=selected["configuration"],
-                trial=selected["index"],
-            )
-        )
-        src = escape(item.viewer_href + "#" + fragment, quote=True)
-        panels[item.evaluator_id] = FRAME_START + src + FRAME_END
+        panels[item.evaluator_id] = _frame(item.viewer_href, details["sha256"], selected)
     return panels

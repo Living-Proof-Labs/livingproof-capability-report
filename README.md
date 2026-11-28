@@ -463,13 +463,18 @@ binding, the exact native panel), as verification-reports-action does before it 
 A restored run's `index.html` normally may not hold an `<iframe>`; for a listed run it must
 hold exactly one viewer frame as `compose_viewer_page` writes it: a whole element in the
 native advisory panel, with `src` `trusted-viewer/viewer.html#` plus the recording fragment
-(`file`, `sha256`, `run`, `configuration`, `trial`, in that order, no extra keys). The
-command puts that panel back to the original and checks the remaining shell; the rest of
+(`file`, `sha256`, `run`, `configuration`, `trial`, in that order, no extra keys). The four
+values are bound to the run's own `report.json`, as `validate_viewer_page` binds them: `sha256`
+is the digest of the recording the report cites, `run` and `configuration` are those of the
+observation-bound result, `trial` is the recorded trial index, and the cited recording, a
+published file beside `report.json`, must have that digest. The command puts that panel back to the original and checks the remaining shell; the rest of
 the page, `report.html` and the evidence get every check as usual. It does not read, change,
 add or delete anything under `trusted-viewer/` — that stays with the caller's
 `validate_restored`. Each entry is one exact path, with no globs. A listed run that is not
 in the history, has no `trusted-viewer/` folder, or is also passed to `--exclude-run` stops
-the command before anything is written. When evidence expiry rewrites a decorated run as a
+the command before anything is written. A same-run replace (`--allow-replace-run-id`) of a
+listed run replaces the whole run, its `trusted-viewer/` included, so the caller treats that
+folder as gone. When evidence expiry rewrites a decorated run as a
 plain page, the caller composes the viewer again and checks the result with
 `validate_viewer_page`.
 
@@ -481,7 +486,9 @@ cut out with a warning, so a caller must compare the result with its input; any 
 script raises `SiteError`.
 `livingproof_capability_report.site.write_published_checksums(folder)` rewrites the folder's
 `SHA256SUMS` over every other file in it. A symlinked `SHA256SUMS` is refused, and the
-file is written to a temporary name in the same folder and renamed into place.
+file is written to a temporary name in the same folder and renamed into place, with the mode
+the previous file had (or a plain new file's). A temporary file an earlier crash left behind
+is removed and never listed.
 
 ## Walk-hallway results
 

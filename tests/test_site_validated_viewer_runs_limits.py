@@ -14,7 +14,7 @@ import hashlib
 import pytest
 
 from test_site_validated_viewer_runs import RUN, _history, _next, _site
-from test_site_validated_viewer_runs_gaps import _rewrite, _swap
+from test_site_validated_viewer_runs_gaps import _frame, _rewrite, _swap
 
 
 # --- src is the exact path and query compose_viewer_page writes ----------------------------
