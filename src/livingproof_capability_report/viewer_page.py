@@ -65,11 +65,14 @@ def _published_pair(page, forms, *, decorated, mismatch):
     """
     chosen = None
     for original, composed in forms:
+        # An already-composed panel in either Source form refuses a compose.
+        if not decorated and composed in page:
+            raise ValueError(mismatch)
         fragment = composed if decorated else original
         count = page.count(fragment)
         if count == 0:
             continue
-        if count != 1 or chosen is not None or (not decorated and composed in page):
+        if count != 1 or chosen is not None:
             raise ValueError(mismatch)
         chosen = (original, composed)
     return chosen
