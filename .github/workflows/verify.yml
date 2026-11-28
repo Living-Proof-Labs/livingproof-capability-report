@@ -69,6 +69,11 @@ jobs:
         env:
           LIVINGPROOF_NETWORK: '1'
         run: uv run --locked --no-sync pytest tests/test_root_installation.py -q
+      # Runs the Action's own pinnedInputsHtml (node, pinned Action commit) against section().
+      - name: Pinned inputs parity with verification-reports-action
+        env:
+          LIVINGPROOF_NETWORK: '1'
+        run: uv run --locked --no-sync pytest tests/test_pinned_inputs_action_parity.py -q
       # Summary mode lists cases and does not create a check run.
       # continue-on-error keeps a reporter failure off the job result; the next step is the gate.
       - name: Individual tests in run summary
@@ -357,3 +362,46 @@ jobs:
       attempt: ${{ needs.build-released-manual.outputs.attempt }}
       artifact_id: ${{ needs.build-released-manual.outputs.artifact-id }}
       digest: ${{ needs.build-released-manual.outputs.digest }}
+  # Checks the published release from the outside, as verification did by hand after
+  # every merge: tag at this commit, stable Latest release, version bump matching the
+  # commit types, SHA256SUMS against the downloaded assets, wheel METADATA, and the live
+  # manual's build.json. Runs on every release push; a skipped deploy fails it loudly.
+  post-release-check:
+    needs: [release, publish-release, deploy-manual]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.outputs.draft-created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+      RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+      COMMIT: ${{ needs.release.outputs.commit }}
+      PUBLISH_RESULT: ${{ needs.publish-release.result }}
+      DEPLOY_RESULT: ${{ needs.deploy-manual.result }}
+    steps:
+      - name: Require the published release and its deployed manual
+        run: |
+          set -euo pipefail
+          test "$PUBLISH_RESULT" = success
+          test "$DEPLOY_RESULT" = success
+          test "$RELEASE_TAG" = "v$VERSION"
+          test "$COMMIT" = "$GITHUB_SHA"
+      - uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download the published release assets
+        run: gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release-assets"
+      - name: Check the release, checksums, wheel and live manual
+        run: |
+          set -euo pipefail
+          python3 tools/post_release.py --repository "$GITHUB_REPOSITORY" \
+            --version "$VERSION" --commit "$COMMIT" --assets "$RUNNER_TEMP/release-assets" \
+            --manual-url https://docs.livingprooflabs.com/livingproof-capability-report/ \
+            | tee -a "$GITHUB_STEP_SUMMARY"

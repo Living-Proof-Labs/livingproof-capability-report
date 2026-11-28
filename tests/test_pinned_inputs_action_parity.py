@@ -4,7 +4,7 @@
 verification-reports-action renders the same section with pinnedInputsHtml() in
 src/report.mjs. Instead of comparing against a stored copy, this runs that function
 with node at a pinned Action commit and diffs its output with section(). Network
-opt-in (LIVINGPROOF_NETWORK=1); with it set, a missing node fails rather than skips.
+opt-in (LIVINGPROOF_NETWORK=1); CI runs it in its own step, where a missing node fails.
 
 Refresh: when the Action changes pinnedInputsHtml, set ACTION_COMMIT to the commit of
 the Action release the reporter must match (git ls-remote
@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+import yaml
 
 from livingproof_capability_report.pinned_inputs import section
 
@@ -85,3 +86,12 @@ def action_html(tmp_path_factory):
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_the_section_is_byte_identical_to_the_actions_pinned_inputs_html(action_html, case):
     assert section(CASES[case]) == action_html[case]
+
+
+def test_ci_runs_the_parity_check_with_the_network_enabled():
+    steps = yaml.safe_load((ROOT / ".github/workflows/verify.yml").read_text())["jobs"]["verify"][
+        "steps"
+    ]
+    step = next(s for s in steps if "test_pinned_inputs_action_parity.py" in s.get("run", ""))
+    assert step["env"]["LIVINGPROOF_NETWORK"] == "1"
+    assert "continue-on-error" not in step
