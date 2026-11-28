@@ -20,21 +20,21 @@ def _text():
 
 def _jobs(text):
     body = text.split("\njobs:\n", 1)[1]
-    return re.findall(r"^  ([\w-]+):\s*$", body, flags=re.M)
+    return re.findall(r"^  ([\w-]+):\s*$", body, flags=re.MULTILINE)
 
 
 def _gate_block(text):
     after = text.split("\n  verification-gate:\n", 1)[1]
-    return re.split(r"^  (?=[\w-]+:\s*$)", after, flags=re.M)[0]
+    return re.split(r"^  (?=[\w-]+:\s*$)", after, flags=re.MULTILINE)[0]
 
 
 def test_workflow_runs_on_merge_group():
-    assert re.search(r"^  merge_group:\n    types: \[checks_requested\]$", _text(), flags=re.M)
+    assert re.search(r"^  merge_group:\n    types: \[checks_requested\]$", _text(), flags=re.MULTILINE)
 
 
 def test_gate_always_runs_and_has_the_required_name():
     gate = _gate_block(_text())
-    assert re.search(r"^    name: Repository verification gate$", gate, flags=re.M)
+    assert re.search(r"^    name: Repository verification gate$", gate, flags=re.MULTILINE)
     assert "if: always()" in gate
     assert "toJSON(needs)" in gate
 
@@ -51,11 +51,11 @@ def test_gate_needs_every_verification_job():
 
 def _run_gate(results, event):
     gate = _gate_block(_text())
-    script = re.search(r"python3 - <<'PYTHON'\n(.*?)\n\s*PYTHON", gate, flags=re.S).group(1)
+    script = re.search(r"python3 - <<'PYTHON'\n(.*?)\n\s*PYTHON", gate, flags=re.DOTALL).group(1)
     allowed = re.search(r"ALLOWED_SKIPS: '([^']*)'", gate).group(1)
     env = dict(os.environ, NEEDS_JSON=json.dumps({k: {"result": v} for k, v in results.items()}),
                ALLOWED_SKIPS=allowed, GITHUB_EVENT_NAME=event)
-    return subprocess.run([sys.executable, "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True, check=False)
 
 
 def test_gate_passes_only_on_complete_success():
