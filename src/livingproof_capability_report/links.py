@@ -355,13 +355,14 @@ def html_links(entries, retention):
             parts.append(f"<a href='{_esc(target)}'>{_esc(shown)}</a>")
         elif label:
             parts.append(_esc(label))
-    return " ".join(parts)
+    return " · ".join(parts)
 
 
-def _html_item(report, entry, retention):
+def _html_item(report, entry, retention, index=0):
     label = _safe(_display_label(report, entry))
     why = _safe(entry.get("why") or "")
-    lead = f"<p class='evidence-label'>{_esc(label)}</p>" if label else ""
+    caption = f"evidence-caption-{index}"
+    lead = f"<p class='evidence-label' id='{caption}'>{_esc(label)}</p>" if label else ""
     why_html = f"<p class='evidence-why'>{_esc(why)}</p>" if why else ""
     if entry.get("expired"):
         phrase = _esc(expired_phrase(retention))
@@ -372,9 +373,12 @@ def _html_item(report, entry, retention):
     if entry.get("kind") == "video" and entry.get("path") and target:
         poster = entry.get("poster")
         poster_attr = f" poster='{_esc(poster)}'" if isinstance(poster, str) and poster else ""
+        # The visible caption names the player. Without one, the player is still named.
+        name = f"aria-labelledby='{caption}'" if label else "aria-label='Trial video'"
         return (
             f"<li class='evidence-video'>{lead}{why_html}"
-            f"<video controls preload='metadata' src='{_esc(target)}'{poster_attr}></video></li>"
+            f"<video controls preload='metadata' {name} src='{_esc(target)}'{poster_attr}>"
+            "</video></li>"
         )
     if target:
         shown = label or target
@@ -403,8 +407,8 @@ def html_block(report, retention):
     run = stored.get("run")
     if isinstance(run, str) and run and not is_artifact_reference(run):
         items.append(f"<li><a href='{_esc(run)}'>CI run</a></li>")
-    for entry in links:
-        item = _html_item(report, entry, retention)
+    for index, entry in enumerate(links):
+        item = _html_item(report, entry, retention, index)
         if item:
             items.append(item)
     if items:

@@ -820,6 +820,34 @@ details[open] > .step-summary .disclose-open { display: inline; }
     color: var(--text-muted);
     padding-top: 0.15rem;
   }
+  table.failed thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.failed, table.failed tbody, table.failed tr, table.failed td { display: block; width: 100%; }
+  table.failed tr { padding: 0.7rem 0.15rem; border-bottom: 1px solid var(--border); }
+  table.failed tbody tr:last-child { border-bottom: 0; }
+  table.failed td {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.35rem 0.75rem;
+    padding: 0.15rem 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  table.failed td:empty { display: none; }
+  table.failed td::before {
+    content: attr(data-label);
+    font-size: 0.68rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-top: 0.15rem;
+  }
   .eval-mark:has(.eval-name-short) .eval-name-full { display: none; }
   .eval-name-short { display: block; }
   .summary-hero .badge svg { width: 5.5rem; height: 5.5rem; }

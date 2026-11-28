@@ -125,11 +125,12 @@ def test_g1_header_context_failures_and_grid():
         in page
     )
     # Grid: each failed trial once, primary then muted secondary; passes as chips.
-    assert page.count("<tr><td title='stock-seed-") == 8
+    assert page.count("<tr><td data-label='Trial' title='stock-seed-") == 8
     assert (
-        "drifted 0.58 m &gt; 0.49 m from the centreline at 10.56 s<br><span class='muted'>"
+        "<span class='cell-value'>drifted 0.58 m &gt; 0.49 m from the centreline "
+        "at 10.56 s<br><span class='muted'>"
         "then touched the left wall at 10.62 s (0.005 m in); then touched the left wall at "
-        "11.10 s (0.036 m in)</span>" in page
+        "11.10 s (0.036 m in)</span></span>" in page
     )
     assert "then left the hallway through the left wall at 10.44 s" in page  # seed 15
     assert page.count("<li class='chip pass'") == 12
