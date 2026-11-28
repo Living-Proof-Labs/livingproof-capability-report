@@ -1,11 +1,12 @@
-"""Evaluator cards (#58): titles as stored, fixed 180px tabs, hover, selected, tabs semantics.
+"""Evaluator cards (#58, #167): titles as stored, fixed 180px tabs, hover, selected, tabs semantics.
 
 The target is Art's mock (design/evaluator-card-states at edb6834: desktop.png,
 mobile.png, states.png). The checks a script can make are here: markup roles and
 ids, titles, the closed-on-load default, and the CSS rules for width, hover and
-selected. The last test drives a real browser when one is available and checks
-the same behaviour as rendered; it is skipped when Playwright or a Chromium
-binary is missing (set LIVINGPROOF_BROWSER to a Chromium executable to use one).
+selected, including the speaking-tab hover lift (#167). Browser tests drive a
+real browser when one is available and check the same behaviour as rendered;
+they are skipped when Playwright or a Chromium binary is missing (set
+LIVINGPROOF_BROWSER to a Chromium executable to use one).
 """
 
 import copy
@@ -468,6 +469,18 @@ def _rule(selector, at=None):
     return merged
 
 
+def _specificity(selector):
+    """(ids, classes/attributes/pseudo-classes, elements) for a simple compound selector."""
+    ids = selector.count("#")
+    classes = len(re.findall(r"\.[A-Za-z_-][\w-]*", selector))
+    attributes = len(re.findall(r"\[[^]]+\]", selector))
+    pseudos = len(re.findall(r":(?!not\b)[A-Za-z_-]+", selector))
+    # Drop :not() and [] so those names are not counted as elements.
+    bare = re.sub(r":not\([^)]*\)|\[[^]]*\]", "", selector)
+    elements = len(re.findall(r"(?<![.#:\w-])[A-Za-z][\w-]*", bare))
+    return (ids, classes + attributes + pseudos, elements)
+
+
 def test_each_mark_is_11_25rem_wide_left_aligned_and_the_row_does_not_stretch_it():
     row = _rule(".eval-row")
     assert row["--eval-card-width"] == "11.25rem"
@@ -500,6 +513,35 @@ def test_keyboard_focus_shows_the_focus_ring():
     ring = _rule(".eval-disclosure > summary.eval-mark:focus-visible")
     assert ring["outline"] == "3px solid var(--focus)"
     assert "summary:focus-visible" in html_theme.stylesheet()
+
+
+def test_hover_on_a_speaking_tab_lifts_the_speak_tint():
+    rest = _rule(".eval-disclosure:not([open]) > summary.eval-mark.is-speaking")
+    hover = _rule(".eval-disclosure:not([open]) > summary.eval-mark.is-speaking:hover")
+    assert hover["background"] == "color-mix(in srgb, var(--speak) 22%, var(--surface))"
+    assert hover["border-color"] == "color-mix(in srgb, var(--speak) 70%, var(--border-strong))"
+    assert hover["background"] != rest["background"]
+    assert hover["border-color"] != rest["border-color"]
+    # The speaking rest rule is more specific than the quiet hover rule, which
+    # is why a dedicated speaking hover rule has to win over both.
+    speaking = ".eval-disclosure:not([open]) > summary.eval-mark.is-speaking"
+    quiet_hover = ".eval-disclosure > summary.eval-mark:hover"
+    assert _specificity(speaking) > _specificity(quiet_hover)
+    assert _specificity(speaking + ":hover") > _specificity(speaking)
+
+
+def test_keyboard_focus_uses_the_same_lift_as_hover():
+    hover = _rule(".eval-disclosure > summary.eval-mark:hover")
+    focus = _rule(".eval-disclosure > summary.eval-mark:focus-visible")
+    assert focus["background"] == hover["background"]
+    assert focus["border-color"] == hover["border-color"]
+    assert focus["outline"] == "3px solid var(--focus)"
+    speaking_hover = _rule(".eval-disclosure:not([open]) > summary.eval-mark.is-speaking:hover")
+    speaking_focus = _rule(
+        ".eval-disclosure:not([open]) > summary.eval-mark.is-speaking:focus-visible"
+    )
+    assert speaking_focus["background"] == speaking_hover["background"]
+    assert speaking_focus["border-color"] == speaking_hover["border-color"]
 
 
 def test_selected_chrome_belongs_to_the_open_mark_only_and_is_separate_from_speaking():
@@ -638,6 +680,91 @@ def test_in_a_browser_marks_are_180px_open_one_at_a_time_and_aria_selected_follo
         row = narrow.locator(".eval-row")
         assert row.evaluate("e => e.scrollWidth > e.clientWidth")
         assert row.evaluate("e => getComputedStyle(e).overflowX") == "auto"
+    finally:
+        browser.close()
+        manager.stop()
+
+
+def _themed_page(front, tmp_path):
+    style = html_theme.stylesheet()
+    path = tmp_path / "cards-themed.html"
+    path.write_text(
+        "<!doctype html><html lang='en'><meta charset='utf-8'>"
+        f"<style>{style}</style>"
+        "<button type='button' id='focus-start'>Start</button>"
+        "<fieldset class='theme'><legend>Colour theme</legend>"
+        "<label><input type='radio' name='theme' id='theme-system' value='system'"
+        " checked tabindex='-1'> System</label>"
+        "<label><input type='radio' name='theme' id='theme-light' value='light'"
+        " tabindex='-1'> Light</label>"
+        "<label><input type='radio' name='theme' id='theme-dark' value='dark'"
+        " tabindex='-1'> Dark</label>"
+        f"</fieldset><main class='wrap'>{front}</main>",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _tab_chrome(page, selector):
+    return page.locator(selector).evaluate(
+        "e => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopColor]; }"
+    )
+
+
+def test_in_a_browser_speaking_and_quiet_tabs_change_on_hover_and_focus_in_both_themes(tmp_path):
+    report = json.loads(json.dumps(_two_evaluators(grade="FAIL", k=0, n=1)))
+    path = _themed_page(_front(report), tmp_path)
+    manager, browser = _chromium()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(path.as_uri())
+        speaking = "summary.eval-mark.is-speaking"
+        quiet = "summary.eval-mark.is-quiet"
+        assert page.locator(speaking).count() == 1
+        assert page.locator(quiet).count() == 1
+        selected_background = None
+        for theme in ("light", "dark"):
+            page.evaluate(
+                "id => { document.getElementById(id).checked = true; }",
+                f"theme-{theme}",
+            )
+            page.evaluate(
+                "() => { if (document.activeElement) document.activeElement.blur();"
+                " document.querySelectorAll('.eval-disclosure[open]')"
+                ".forEach(d => { d.open = false; }); }"
+            )
+            page.mouse.move(5, 5)
+            speaking_rest = _tab_chrome(page, speaking)
+            quiet_rest = _tab_chrome(page, quiet)
+            page.locator(speaking).hover()
+            speaking_hover = _tab_chrome(page, speaking)
+            page.locator(quiet).hover()
+            quiet_hover = _tab_chrome(page, quiet)
+            assert speaking_hover != speaking_rest, theme
+            assert quiet_hover != quiet_rest, theme
+            # Leave the pointer, then tab from a start control so :focus-visible applies.
+            page.mouse.move(5, 5)
+            page.locator("#focus-start").evaluate("e => e.focus()")
+            page.keyboard.press("Tab")
+            assert page.locator(speaking).evaluate("e => e.matches(':focus-visible')"), theme
+            speaking_focus = _tab_chrome(page, speaking)
+            assert speaking_focus == speaking_hover, theme
+            # The tabs script keeps one tab stop; arrows move focus inside the row.
+            page.keyboard.press("ArrowRight")
+            assert page.locator(quiet).evaluate("e => e.matches(':focus-visible')"), theme
+            assert _tab_chrome(page, quiet) == quiet_hover, theme
+            # Opening the speaking tab keeps selected chrome, including under the pointer.
+            page.locator(speaking).click()
+            selected = _tab_chrome(page, speaking)
+            page.locator(speaking).hover()
+            assert _tab_chrome(page, speaking) == selected, theme
+            if selected_background is None:
+                selected_background = selected
+            page.locator(speaking).click()
+            assert page.locator(speaking).evaluate("e => e.parentElement.open") is False
+        # Selected chrome is the link tint, not the speaking or quiet hover lift.
+        assert selected_background != speaking_hover
+        assert selected_background != quiet_hover
     finally:
         browser.close()
         manager.stop()
