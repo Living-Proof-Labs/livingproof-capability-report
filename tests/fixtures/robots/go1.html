@@ -1133,6 +1133,12 @@ time { white-space: nowrap; }
   border-color: var(--border-strong);
 }
 .eval-disclosure > summary.eval-mark:hover .eval-name { color: var(--text); }
+/* The closed speaking rule is more specific than hover, so speaking tabs need
+   their own lift. Keep the speak tint; just make the fill and border stronger. */
+.eval-disclosure:not([open]) > summary.eval-mark.is-speaking:hover {
+  background: color-mix(in srgb, var(--speak) 22%, var(--surface));
+  border-color: color-mix(in srgb, var(--speak) 70%, var(--border-strong));
+}
 /* Selected: only the open mark, tied to the panel below by a connector. */
 .eval-disclosure[open] > summary.eval-mark {
   background: color-mix(in srgb, var(--link) 9%, var(--surface));
@@ -1163,6 +1169,13 @@ time { white-space: nowrap; }
 .eval-disclosure > summary.eval-mark:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+  background: color-mix(in srgb, var(--bg-muted) 85%, var(--surface));
+  border-color: var(--border-strong);
+}
+.eval-disclosure > summary.eval-mark:focus-visible .eval-name { color: var(--text); }
+.eval-disclosure:not([open]) > summary.eval-mark.is-speaking:focus-visible {
+  background: color-mix(in srgb, var(--speak) 22%, var(--surface));
+  border-color: color-mix(in srgb, var(--speak) 70%, var(--border-strong));
 }
 /* Landing on #evaluator-<id> (the tabs script sets data-landed): keep the tab clear of
    the top edge, and mark it with a 2px accent outline that fades over 1.5s. The keyboard
