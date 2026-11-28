@@ -198,13 +198,16 @@ def render(
     asset_root=None,
     history=None,
     retention=None,
+    pinned_inputs=None,
 ):
     """Render stored decisions, never invoke grading or apply a current policy.
 
     ``history`` is an optional ``{"href", "label"}`` slot on the HTML page. Omit it
     and the page has no run-history link. ``retention`` is the caller's evidence
     retention in days, used when HTML or markdown names a pruned file. There is no
-    default. Every format refuses the same stored reports: an unknown, null or
+    default. ``pinned_inputs`` is the caller's list of resolved pin records
+    (``name`` and ``status``); the HTML page shows a Pinned inputs section for them and
+    no other format takes it. Every format refuses the same stored reports: an unknown, null or
     non-string summary grade stops JSON, Markdown, HTML, CSV and table output alike.
     """
     from .presentation import validate_presentations
@@ -234,6 +237,11 @@ def render(
         elinks.validate(report["evidence_links"])
     history = elinks.check_history(history)
     retention = elinks.check_retention(retention)
+    from . import pinned_inputs as pins
+
+    pinned = pins.check(pinned_inputs)
+    if pinned_inputs is not None and format != "html":
+        raise ValueError("Pinned inputs are supported only for HTML")
     if format in {"html", "markdown"}:
         retention = elinks.ensure_retention(report, retention)
     if format == "json":
@@ -375,6 +383,7 @@ def render(
         detail=detail,
         table=others,
         evidence=evidence,
+        pins=pins.section(pinned),
         full=(
             "<details class='lossless'><summary>Full lossless report</summary><pre>"
             + full
