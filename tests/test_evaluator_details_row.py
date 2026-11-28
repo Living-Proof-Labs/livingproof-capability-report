@@ -196,3 +196,76 @@ def test_in_a_browser_the_row_fits_and_is_legible_in_light_and_dark(tmp_path, wi
     finally:
         browser.close()
         manager.stop()
+
+
+def _rewritten(report):
+    """A copy of *report* with a fresh source-bundle digest after the caller mutates it."""
+    document = json.loads(json.dumps(report))
+    document["source_bundle_sha256"] = core.digest(document["source_bundle"])
+    return document
+
+
+def test_details_row_values_follow_the_stored_result_not_fixed_copy():
+    """Mutate the real G1 fixture so a hard-coded copy of its strings would fail."""
+    report = _report()
+    scenario = report["source_bundle"]["results"][0]["evaluator_results"][0]
+    scenario["descriptor"]["version"] = "4.4.4"
+    scenario["descriptor"]["tier"] = "observation"
+    scenario["descriptor"]["source"] = "Other Labs & Co"
+    scenario["timestamps"]["completed_at"] = "2026-01-02T03:04:05Z"
+    integrity = report["source_bundle"]["assessment"]["integrity_results"][
+        "livingproof-run-integrity"
+    ]
+    integrity["descriptor"]["version"] = "8.8.8"
+    integrity["descriptor"]["source"] = "A <publisher>"
+    integrity["descriptor"]["tier"] = "verdict"
+    integrity["timestamps"]["completed_at"] = "2026-05-06T07:08:09Z"
+    health = report["source_bundle"]["assessment"]["advisory_results"]["livingproof-health"]
+    health["descriptor"]["version"] = "3.3.3"
+    record = report["source_bundle"]["assessment"]["advisory_provenance"]["livingproof-health"]
+    record["ref"] = "v9.9.9"
+    record["commit"] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    document = _rewritten(report)
+    found = _panels(core.render(document, "html"))
+
+    assert _cells(found["Scenario"]) == [
+        ("Version", "4.4.4"),
+        ("Published by", "Other Labs &amp; Co"),
+        ("Tier", "Observation"),
+        (
+            "Graded",
+            "<time datetime='2026-01-02T03:04:05Z' title='2 Jan 2026, 03:04 UTC'>"
+            "2 Jan 2026, 03:04 UTC</time>",
+        ),
+    ]
+    assert _cells(found["Run Integrity"])[:3] == [
+        ("Version", "8.8.8"),
+        ("Published by", "A &lt;publisher&gt;"),
+        ("Tier", "Verdict"),
+    ]
+    graded = dict(_cells(found["Run Integrity"]))["Graded"]
+    assert "datetime='2026-05-06T07:08:09Z'" in graded
+    health_cells = dict(_cells(found["Health"]))
+    assert health_cells["Version"] == "3.3.3"
+    assert health_cells["Source"] == "Living-Proof-Labs/livingproof-evaluator-health@v9.9.9"
+    assert "Graded" not in health_cells
+    assert record["commit"] not in found["Health"]
+    assert record["commit"][:12] not in dict(_cells(found["Health"]))["Source"]
+
+
+def test_a_commit_only_provenance_record_keeps_the_commit_out_of_the_source_cell():
+    report = _report()
+    record = report["source_bundle"]["assessment"]["advisory_provenance"]["livingproof-health"]
+    record["ref"] = record["commit"]
+    document = _rewritten(report)
+    panel = _panels(core.render(document, "html"))["Health"]
+    source = dict(_cells(panel))["Source"]
+    assert source == (
+        "Living-Proof-Labs/livingproof-evaluator-health "
+        "(no release tag; commit recorded in provenance)"
+    )
+    assert record["commit"] not in source
+    assert record["commit"][:12] not in source
+    # The stored record still has the commit; only the visible cell hides it.
+    stored = document["source_bundle"]["assessment"]["advisory_provenance"]["livingproof-health"]
+    assert stored["commit"] == record["commit"]
