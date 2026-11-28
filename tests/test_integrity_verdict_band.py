@@ -116,6 +116,14 @@ def test_only_checks_that_applied_are_counted():
     assert detail.startswith("All 4 checks passed.")
 
 
+def test_one_not_checked_item_uses_singular_wording():
+    document = _real_integrity()
+    document["integrity"]["checks"][1]["not_checked"] = [{"subject": "specs"}]
+    _, _, _, detail = _band(_panel(resolve_one(document)))
+    assert detail.endswith("1 item was not checked: specs.")
+    assert "items were" not in detail
+
+
 def test_inconclusive_keeps_the_not_graded_note_and_has_no_band():
     panel = _panel(resolve_one(copy.deepcopy(NOT_APPLICABLE)))
     assert "eval-verdict" not in panel
