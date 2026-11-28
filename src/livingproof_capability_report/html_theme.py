@@ -1176,6 +1176,32 @@ time { white-space: nowrap; }
 }
 .eval-verdict.is-untrusted .eval-verdict-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); }
 .eval-verdict-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
+/* One labelled row of facts at the bottom of every evaluator panel (#162). */
+.eval-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.55rem 1rem;
+  margin: 0.9rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+.eval-details > div { min-width: 0; }
+.eval-details dt {
+  margin: 0;
+  padding-top: 0;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.eval-details dd { margin: 0.1rem 0 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+.eval-details dd.is-missing { color: var(--text-muted); font-style: italic; }
+/* A narrow cell may wrap the time; it never pushes the panel sideways. */
+.eval-details time { white-space: normal; }
+.eval-details-note { display: block; color: var(--text-muted); font-size: 0.82rem; }
+@media (max-width: 540px) { .eval-details { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 360px) { .eval-details { grid-template-columns: 1fr; } }
 .stored-run { box-sizing: border-box; margin-top: 0.45rem; }
 /* Narrow screens: marks keep their width and the row scrolls sideways. */
 @media (max-width: 640px) {

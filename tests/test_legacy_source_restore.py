@@ -58,12 +58,23 @@ def _has_source(text: str, line: str) -> bool:
     """True when ``line`` is a whole Source line, not a prefix of a longer one."""
     if f"<p class='meta'>{line}</p>" in text:
         return True
+    # Since #162 the panel shows it as a labelled cell in its details row.
+    if _cell(line) in text:
+        return True
     return any(row.strip() == line for row in text.splitlines())
+
+
+def _cell(line: str) -> str:
+    """The Source line as the #162 details row shows it."""
+    return f"<dt>Source</dt><dd>{line.removeprefix('Source ')}</dd>"
 
 
 def _rewrite_source(text: str, old: str, new: str) -> str:
     assert _has_source(text, old), old
-    updated = text.replace(old, new, 1)
+    if _cell(old) in text:
+        updated = text.replace(_cell(old), _cell(new), 1)
+    else:
+        updated = text.replace(old, new, 1)
     assert _has_source(updated, new), new
     assert not _has_source(updated, old), old
     return updated
@@ -313,10 +324,10 @@ def test_compose_and_validate_accept_each_pre_149_source_form(
 
 def test_a_panel_that_is_not_the_legacy_source_form_is_still_refused(tmp_path):
     root, report, pin = _provenance_viewer(tmp_path, "v0.1.0")
-    page = render(report, "html").replace(
+    page = _rewrite_source(
+        render(report, "html"),
         "Source living-proof/battery-thermal@v0.1.0",
         "Source living-proof/battery-thermal@v0.1.0 (not-a-commit)",
-        1,
     )
     with pytest.raises(ValueError, match="native evaluator panel"):
         compose_viewer_page(
