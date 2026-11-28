@@ -86,8 +86,10 @@ def test_a_successful_integrity_result_is_shown_next_to_scenario():
     assert "eval-name-full'>Scenario</span>" in front
     assert "eval-name-full'>Run Integrity</span>" in front
     assert "1.0.0" in front
-    assert "Status: COMPLETED" in front
-    assert "100%" in front
+    # The verdict band says it in words (#163); no bare status or percentage.
+    assert "This run can be trusted." in front
+    assert "Status: COMPLETED" not in front
+    assert "<p class='meta'>100%</p>" not in front
     # The capability grade is not replaced by the integrity result; no findings invented.
     assert "Planned trial" not in front
     line = markdown_line(report)
@@ -106,8 +108,9 @@ def test_a_failed_integrity_result_is_shown_and_does_not_change_the_grade():
         summary_front(report, "<p class='stored-status'>Stored overall status: PASS</p>")
     )
     assert "eval-name-full'>Run Integrity</span>" in front
-    assert "Status: ERROR" in front
-    assert "0%" in front or "0.0%" in front
+    assert "This run can&#x27;t be trusted." in front
+    assert "Status: ERROR" not in front
+    assert "<p class='meta'>0%</p>" not in front
     assert "Planned trial trial-01 has no trial evidence." in front
     assert "Needs attention" in front
     # The stored capability grade is unchanged; integrity stays a test-system status.

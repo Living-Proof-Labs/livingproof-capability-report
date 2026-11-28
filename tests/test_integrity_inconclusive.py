@@ -84,5 +84,7 @@ def test_an_unrecognised_status_is_shown_and_not_graded():
 
 def test_recognised_statuses_get_no_not_graded_copy():
     front = _front(copy.deepcopy(COMPLETED))
-    assert "Status: COMPLETED" in front
+    # A graded status is said by the verdict band, not a bare status line (#163).
+    assert "This run can be trusted." in front
+    assert "Status: COMPLETED" not in front
     assert COPY not in front
