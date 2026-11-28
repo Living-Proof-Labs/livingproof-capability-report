@@ -332,7 +332,7 @@ def test_evidence_links_are_wrapped_together_only_when_the_cell_has_any(tmp_path
     page = _page(tmp_path)
     assert (
         "<td data-label='Evidence'><span class='cell-value'>"
-        "<a href='evidence/seed-04.mp4'>video</a> "
+        "<a href='evidence/seed-04.mp4'>video</a> · "
         "<a href='evidence/seed-04.mcap'>recording</a></span></td>"
     ) in page
     g1 = render(report(bundle("g1")), "html")

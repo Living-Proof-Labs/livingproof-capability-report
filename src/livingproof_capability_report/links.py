@@ -355,7 +355,7 @@ def html_links(entries, retention):
             parts.append(f"<a href='{_esc(target)}'>{_esc(shown)}</a>")
         elif label:
             parts.append(_esc(label))
-    return " ".join(parts)
+    return " · ".join(parts)
 
 
 def _html_item(report, entry, retention, index=0):
