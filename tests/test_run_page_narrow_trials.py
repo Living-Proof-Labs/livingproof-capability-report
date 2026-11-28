@@ -339,3 +339,73 @@ def test_evidence_links_are_wrapped_together_only_when_the_cell_has_any(tmp_path
     assert "<td data-label='Evidence'></td>" in g1
     assert "<td data-label='Evidence'><span class='cell-value'></span></td>" not in g1
     assert "<td data-label='Evidence'><span class='cell-value'>" not in g1
+
+
+def test_evidence_links_are_separated_outside_the_link_text(tmp_path):
+    """Two links read as "video · recording", matching Markdown evidence lists.
+
+    The separator must sit between the <a> elements, not inside either one.
+    """
+    page = _page(tmp_path)
+    cell = (
+        "<td data-label='Evidence'><span class='cell-value'>"
+        "<a href='evidence/seed-04.mp4'>video</a> · "
+        "<a href='evidence/seed-04.mcap'>recording</a></span></td>"
+    )
+    assert cell in page
+    inner = re.search(
+        r"<td data-label='Evidence'><span class='cell-value'>(.*?)</span></td>",
+        page,
+    ).group(1)
+    for text in re.findall(r"<a[^>]*>(.*?)</a>", inner):
+        assert "·" not in text
+        assert "," not in text
+
+
+def test_a_single_evidence_link_has_no_separator(tmp_path):
+    page = render(
+        stored(
+            example(tmp_path),
+            [
+                {
+                    "run": RUN,
+                    "links": [
+                        {
+                            "label": "video",
+                            "path": "evidence/seed-04.mp4",
+                            "kind": "video",
+                            "seed": 4,
+                            "status": "FAIL",
+                        }
+                    ],
+                }
+            ],
+        ),
+        "html",
+        retention=7,
+    )
+    assert (
+        "<td data-label='Evidence'><span class='cell-value'>"
+        "<a href='evidence/seed-04.mp4'>video</a></span></td>"
+    ) in page
+    assert (
+        "<td data-label='Evidence'><span class='cell-value'>"
+        "<a href='evidence/seed-04.mp4'>video</a> ·"
+    ) not in page
+
+
+def test_in_a_browser_each_evidence_link_name_excludes_the_separator(chromium, tmp_path):
+    page = _open(chromium, tmp_path, 390)
+    cell = (
+        page.locator("section.trials table.failed td[data-label='Evidence']")
+        .filter(has=page.locator("a", has_text="recording"))
+        .first
+    )
+    assert cell.get_by_role("link", name="video", exact=True).count() == 1
+    assert cell.get_by_role("link", name="recording", exact=True).count() == 1
+    assert cell.get_by_role("link", name="video · recording").count() == 0
+    assert cell.get_by_role("link", name="video, recording").count() == 0
+    assert cell.get_by_role("link", name="video recording").count() == 0
+    for name in cell.locator("a").evaluate_all("els => els.map(e => e.innerText)"):
+        assert "·" not in name
+        assert name in {"video", "recording"}
