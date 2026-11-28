@@ -46,4 +46,4 @@ def section(inputs):
     if not records:
         return ""
     lines = "\n".join(f"<p>{html.escape(line(record), quote=False)}</p>" for record in records)
-    return f'<section id="pinned-inputs">\n<h2>Pinned inputs</h2>\n{lines}\n</section>'
+    return f'<section id="pinned-inputs">\n<h2>Pinned inputs</h2>\n{lines}\n</section>\n'
