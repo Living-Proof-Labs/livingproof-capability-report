@@ -1,6 +1,8 @@
 name: Verify, package and release
 on:
   pull_request:
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
 permissions:
@@ -126,6 +128,44 @@ jobs:
         run: |
           echo 'Wheel, source distribution, architecture-independent Debian package and installed-package Docker image passed clean installation checks.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Normal image entrypoint and shell override were tested separately. Packages and SHA256SUMS are in the run artifacts.' >> "$GITHUB_STEP_SUMMARY"
+  verification-gate:
+    name: Repository verification gate
+    # Always runs, so a failed or cancelled job still reports this required check.
+    # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
+    # Adding a verification job to this workflow requires adding it to `needs` here.
+    if: always()
+    needs: [verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      NEEDS_JSON: ${{ toJSON(needs) }}
+      ALLOWED_SKIPS: '{}'
+    steps:
+      - name: Require complete successful verification evidence
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import sys
+
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          event = os.environ["GITHUB_EVENT_NAME"]
+          if event not in {"pull_request", "merge_group", "push", "workflow_dispatch", "schedule"}:
+              sys.exit("Unsupported verification event: " + event)
+          allowed = set(json.loads(os.environ["ALLOWED_SKIPS"]).get(event, []))
+          problems = []
+          for job, data in sorted(needs.items()):
+              result = data.get("result")
+              if result == "success" or (result == "skipped" and job in allowed):
+                  continue
+              problems.append(job + ": " + str(result))
+          if not needs:
+              problems.append("no verification jobs")
+          if problems:
+              sys.exit("Incomplete verification: " + ", ".join(problems))
+          print("All verification jobs passed: " + ", ".join(sorted(needs)))
+          PYTHON
   release:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
