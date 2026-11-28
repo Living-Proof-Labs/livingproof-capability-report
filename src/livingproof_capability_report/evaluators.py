@@ -1111,7 +1111,12 @@ def _bounded_plain(name, text, limit):
 
 
 def _provenance_line(record):
-    """``Source <repo>@<ref> (<commit[:12]>)`` from the loader record, or a refusal."""
+    """The visible Source line from the loader record, or a refusal.
+
+    A verified release tag is shown alone: ``Source <repo>@<tag>``. A commit-only record
+    gets a neutral label and no commit ID. The exact repo, ref and commit stay in
+    ``advisory_provenance``; nothing here changes or resolves them.
+    """
     if not isinstance(record, dict):
         raise ValueError("Advisory provenance must be a record with repo, ref and commit")
     repo, ref, commit = record.get("repo"), record.get("ref"), record.get("commit")
@@ -1121,7 +1126,9 @@ def _provenance_line(record):
         raise ValueError("Advisory provenance ref must be a vX.Y.Z tag or a commit")
     if not isinstance(commit, str) or _HEX40.fullmatch(commit) is None:
         raise ValueError("Advisory provenance commit must be 40 lowercase hex")
-    return f"Source {repo}@{ref} ({commit[:12]})"
+    if _TAG.fullmatch(ref):
+        return f"Source {repo}@{ref}"
+    return f"Source {repo} (no release tag; commit recorded in provenance)"
 
 
 def _provenance_by_id(report):

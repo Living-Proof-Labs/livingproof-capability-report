@@ -152,10 +152,10 @@ def test_no_commit_id_shows_in_the_visible_text_of_a_report_with_provenance(fmt)
 def test_the_hex_scan_would_notice_a_commit_id(fmt):
     leaked = render(stored_with(owned()), fmt).replace(
         "Source living-proof/gait-noise",
-        f"Source living-proof/gait-noise ({GAIT_COMMIT[:12]})",
+        "Source living-proof/gait-noise (0123456789ab)",
         1,
     )
-    assert hexes(leaked, fmt) == [GAIT_COMMIT[:12]]
+    assert hexes(leaked, fmt) == ["0123456789ab"]
 
 
 def test_exact_provenance_is_unchanged_and_only_the_source_line_differs():
