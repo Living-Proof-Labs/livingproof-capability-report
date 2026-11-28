@@ -468,9 +468,11 @@ values are bound to the run's own `report.json`, as `validate_viewer_page` binds
 is the digest of the recording the report cites, `run` and `configuration` are those of the
 observation-bound result, `trial` is the recorded trial index, and the cited recording, a
 published file beside `report.json`, must have that digest. The command puts that panel back to the original and checks the remaining shell; the rest of
-the page, `report.html` and the evidence get every check as usual. It does not read, change,
-add or delete anything under `trusted-viewer/` — that stays with the caller's
-`validate_restored`. Each entry is one exact path, with no globs. A listed run that is not
+the page, `report.html` and the evidence get every check as usual. The generic wording scan
+still opens every published text file, including those under `trusted-viewer/`, so a viewer
+or recording that holds "artifact" or an `/actions/` link refuses the build. Those files are
+not judged otherwise, and nothing under `trusted-viewer/` is changed, added or deleted — that
+stays with the caller's `validate_restored`. Each entry is one exact path, with no globs. A listed run that is not
 in the history, has no `trusted-viewer/` folder, or is also passed to `--exclude-run` stops
 the command before anything is written. A same-run replace (`--allow-replace-run-id`) of a
 listed run replaces the whole run, its `trusted-viewer/` included, so the caller treats that
@@ -488,7 +490,8 @@ script raises `SiteError`.
 `SHA256SUMS` over every other file in it. A symlinked `SHA256SUMS` is refused, and the
 file is written to a temporary name in the same folder and renamed into place, with the mode
 the previous file had (or a plain new file's). A temporary file an earlier crash left behind
-is removed and never listed.
+(the name `mkstemp` writes: `.SHA256SUMS.` plus eight `[a-z0-9_]` characters plus `.tmp`)
+is removed and never listed. A file a user named differently is left alone.
 
 ## Walk-hallway results
 
