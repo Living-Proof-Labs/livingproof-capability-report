@@ -219,6 +219,8 @@ def read_report(path: Path) -> object:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise SiteError(f"{path}: not valid JSON ({error.msg} at line {error.lineno})") from None
+    except OSError as error:
+        raise SiteError(f"{path}: cannot read file ({error})") from error
 
 
 def check_evaluators(report: object, where: Path) -> None:
@@ -1284,7 +1286,7 @@ def reporter_html(folder: Path) -> str:
     return ""
 
 
-_CHECKSUM_TEMPORARY = re.compile(r"\.SHA256SUMS\.[A-Za-z0-9_]+\.tmp")
+_CHECKSUM_TEMPORARY = re.compile(r"\.SHA256SUMS\.[a-z0-9_]{8}\.tmp")
 
 
 def write_published_checksums(folder: Path) -> None:
@@ -1295,7 +1297,9 @@ def write_published_checksums(folder: Path) -> None:
     symlinked `SHA256SUMS` is refused (the write never follows it). The file is written
     to a temporary name in the same folder and renamed into place, with the mode the
     previous `SHA256SUMS` had, or the mode a plain new file gets (0666 under the umask).
-    A temporary file an earlier crash left behind is removed and never listed.
+    A temporary file an earlier crash left behind is removed and never listed, when its
+    name is the one `mkstemp` writes (`.SHA256SUMS.` plus eight `[a-z0-9_]` characters
+    plus `.tmp`). A file a user named differently is left alone.
     """
     target = folder / "SHA256SUMS"
     if target.is_symlink():
@@ -1707,11 +1711,15 @@ def _shell_without_bound_viewer(folder: Path, path: Path, text: str, frame: str)
 
     The four fragment values (recording digest, run, configuration, trial) must be the ones
     the run's own report.json binds for one advisory result, and the recording the report
-    cites, a published file beside report.json, must have that digest. Nothing under
-    `trusted-viewer/` is read.
+    cites, a published file beside report.json, must have that digest. This helper does
+    not judge or change anything under `trusted-viewer/`. The generic wording scan still
+    opens published text files there.
     """
     try:
-        report = read_report(folder / "report.json")
+        report_path = folder / "report.json"
+        if not report_path.is_file():
+            raise SiteError(f"restored {path}: report.json is missing")
+        report = read_report(report_path)
         bound = {key: value[0] for key, value in expected_viewer_frames(report).items()}
         if frame not in bound.values():
             raise ValueError("Published viewer differs from the native bound panel")
@@ -1738,8 +1746,9 @@ def recheck_restored_run(folder: Path, *, validated_viewer: bool = False) -> Non
     For a run the caller validated (`--validated-viewer-run`), index.html must hold exactly
     one trusted viewer frame as `compose_viewer_page` writes it, as a whole element in the
     native advisory panel. That panel is put back to the original and the remaining shell
-    is checked; `report.html` and the evidence get every check as usual. This does not
-    read, change, add or delete anything under `trusted-viewer/`.
+    is checked; `report.html` and the evidence get every check as usual. Files under
+    `trusted-viewer/` are not judged or changed (the generic wording scan still opens
+    published text files there).
     """
     evidence = folder / "evidence"
     # The site writes each evidence listing as evidence/<name>.html. A restored one is a

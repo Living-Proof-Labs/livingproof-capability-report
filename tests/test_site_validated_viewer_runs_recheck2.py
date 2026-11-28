@@ -1,14 +1,14 @@
 """Recheck of #145 at e819e5e: what the report binding and the checksum cleanup leave open.
 
 - The recording the report cites is a published file beside report.json. `site` refuses it
-  as a symlink or a folder, and a report.json that is not a usable report is a refusal,
-  not a crash. For these, `site` and `validate_viewer_page` give the same verdict.
+  as a symlink or a folder, and a report.json that is missing or is not a usable report is
+  a refusal, not a crash. For these, `site` and `validate_viewer_page` give the same verdict.
 - `shell_after_removing_viewer(bound=...)` takes the panel of the evaluator whose bound frame
   is the one given, and no other.
 - The stale-temporary cleanup in `write_published_checksums` removes what `mkstemp` makes
   and leaves a file a user named differently, a folder, and anything below the top folder.
-  A symlink with that name is removed as a link; its target is never touched. (Strict xfail:
-  a file named `.SHA256SUMS.<letters>.tmp` by hand is removed too.)
+  A symlink with that name is removed as a link; its target is never touched. A file a
+  user named `.SHA256SUMS.notes.tmp` is left alone.
 - The mode of a new `SHA256SUMS` is what a plain file gets under the umask, whichever
   umask is set, and the umask is left as it was.
 - `site` reads the text files under a listed run's `trusted-viewer/` for the wording scan
@@ -124,9 +124,6 @@ def test_site_and_validate_viewer_page_refuse_the_same_recording_faults(tmp_path
     assert not _site_accepts(tmp_path, reports)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="a missing report.json is a FileNotFoundError, not a refusal"
-)
 def test_a_listed_run_without_a_report_json_is_a_refusal_not_a_crash(tmp_path):
     reports = _history(tmp_path)
     (reports / RUN / "report.json").unlink()
@@ -197,10 +194,6 @@ def test_the_cleanup_leaves_a_folder_a_nested_file_and_a_differently_named_file(
     } <= kept
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="any .SHA256SUMS.<letters>.tmp is removed, not only the 8 characters mkstemp makes",
-)
 def test_a_file_a_user_named_like_a_temporary_is_not_removed(tmp_path):
     folder = _folder(tmp_path)
     (folder / ".SHA256SUMS.notes.tmp").write_text("mine", encoding="utf-8")
