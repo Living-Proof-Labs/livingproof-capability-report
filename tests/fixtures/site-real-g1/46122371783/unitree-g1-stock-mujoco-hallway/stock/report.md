@@ -15,7 +15,7 @@ Run Integrity: PASS
 
 **Evaluators:** Scenario 1.5.3 · Run Integrity 1.9.2
 **Advisory:** Health 1.2.0 · Trial 1: Simulator: 574 recorded samples. Minimum recorded base height (world): 0.74814 m at 8.46 s. No robot health telemetry. The robot stream is valid and empty; this is not a healthy verdict.
-Source Living-Proof-Labs/livingproof-evaluator-health@v1.2.0 (c30941ba7b70)
+Source Living-Proof-Labs/livingproof-evaluator-health@v1.2.0
 
 **Why runs failed · unitree-g1 · stock**
 - 1× lateral limit exceeded (primary) — trials 1 — worst 0.5965 m (trial 1)
