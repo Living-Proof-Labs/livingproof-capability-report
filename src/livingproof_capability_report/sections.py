@@ -462,9 +462,11 @@ def trials(report, summary, retention=None):
             main = decision.get("reason", "")
             then = ""
         rows.append(
-            f"<tr><td title='{esc(rid)}'>{esc(label)}</td><td>{esc(decision.get('status', ''))}</td>"
-            f"<td>{esc(main)}<br><span class='muted'>{esc(then)}</span></td>"
-            f"<td>{links.strip()}</td></tr>"
+            f"<tr><td data-label='Trial' title='{esc(rid)}'>{esc(label)}</td>"
+            f"<td data-label='Status'>{esc(decision.get('status', ''))}</td>"
+            f"<td data-label='Primary failure, then the others'>{esc(main)}<br>"
+            f"<span class='muted'>{esc(then)}</span></td>"
+            f"<td data-label='Evidence'>{links.strip()}</td></tr>"
         )
     out = [f"<section class='trials'><h3>Trials · {esc(narrative._robot(summary['system']))}</h3>"]
     if rows:

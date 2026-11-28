@@ -176,7 +176,11 @@ def test_expired_state_uses_the_caller_retention_value(tmp_path, retention):
     assert "href='evidence/seed-04.mcap'" not in page
     assert "src='evidence/seed-04.mp4'" not in page
     assert "href='evidence/seed-04.mp4'" not in page
-    assert "<video controls preload='metadata' src='evidence/seed-01.mp4'>" in page
+    assert re.search(
+        r"<video controls preload='metadata' aria-labelledby='evidence-caption-\d+' "
+        r"src='evidence/seed-01.mp4'>",
+        page,
+    )
     assert "Worst side-wall contact" in kept
     assert "<video" not in kept
     _assert_public(page)

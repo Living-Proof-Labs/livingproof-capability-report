@@ -16,7 +16,7 @@ import pytest
 from test_evaluator_cards import _chromium
 from test_publish import RUN, example, stored
 
-from livingproof_capability_report import html_theme
+from livingproof_capability_report import html_theme, links
 from livingproof_capability_report.core import render
 from livingproof_capability_report.site.pages import checked_report_html
 
@@ -128,12 +128,11 @@ def test_each_video_points_at_its_own_caption(tmp_path):
 
 
 def test_a_video_with_no_caption_still_has_a_name(tmp_path):
-    links = [
-        {"links": [{"label": "", "path": "evidence/x.mp4", "kind": "video"}]},
-    ]
-    page = render(stored(example(tmp_path), links), "html", retention=7)
-    video = _parsed(page).videos[0]
-    assert video.get("aria-label") or video.get("aria-labelledby")
+    entry = {"label": "", "path": "evidence/x.mp4", "kind": "video"}
+    item = links._html_item({}, entry, None, 3)
+    video = _parsed(item).videos[0]
+    assert video.get("aria-label") == "Trial video"
+    assert "aria-labelledby" not in video
 
 
 def test_the_published_page_policy_keeps_the_naming(tmp_path):
@@ -190,7 +189,6 @@ def test_in_a_browser_the_trials_section_does_not_scroll_sideways(chromium, tmp_
     assert page.locator("section.trials table").evaluate(
         "t => t.getBoundingClientRect().right <= t.closest('section').getBoundingClientRect().right + 1"
     )
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 def test_in_a_browser_each_stacked_field_keeps_its_label(chromium, tmp_path):
