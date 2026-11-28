@@ -1110,13 +1110,8 @@ def _bounded_plain(name, text, limit):
         raise ValueError(f"Evaluator presentation {name} must be bounded plain text") from exc
 
 
-def _provenance_line(record):
-    """The visible Source line from the loader record, or a refusal.
-
-    A verified release tag is shown alone: ``Source <repo>@<tag>``. A commit-only record
-    gets a neutral label and no commit ID. The exact repo, ref and commit stay in
-    ``advisory_provenance``; nothing here changes or resolves them.
-    """
+def _provenance_parts(record):
+    """Validate the loader record and return ``(repo, ref, commit)``."""
     if not isinstance(record, dict):
         raise ValueError("Advisory provenance must be a record with repo, ref and commit")
     repo, ref, commit = record.get("repo"), record.get("ref"), record.get("commit")
@@ -1126,19 +1121,45 @@ def _provenance_line(record):
         raise ValueError("Advisory provenance ref must be a vX.Y.Z tag or a commit")
     if not isinstance(commit, str) or _HEX40.fullmatch(commit) is None:
         raise ValueError("Advisory provenance commit must be 40 lowercase hex")
+    return repo, ref, commit
+
+
+def _provenance_line(record):
+    """The visible Source line from the loader record, or a refusal.
+
+    A verified release tag is shown alone: ``Source <repo>@<tag>``. A commit-only record
+    gets a neutral label and no commit ID. The exact repo, ref and commit stay in
+    ``advisory_provenance``; nothing here changes or resolves them.
+    """
+    repo, ref, commit = _provenance_parts(record)
     if _TAG.fullmatch(ref):
         return f"Source {repo}@{ref}"
     return f"Source {repo} (no release tag; commit recorded in provenance)"
 
 
-def _provenance_by_id(report):
+def _legacy_provenance_line(record):
+    """The Source line published before #149, from the same loader record.
+
+    Already-published pages used ``Source <repo>@<ref> (<commit[:12]>)`` for both a
+    release tag and a commit-only ref. New renders use ``_provenance_line``.
+    """
+    repo, ref, commit = _provenance_parts(record)
+    return f"Source {repo}@{ref} ({commit[:12]})"
+
+
+def _provenance_records(report):
     """``source_bundle.assessment.advisory_provenance``, keyed by ``evaluator.id``."""
     stored = _assessment_value(report, "advisory_provenance")
     if stored is None:
         return {}
     if not isinstance(stored, dict):
         raise ValueError("advisory_provenance must be an object keyed by evaluator id")
-    return {key: _provenance_line(record) for key, record in stored.items()}
+    return stored
+
+
+def _provenance_by_id(report):
+    """Visible Source line for each provenance record, keyed by evaluator id."""
+    return {key: _provenance_line(record) for key, record in _provenance_records(report).items()}
 
 
 def _not_run_title(ident, record):

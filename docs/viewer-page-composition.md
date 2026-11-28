@@ -34,6 +34,12 @@ Consumer integration after independent review/release:
   the already-validated generated wrapper, nor skip other evidence checks.
 - Never run fresh composition on old pages. Keep Reporter compatibility pinned for
   immutable fragments; unknown old renderer output fails rather than being rewritten.
+  One compatibility exception: a page published before the #149 Source wording, whose
+  native panel still reads ``Source <repo>@<ref> (<commit[:12]>)``, is accepted by
+  `compose_viewer_page`, `validate_viewer_page` and `shell_after_removing_viewer`.
+  The published wording is kept; it is not rewritten to the current Source line.
+  New renders use the current wording (a release tag alone, or a neutral
+  commit-only label). Other differences from an older renderer still fail.
 - Existing ordinary page expiration rewrites remain a separate integration edge:
   do not strip the player or regenerate old pages implicitly. An independently
   reviewed retention policy is required before the consumer advertises that case.
