@@ -30,6 +30,7 @@ from livingproof_capability_report.viewer_page import (
 from test_advisory import BATTERY_COMMIT, load_advisory, provenance_record, with_maps
 from test_sections import bundle
 from test_site_validated_viewer_runs import FIXTURE, REPOSITORY, RUN, VIEWER, _digests, _next, _site
+from test_site_validated_viewer_runs_gaps import _frame
 from test_trusted_viewer import sha
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,12 +128,6 @@ def _validate(run: Path, page: str, pin: TrustedViewer):
         asset_root=run,
         validate_shell=lambda value: _site().checked_report_html(value, "restored shell"),
     )
-
-
-def _frame(page: str) -> str:
-    start = page.index("<iframe ")
-    end = page.index("></iframe>", start) + len("></iframe>")
-    return page[start:end]
 
 
 def _provenance_viewer(tmp_path: Path, ref: str):
