@@ -9,6 +9,8 @@ the Action keeps stamping the Markdown and text files.
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -16,7 +18,15 @@ from test_publish import example, stored
 
 from livingproof_capability_report.cli import report as cli
 from livingproof_capability_report.core import render
+from livingproof_capability_report.pinned_inputs import section
 from livingproof_capability_report.site.pages import checked_report_html
+
+ROOT = Path(__file__).resolve().parents[1]
+REAL_G1 = ROOT / "tests/fixtures/site-real-g1/46122371783/unitree-g1-stock-mujoco-hallway/stock"
+
+# The Action's spliceHtml matches this and replaces it with pinnedInputsHtml(inputs).
+# pinnedInputsHtml includes the trailing newline after </section>.
+_ACTION_SECTION = re.compile(r'<section id="pinned-inputs">[\s\S]*?</section>\n?')
 
 PINS = [
     {"name": "livingproof-capability-report", "status": "verified"},
@@ -54,6 +64,17 @@ def test_a_page_without_pins_is_unchanged(tmp_path):
     assert render(stored(manifest), "html", pinned_inputs=None) == plain
     assert render(stored(manifest), "html", pinned_inputs=[]) == plain
     assert "pinned-inputs" not in plain
+
+
+def test_non_empty_pins_match_the_action_splice_on_the_real_g1_page(tmp_path):
+    """The section is byte-identical to the Action's pinnedInputsHtml output on G1."""
+    html = (REAL_G1 / "report.html").read_text(encoding="utf-8")
+    inputs = json.loads((REAL_G1 / "report.json").read_text(encoding="utf-8"))["inputs"]
+    spliced = _ACTION_SECTION.search(html)
+    assert spliced is not None
+    assert section(inputs) == spliced.group(0)
+    page = render(stored(example(tmp_path)), "html", pinned_inputs=inputs)
+    assert spliced.group(0) in page
 
 
 def test_the_section_sits_after_the_evidence_and_before_the_lossless_report(tmp_path):
