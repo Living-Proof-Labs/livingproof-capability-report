@@ -132,10 +132,10 @@ def _late_note(graded_dt, run_dt):
     if delta <= _LATE_THRESHOLD_SECONDS:
         return ""
     if delta < 3600:
-        return f"Graded {int(delta // 60)} min after the run"
+        return f"{int(delta // 60)} min after the run"
     if delta < 86400:
-        return f"Graded {max(1, round(delta / 3600))} h after the run"
-    return f"Graded {max(1, round(delta / 86400))} d after the run"
+        return f"{max(1, round(delta / 3600))} h after the run"
+    return f"{max(1, round(delta / 86400))} d after the run"
 
 
 def _run_completed_at(report, summary):
@@ -763,7 +763,89 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
     return f"{tab}</details>", panel
 
 
+def _source_cell(source):
+    """``(label, value)`` for the stored source line.
+
+    A provenance line already reads ``Source <repo>@<tag>``, so it keeps the
+    label Source. Any other stored source names who published the evaluator.
+    """
+    if source.startswith("Source "):
+        return "Source", source[len("Source ") :]
+    return "Published by", source
+
+
+def _details_row(view, *, show_time=True):
+    """One labelled row of facts at the bottom of every evaluator panel (#162).
+
+    The same cells for every evaluator: Version, Published by (or Source),
+    Tier and Graded. A fact that was not stored is left out, except the graded
+    time, which says it was not recorded. Advisory panels have no graded time.
+    """
+    cells = []
+    if view["version"]:
+        cells.append(("Version", esc(view["version"]), ""))
+    if view["source"]:
+        label, value = _source_cell(view["source"])
+        cells.append((label, esc(value), ""))
+    tier = tier_label(view["tier"])
+    if tier:
+        cells.append(("Tier", esc(tier), ""))
+    if show_time and not view.get("advisory"):
+        time_html = _time_html(view.get("completed_at"))
+        if time_html:
+            note = view.get("late_note")
+            if note:
+                time_html += f"<span class='eval-details-note'>{esc(note)}</span>"
+            cells.append(("Graded", time_html, ""))
+        else:
+            cells.append(("Graded", "Not recorded", " class='is-missing'"))
+    if not cells:
+        return ""
+    items = "".join(
+        f"<div><dt>{label}</dt><dd{klass}>{value}</dd></div>" for label, value, klass in cells
+    )
+    return f"<dl class='eval-details'>{items}</dl>"
+
+
 def _panel(view, *, show_time=True):
+    bits = [f"<h4>{esc(view['title'])}</h4>"]
+    if view.get("status"):
+        bits.append(f"<p class='meta'>Status: {esc(view['status'])}</p>")
+    percentage = view.get("percentage")
+    if percentage is not None:
+        shown = (
+            str(int(percentage))
+            if type(percentage) is float and percentage.is_integer()
+            else str(percentage)
+        )
+        bits.append(f"<p class='meta'>{esc(shown)}%</p>")
+    if view.get("not_graded"):
+        # Neutral: the muted .meta style the status line uses, not a failing chip.
+        bits.append(f"<p class='meta not-graded'>{esc(view['not_graded'])}</p>")
+    if view.get("scope"):
+        bits.append(f"<p class='meta'>Scope: {esc(view['scope'])}</p>")
+    if view["purpose"]:
+        bits.append(f"<p class='purpose'>{esc(view['purpose'])}</p>")
+    if view.get("summary"):
+        bits.append(f"<p class='more'>{esc(view['summary'])}</p>")
+    if view["details"]:
+        bits.append(f"<p class='more'>{esc(view['details'])}</p>")
+    if view.get("details_href"):
+        bits.append(f"<p class='more'><a href='{esc(view['details_href'])}'>Recorded data</a></p>")
+    if view.get("trusted_viewer_html"):
+        bits.append(view["trusted_viewer_html"])
+    if view["missing_descriptor"]:
+        bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
+    bits.append(_details_row(view, show_time=show_time))
+    return f"<div class='eval-panel'>{''.join(bits)}</div>"
+
+
+def _loose_panel(view, *, show_time=True):
+    """The panel as published before #162: facts as separate unlabelled lines.
+
+    Kept only so ``viewer_page`` can find and restore advisory panels on pages
+    rendered by an earlier Reporter. New renders use ``_panel``.
+    """
     bits = [f"<h4>{esc(view['title'])}</h4>"]
     if view["version"]:
         bits.append(f"<p class='meta'>{esc(view['version'])}</p>")
@@ -796,7 +878,8 @@ def _panel(view, *, show_time=True):
         if time_html:
             bits.append(f"<p class='meta'>Graded {time_html}</p>")
             if view.get("late_note"):
-                bits.append(f"<p class='meta late-note'>{esc(view['late_note'])}</p>")
+                note = f"Graded {view['late_note']}"
+                bits.append(f"<p class='meta late-note'>{esc(note)}</p>")
         else:
             bits.append("<p class='meta is-missing'>Time not recorded</p>")
     if view["details"]:

@@ -22,7 +22,7 @@ import stat
 
 import pytest
 
-from livingproof_capability_report.evaluators import _panel, advisory_views
+from livingproof_capability_report.evaluators import _loose_panel, _panel, advisory_views
 from livingproof_capability_report.trusted_viewer import TrustedViewer
 from livingproof_capability_report.viewer_page import validate_viewer_page
 
@@ -35,10 +35,12 @@ def _panels(reports):
     page = (reports / RUN / "index.html").read_text(encoding="utf-8")
     report = json.loads((reports / RUN / "report.json").read_bytes())
     frame = _frame(page)
+    # The fixture page may predate the #162 details row, so try both panel layouts.
     for view in advisory_views(report):
-        decorated = _panel(dict(view, trusted_viewer_html=frame), show_time=False)
-        if decorated in page:
-            return frame, _panel(view, show_time=False), decorated
+        for render_panel in (_panel, _loose_panel):
+            decorated = render_panel(dict(view, trusted_viewer_html=frame), show_time=False)
+            if decorated in page:
+                return frame, render_panel(view, show_time=False), decorated
     raise AssertionError("the fixture page holds no decorated panel")
 
 

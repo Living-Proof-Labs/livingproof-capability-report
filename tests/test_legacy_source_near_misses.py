@@ -129,10 +129,11 @@ def _panels(case):
     record = report["source_bundle"]["assessment"]["advisory_provenance"]["livingproof-health"]
     legacy_view = dict(view, source=evaluators._legacy_provenance_line(record))
     frame = _frame(case["composed"])
+    # A pre-#149 page also predates the #162 details row, so its panel has loose lines.
     return dict(
-        legacy=evaluators._panel(legacy_view, show_time=False),
+        legacy=evaluators._loose_panel(legacy_view, show_time=False),
         new=evaluators._panel(view, show_time=False),
-        legacy_decorated=evaluators._panel(
+        legacy_decorated=evaluators._loose_panel(
             dict(legacy_view, trusted_viewer_html=frame), show_time=False
         ),
         new_decorated=evaluators._panel(dict(view, trusted_viewer_html=frame), show_time=False),

@@ -3,6 +3,7 @@
 from .core import render
 from .evaluators import (
     _legacy_provenance_line,
+    _loose_panel,
     _panel,
     _provenance_records,
     advisory_views,
@@ -28,12 +29,20 @@ def _source_forms(view, report):
 
 
 def _panel_forms(view, report, frame):
-    """``(original, decorated)`` pairs for the current Source line and the legacy line."""
+    """``(original, decorated)`` pairs for every panel form a Reporter has published.
+
+    The current panel (labelled details row, #162) comes first. A page rendered
+    before #162 has the same panel with its facts as loose lines, so that layout
+    is matched too. Each layout is tried with the current Source line and, when
+    provenance exists, the pre-#149 one.
+    """
     pairs = []
-    for form in _source_forms(view, report):
-        original = _panel(form, show_time=False)
-        decorated = _panel(dict(form, trusted_viewer_html=frame), show_time=False)
-        pairs.append((original, decorated))
+    forms = _source_forms(view, report)
+    for render_panel in (_panel, _loose_panel):
+        for form in forms:
+            original = render_panel(form, show_time=False)
+            decorated = render_panel(dict(form, trusted_viewer_html=frame), show_time=False)
+            pairs.append((original, decorated))
     return pairs
 
 
