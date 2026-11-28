@@ -383,8 +383,8 @@ def test_each_advisory_shows_its_own_provenance_line():
     markdown = render(stored, "markdown")
     text = render(stored, "table")
     expected = {
-        "battery-thermal": f"Source living-proof/battery-thermal@v0.1.0 ({BATTERY_COMMIT[:12]})",
-        "gait-noise": f"Source living-proof/gait-noise@{GAIT_COMMIT} ({GAIT_COMMIT[:12]})",
+        "battery-thermal": "Source living-proof/battery-thermal@v0.1.0",
+        "gait-noise": "Source living-proof/gait-noise (no release tag; commit recorded in provenance)",
     }
     for ident, line in expected.items():
         card = _card(page, ident)
