@@ -171,3 +171,43 @@ def test_a_same_run_replace_replaces_the_whole_run_including_trusted_viewer(tmp_
     )
     assert not (reports / RUN / "trusted-viewer").exists()
     assert "<iframe " not in (reports / RUN / "index.html").read_text(encoding="utf-8")
+
+
+# --- the bound values: the recording the report cites, and which panel the frame is in -----
+
+
+def test_a_listed_run_whose_cited_recording_has_another_digest_is_refused(tmp_path):
+    reports = _history(tmp_path)
+    recording = reports / RUN / "health.json"
+    recording.write_bytes(recording.read_bytes() + b" ")
+    _site().write_published_checksums(reports / RUN)
+    with pytest.raises(_site().SiteError, match="Recording digest differs from report"):
+        _next(tmp_path, reports, validated_viewer_runs=[RUN])
+
+
+def test_a_listed_run_whose_cited_recording_is_missing_is_refused(tmp_path):
+    reports = _history(tmp_path)
+    (reports / RUN / "health.json").unlink()
+    _site().write_published_checksums(reports / RUN)
+    with pytest.raises(_site().SiteError):
+        _next(tmp_path, reports, validated_viewer_runs=[RUN])
+
+
+def test_the_frame_must_be_the_one_bound_to_the_panel_it_sits_in(tmp_path):
+    import json
+
+    from livingproof_capability_report.trusted_viewer import expected_viewer_frames
+    from livingproof_capability_report.viewer_page import shell_after_removing_viewer
+
+    reports = _history(tmp_path)
+    report = json.loads((reports / RUN / "report.json").read_bytes())
+    page = (reports / RUN / "index.html").read_text(encoding="utf-8")
+    frame = _frame(page)
+    bound = {key: value[0] for key, value in expected_viewer_frames(report).items()}
+    assert frame in bound.values()
+    shell_after_removing_viewer(page, report, frame, bound=bound)
+    other = {key: frame.replace("trial=1", "trial=2") for key in bound}
+    with pytest.raises(ValueError, match="native bound panel"):
+        shell_after_removing_viewer(page, report, frame, bound=other)
+    with pytest.raises(ValueError, match="native bound panel"):
+        shell_after_removing_viewer(page, report, frame, bound={})
