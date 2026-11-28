@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run page: the failed-trials table stacks on narrow screens and trial videos have a name.
+
+Follow-ups from the design review of verification-reports-action#79 (action issue 82).
+The browser tests need Chromium (set LIVINGPROOF_BROWSER to use an installed one). CI sets
+LIVINGPROOF_REQUIRE_BROWSER so a missing browser fails instead of skipping.
+"""
+
+from __future__ import annotations
+
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+from test_evaluator_cards import _chromium
+from test_publish import RUN, example, stored
+
+from livingproof_capability_report import html_theme
+from livingproof_capability_report.core import render
+from livingproof_capability_report.site.pages import checked_report_html
+
+LINKS = [
+    {
+        "run": RUN,
+        "links": [
+            {
+                "label": "video",
+                "path": "evidence/seed-01.mp4",
+                "kind": "video",
+                "seed": 1,
+                "status": "PASS",
+            },
+            {
+                "label": "video",
+                "path": "evidence/seed-04.mp4",
+                "kind": "video",
+                "seed": 4,
+                "status": "FAIL",
+                "why": "Worst side-wall contact",
+            },
+            {
+                "label": "recording",
+                "path": "evidence/seed-04.mcap",
+                "kind": "mcap",
+                "seed": 4,
+                "status": "FAIL",
+            },
+        ],
+    }
+]
+HEADERS = ["Trial", "Status", "Primary failure, then the others", "Evidence"]
+
+
+def _page(tmp_path: Path) -> str:
+    return render(stored(example(tmp_path), LINKS), "html", retention=7)
+
+
+class _Collect(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.videos: list[dict] = []
+        self.ids: dict[str, str] = {}
+        self.rows: list[list[dict]] = []
+        self._open: list[tuple[str, dict]] = []
+        self._table_failed = False
+        self._row: list[dict] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "table":
+            self._table_failed = "failed" in (attrs.get("class") or "").split()
+        if tag == "video":
+            self.videos.append(attrs)
+        if tag == "tr" and self._table_failed:
+            self._row = []
+        if tag == "td" and self._row is not None:
+            self._row.append(attrs)
+        if "id" in attrs:
+            self.ids[attrs["id"]] = ""
+            self._open.append((tag, attrs))
+
+    def handle_endtag(self, tag):
+        if tag == "tr" and self._row is not None:
+            self.rows.append(self._row)
+            self._row = None
+        if tag == "table":
+            self._table_failed = False
+        if self._open and self._open[-1][0] == tag:
+            self._open.pop()
+
+    def handle_data(self, data):
+        for _tag, attrs in self._open:
+            self.ids[attrs["id"]] += data
+
+
+def _parsed(page: str) -> _Collect:
+    parser = _Collect()
+    parser.feed(page)
+    return parser
+
+
+# --- every trial video has an accessible name that matches its caption ---------------------
+
+
+def test_every_inline_trial_video_is_named_by_its_visible_caption(tmp_path):
+    page = _page(tmp_path)
+    parsed = _parsed(page)
+    assert len(parsed.videos) == 2
+    for video in parsed.videos:
+        target = video.get("aria-labelledby")
+        assert target, f"video {video.get('src')} has no aria-labelledby"
+        assert target in parsed.ids, f"{target} names nothing on the page"
+        assert parsed.ids[target].strip(), "the caption is empty"
+    names = [parsed.ids[video["aria-labelledby"]].strip() for video in parsed.videos]
+    assert names == ["seed 1 (PASS): video", "seed 4 (FAIL): video"]
+    # The same text people see: the id sits on the visible caption paragraph.
+    for video in parsed.videos:
+        caption = video["aria-labelledby"]
+        assert re.search(rf"<p class='evidence-label' id='{re.escape(caption)}'>", page)
+
+
+def test_each_video_points_at_its_own_caption(tmp_path):
+    parsed = _parsed(_page(tmp_path))
+    targets = [video["aria-labelledby"] for video in parsed.videos]
+    assert len(set(targets)) == len(targets)
+    assert len(parsed.ids) == len(set(parsed.ids))  # every id on the page is unique
+
+
+def test_a_video_with_no_caption_still_has_a_name(tmp_path):
+    links = [
+        {"links": [{"label": "", "path": "evidence/x.mp4", "kind": "video"}]},
+    ]
+    page = render(stored(example(tmp_path), links), "html", retention=7)
+    video = _parsed(page).videos[0]
+    assert video.get("aria-label") or video.get("aria-labelledby")
+
+
+def test_the_published_page_policy_keeps_the_naming(tmp_path):
+    page = _page(tmp_path)
+    assert checked_report_html(page, "report.html") == page
+
+
+# --- the failed-trials table is labelled and stacks ---------------------------------------
+
+
+def test_failed_trials_cells_carry_their_column_label(tmp_path):
+    parsed = _parsed(_page(tmp_path))
+    body_rows = [row for row in parsed.rows if row]
+    assert body_rows, "the page has no failed-trials rows"
+    for row in body_rows:
+        assert [cell.get("data-label") for cell in row] == HEADERS
+
+
+def test_the_stylesheet_stacks_the_failed_table_on_narrow_screens():
+    css = html_theme.stylesheet()
+    block = re.search(r"@media \(max-width: 700px\) \{(.*?)\n\}", css, re.S)
+    assert block and "table.failed" in block.group(1)
+    assert "attr(data-label)" in block.group(1)
+
+
+WIDTHS = [320, 390, 721]
+
+
+@pytest.fixture(scope="module")
+def chromium():
+    manager, browser = _chromium()
+    try:
+        yield browser
+    finally:
+        browser.close()
+        manager.stop()
+
+
+def _open(chromium, tmp_path, width):
+    path = tmp_path / "run.html"
+    path.write_text(_page(tmp_path), encoding="utf-8")
+    page = chromium.new_page(viewport={"width": width, "height": 900})
+    page.goto(path.as_uri())
+    page.evaluate("document.querySelectorAll('details').forEach(e => e.open = true)")
+    return page
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_in_a_browser_the_trials_section_does_not_scroll_sideways(chromium, tmp_path, width):
+    page = _open(chromium, tmp_path, width)
+    section = page.locator("section.trials")
+    assert section.count() == 1
+    assert section.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+    assert page.locator("section.trials table").evaluate(
+        "t => t.getBoundingClientRect().right <= t.closest('section').getBoundingClientRect().right + 1"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def test_in_a_browser_each_stacked_field_keeps_its_label(chromium, tmp_path):
+    page = _open(chromium, tmp_path, 390)
+    labels = page.eval_on_selector_all(
+        "section.trials table.failed tbody tr:first-child td",
+        "els => els.map(e => [e.getAttribute('data-label'), getComputedStyle(e, '::before').content,"
+        " getComputedStyle(e).display])",
+    )
+    assert [item[0] for item in labels] == HEADERS
+    for label, content, display in labels:
+        assert content == f'"{label}"'
+        assert display != "table-cell"
+
+
+@pytest.mark.parametrize("width", [721, 1280])
+def test_in_a_browser_the_desktop_table_keeps_its_columns(chromium, tmp_path, width):
+    page = _open(chromium, tmp_path, width)
+    assert (
+        page.locator("section.trials table.failed").evaluate("t => getComputedStyle(t).display")
+        == "table"
+    )
+    heads = page.locator("section.trials table.failed thead th")
+    assert heads.count() == 4
+    assert all(heads.nth(i).is_visible() for i in range(4))
+    cell = page.locator("section.trials table.failed tbody tr:first-child td").first
+    assert cell.evaluate("e => getComputedStyle(e).display") == "table-cell"
+    assert cell.evaluate("e => getComputedStyle(e, '::before').content") in {"none", "normal"}
