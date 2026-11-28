@@ -1355,7 +1355,7 @@ def _card(inner, extra="", label=""):
     return f"<div class='{cls}'{attrs}>{inner}</div>"
 
 
-def body_markup(*, steps, headers, summary, detail, table, evidence, full):
+def body_markup(*, steps, headers, summary, detail, table, evidence, full, pins=""):
     """The report sections, in their existing order, without the page shell."""
     table_card = f"<div class='card'><div class='table-wrap'>{table}</div></div>" if table else ""
     return (
@@ -1365,6 +1365,7 @@ def body_markup(*, steps, headers, summary, detail, table, evidence, full):
         + _card(detail, label="Test context")
         + table_card
         + _card(evidence, "evidence")
+        + _card(pins)
         + _card(full)
     )
 
@@ -1421,6 +1422,7 @@ def page(
     detail="",
     steps="",
     history="",
+    pins="",
 ):
     """Assemble a self-contained report. Callers keep tested markup snippets intact."""
     return (
@@ -1452,6 +1454,7 @@ def page(
             table=table,
             evidence=evidence,
             full=full,
+            pins=pins,
         )
         + "</main>"
         "<footer class='wrap'><p class='foot'>"
