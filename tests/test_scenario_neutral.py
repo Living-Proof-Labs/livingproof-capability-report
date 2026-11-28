@@ -135,6 +135,12 @@ def test_hallway_reports_match_v3_7_0(name):
         strip_failed_labels(strip_style(legacy_provenance(html)))
         .replace("<p class='run-time is-missing'>Time not recorded</p>", "")
         .replace("<p class='meta is-missing'>Time not recorded</p>", "")
+        # The details row (#162) holds only the missing graded time on these fixtures.
+        .replace(
+            "<dl class='eval-details'><div><dt>Graded</dt>"
+            "<dd class='is-missing'>Not recorded</dd></div></dl>",
+            "",
+        )
     )
     assert normalized_html == strip_style(golden_html.replace(REMOVED_LABEL, ""))
     assert REMOVED_LABEL not in html

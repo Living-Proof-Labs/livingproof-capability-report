@@ -37,7 +37,7 @@ VENDORED = {
 }
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
-    "html": "f72cf974e448dc04b087bf2ce7a91b5c0992c21a127f8f680403b1936368affe",
+    "html": "6dcc4106fd9178ff70113a0e8a3ac91c8b1c33b3b24ae5dc630475528de8ce49",
     "markdown": "9c8d47bdead72047049cf0f056fb9be97aeeac08c439c741d5e670d8d9286b3a",
     "table": "307d99d68c2f5bb703fd06b36a5482365cde2849cc03ff7b3da594b8084b8d46",
 }
@@ -388,7 +388,8 @@ def test_each_advisory_shows_its_own_provenance_line():
     }
     for ident, line in expected.items():
         card = _card(page, ident)
-        assert line in card
+        # The panel shows the line in its details row: label Source, then the rest (#162).
+        assert f"<dt>Source</dt><dd>{line.removeprefix('Source ')}</dd>" in card
         assert "DO NOT RENDER THIS" not in card
         assert line in markdown and line in text
     assert "living-proof/battery-thermal" not in _card(page, "gait-noise")

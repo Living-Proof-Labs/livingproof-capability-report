@@ -97,15 +97,15 @@ def test_run_header_and_evaluator_panels_show_utc_fallback_and_late_note():
 
     # Scenario evaluator graded 1 min after run -> no late note.
     assert (
-        "<p class='meta'>Graded <time datetime='2026-11-20T06:43:00Z' "
-        "title='20 Nov 2026, 06:43 UTC'>20 Nov 2026, 06:43 UTC</time></p>"
+        "<div><dt>Graded</dt><dd><time datetime='2026-11-20T06:43:00Z' "
+        "title='20 Nov 2026, 06:43 UTC'>20 Nov 2026, 06:43 UTC</time></dd></div>"
     ) in html
 
     # Integrity evaluator graded 3 h after run -> neutral late note.
     assert (
-        "<p class='meta'>Graded <time datetime='2026-11-20T09:42:00Z' "
-        "title='20 Nov 2026, 09:42 UTC'>20 Nov 2026, 09:42 UTC</time></p>"
-        "<p class='meta late-note'>Graded 3 h after the run</p>"
+        "<div><dt>Graded</dt><dd><time datetime='2026-11-20T09:42:00Z' "
+        "title='20 Nov 2026, 09:42 UTC'>20 Nov 2026, 09:42 UTC</time>"
+        "<span class='eval-details-note'>3 h after the run</span></dd></div>"
     ) in html
 
     # Evaluator tab buttons themselves stay clean (no timestamps inside <summary>).
@@ -127,8 +127,8 @@ def test_checked_in_g1_recording_does_not_borrow_its_scenario_grading_time():
     html = core.render(report, "html")
 
     assert "<p class='run-time is-missing'>Time not recorded</p>" in html
-    assert "Graded <time datetime='2026-11-16T17:27:29Z'" in html
-    assert "class='meta late-note'" not in html
+    assert "<dt>Graded</dt><dd><time datetime='2026-11-16T17:27:29Z'" in html
+    assert "class='eval-details-note'" not in html
 
 
 def test_recorded_run_summary_is_used_only_when_trial_time_is_missing():
@@ -158,8 +158,9 @@ def test_late_grading_preserves_fractional_seconds(graded_time, expected_late):
     )
     html = core.render(report, "html")
     assert f"Ran <time datetime='{run_time}'" in html
-    assert f"Graded <time datetime='{graded_time}'" in html
-    assert ("<p class='meta late-note'>Graded 10 min after the run</p>" in html) is expected_late
+    assert f"<dt>Graded</dt><dd><time datetime='{graded_time}'" in html
+    late = "<span class='eval-details-note'>10 min after the run</span>"
+    assert (late in html) is expected_late
 
 
 def test_winter_timestamp_aest_and_missing_timestamps():
@@ -171,7 +172,7 @@ def test_winter_timestamp_aest_and_missing_timestamps():
     )
     missing_html = core.render(missing, "html")
     assert "<p class='run-time is-missing'>Time not recorded</p>" in missing_html
-    assert "<p class='meta is-missing'>Time not recorded</p>" in missing_html
+    assert "<dt>Graded</dt><dd class='is-missing'>Not recorded</dd>" in missing_html
 
     # Winter timestamp (June) -> UTC fallback in static HTML.
     winter = _with_timestamps(
@@ -184,7 +185,7 @@ def test_winter_timestamp_aest_and_missing_timestamps():
         "<time datetime='2026-06-18T05:00:00Z' title='18 Jun 2026, 05:00 UTC'>"
         "18 Jun 2026, 05:00 UTC</time>"
     ) in winter_html
-    assert "<p class='meta late-note'>Graded 25 min after the run</p>" in winter_html
+    assert "<span class='eval-details-note'>25 min after the run</span>" in winter_html
 
 
 def test_browser_viewer_timezones_no_js_mobile_and_print(tmp_path):
@@ -220,10 +221,8 @@ def test_browser_viewer_timezones_no_js_mobile_and_print(tmp_path):
                 page.goto(nov_file.as_uri())
                 assert page.locator(".run-time").inner_text() == "Ran 20 Nov 2026, 17:42 AEDT"
                 page.locator(".eval-mark").first.click()
-                assert (
-                    page.locator(".eval-tabpanel .meta", has_text="Graded ").first.inner_text()
-                    == "Graded 20 Nov 2026, 17:43 AEDT"
-                )
+                graded = page.locator(".eval-tabpanel .eval-details > div", has_text="Graded")
+                assert graded.first.locator("dd").inner_text() == "20 Nov 2026, 17:43 AEDT"
                 page.screenshot(path=tmp_path / "desktop-sydney.png", full_page=True)
 
                 # Print media and PDF.
@@ -267,7 +266,7 @@ def test_browser_viewer_timezones_no_js_mobile_and_print(tmp_path):
                 box = run_time.bounding_box()
                 assert box and box["x"] >= 0 and box["x"] + box["width"] <= 320
                 page.locator(".eval-mark").first.click()
-                graded = page.locator(".eval-tabpanel .meta", has_text="Graded ").first
+                graded = page.locator(".eval-tabpanel .eval-details > div", has_text="Graded").first
                 gbox = graded.bounding_box()
                 assert gbox and gbox["x"] >= 0 and gbox["x"] + gbox["width"] <= 320
                 page.screenshot(path=tmp_path / "mobile-320.png", full_page=True)

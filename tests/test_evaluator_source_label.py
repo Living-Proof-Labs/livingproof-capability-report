@@ -110,7 +110,7 @@ def test_a_release_tag_is_the_whole_source_line_in_every_format():
     ):
         assert TAG_LINE in source_lines(rendered), fmt
     card = _card(page, "battery-thermal")
-    assert f"<p class='meta'>{TAG_LINE}</p>" in card
+    assert f"<dt>Source</dt><dd>{TAG_LINE.removeprefix('Source ')}</dd>" in card
     for fmt, rendered in (("html", card), ("markdown", render(stored, "markdown"))):
         assert BATTERY_COMMIT[:12] not in visible_text(rendered, fmt)
 
@@ -119,7 +119,7 @@ def test_a_commit_only_reference_gets_a_neutral_label_in_every_format():
     stored = stored_with(owned())
     page = render(stored, "html")
     card = _card(page, "gait-noise")
-    assert f"<p class='meta'>{COMMIT_LINE}</p>" in card
+    assert f"<dt>Source</dt><dd>{COMMIT_LINE.removeprefix('Source ')}</dd>" in card
     for fmt in ("markdown", "table"):
         assert COMMIT_LINE in source_lines(render(stored, fmt)), fmt
     for fmt, rendered in (
@@ -150,11 +150,9 @@ def test_no_commit_id_shows_in_the_visible_text_of_a_report_with_provenance(fmt)
 
 @pytest.mark.parametrize("fmt", ["html", "markdown", "table"])
 def test_the_hex_scan_would_notice_a_commit_id(fmt):
-    leaked = render(stored_with(owned()), fmt).replace(
-        "Source living-proof/gait-noise",
-        "Source living-proof/gait-noise (0123456789ab)",
-        1,
-    )
+    # The HTML panel shows the Source line in its details row (#162).
+    line = "<dd>living-proof/gait-noise" if fmt == "html" else "Source living-proof/gait-noise"
+    leaked = render(stored_with(owned()), fmt).replace(line, f"{line} (0123456789ab)", 1)
     assert hexes(leaked, fmt) == ["0123456789ab"]
 
 
