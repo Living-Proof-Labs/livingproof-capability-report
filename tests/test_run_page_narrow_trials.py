@@ -300,3 +300,24 @@ def test_in_a_browser_the_follow_on_stays_in_the_value_column(chromium, tmp_path
     assert follow["top"] >= value["bottom"] - 2, boxes
     # Not in the label column under PRIMARY FAILURE (the 7rem first track).
     assert follow["x"] - cell_box["x"] > 40, boxes
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_in_a_browser_every_evidence_link_stays_in_the_value_column(chromium, tmp_path, width):
+    """A trial with two evidence links (video, recording) keeps both under EVIDENCE's value.
+
+    Each link is a direct child of the cell, so the stacked grid gives the second one its own
+    row in the 7rem label column unless the links share one wrapper.
+    """
+    page = _open(chromium, tmp_path, width)
+    cell = page.locator("section.trials table.failed td[data-label='Evidence']").filter(
+        has=page.locator("a", has_text="recording")
+    ).first
+    boxes = cell.evaluate(
+        """td => ({cell: td.getBoundingClientRect().x,
+                   links: [...td.querySelectorAll('a')].map(a => [a.textContent,
+                                                                  a.getBoundingClientRect().x])})"""
+    )
+    assert len(boxes["links"]) >= 2, boxes
+    for text, x in boxes["links"]:
+        assert x - boxes["cell"] > 40, (text, boxes)  # not in the 7rem label column
