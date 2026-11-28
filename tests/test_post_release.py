@@ -17,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("post_release", ROOT / "tools/post_release.py")
@@ -435,3 +436,24 @@ def test_a_missed_manual_is_a_warning_once_main_has_moved_on(capsys):
     api = fake_api(branches_main={"commit": {"sha": "d" * 40}})
     assert "main moved on" in post_release.manual_or_superseded(poll, api, COMMIT)
     assert "::warning" in capsys.readouterr().err
+
+
+# Workflow: the job runs after every released deploy and cannot be silently skipped.
+
+
+def test_the_post_release_job_runs_after_the_manual_deploy_on_every_release():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/verify.yml").read_text())["jobs"]
+    job = jobs["post-release-check"]
+    assert set(job["needs"]) == {"release", "publish-release", "deploy-manual"}
+    condition = " ".join(job["if"].split())
+    assert condition.startswith("!cancelled() && ")
+    assert "needs.release.outputs.draft-created == 'true'" in condition
+    assert job["permissions"] == {"contents": "read"}
+    assert "continue-on-error" not in job
+    assert all("continue-on-error" not in step for step in job["steps"])
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert 'test "$PUBLISH_RESULT" = success' in script
+    assert 'test "$DEPLOY_RESULT" = success' in script
+    assert "python3 tools/post_release.py" in script
+    assert "https://docs.livingprooflabs.com/livingproof-capability-report/" in script
+    assert "secrets." not in str(job)
