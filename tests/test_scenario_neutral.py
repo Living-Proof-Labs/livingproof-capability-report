@@ -119,10 +119,15 @@ def test_hallway_reports_match_v3_7_0(name):
         return re.sub(r"<style>.*?</style>", "<style>...</style>", s, flags=re.S)
 
     def strip_failed_labels(s):
-        """The failed-trials cells gained data-label for the stacked layout (va#82)."""
+        """Stacked-layout additions (va#82): data-label, and the value/follow-on wrapper."""
 
         def table(match):
-            return re.sub(r" data-label='[^']*'", "", match.group(0))
+            html = re.sub(r" data-label='[^']*'", "", match.group(0))
+            return re.sub(
+                r"<span class='cell-value'>(.*?)</span></td>",
+                r"\1</td>",
+                html,
+            )
 
         return re.sub(r"<table class='failed'>.*?</table>", table, s, flags=re.S)
 

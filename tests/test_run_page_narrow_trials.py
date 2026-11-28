@@ -241,10 +241,8 @@ def test_the_muted_follow_on_is_wrapped_with_the_primary_value():
     # No primary-failure cell leaves the follow-on as a sibling of the value.
     assert (
         re.findall(
-            r"<td data-label='Primary failure, then the others'>(?:(?!</td>).)*?"
-            r"<br><span class='muted'>",
+            r"<td data-label='Primary failure, then the others'>[^<]*<br><span class='muted'>",
             failed,
-            re.S,
         )
         == []
     )
