@@ -145,8 +145,7 @@ subprocess.run(
     check=True,
 )
 debian = """set -eu
-apt-get update -qq
-apt-get install -y /packages/livingproof-capability-report_*_all.deb /packages/python3-livingproof-common_*_all.deb
+sh /apt-install.sh /packages/livingproof-capability-report_*_all.deb /packages/python3-livingproof-common_*_all.deb
 cd /tmp
 livingproof-capability-report validate /input/manifest.json
 livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
@@ -177,6 +176,8 @@ for distribution in ("ubuntu:24.04", "debian:12-slim", "debian:13-slim"):
             f"{dist}:/packages:ro",
             "-v",
             f"{bundle}:/input:ro",
+            "-v",
+            f"{root}/tools/apt-install.sh:/apt-install.sh:ro",
             distribution,
             "sh",
             "-c",
