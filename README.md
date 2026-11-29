@@ -2,6 +2,8 @@
 
 **Start here: [documentation](https://docs.livingprooflabs.com/livingproof-capability-report/).**
 
+[Demo reports](reports/index.html) (mock data) show the published report cards.
+
 Documentation previews: [build and verification guide](docs/verification.md) (14-day CI artifacts).
 
 [![Tests, builds and compatibility](https://github.com/Living-Proof-Labs/livingproof-capability-report/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Living-Proof-Labs/livingproof-capability-report/actions/workflows/verify.yml)

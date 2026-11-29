@@ -348,6 +348,8 @@ print(json.dumps({'commands': walk(report, 'livingproof-capability-report'),
                 ]
             },
             {"Scenarios and results": "scenarios.md"},
+            # Assembled after the zensical build by build_docs_reports (#181, #196).
+            {"Demo reports": "reports/index.html"},
             {"Verification": "verification.md"},
             {"Contribute": "contributing.md"},
             {"Version and source": "provenance.md"},
