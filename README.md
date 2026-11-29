@@ -16,6 +16,8 @@ never grades.
 This is a deterministic fixture demonstration, not robot safety certification.
 No server, simulator, source checkout or Task installation is needed by consumers.
 
+A [demo reports site (mock data)](reports/index.html) is published with this documentation so we can iterate on card layout. It is mock lorem ipsum data, not a real robot run. After `task docs`, open `artifacts/docs/html/reports/index.html`.
+
 ## Install a release
 
 Download the wheel or Debian package and `SHA256SUMS` from
@@ -179,6 +181,8 @@ What changes for callers:
 - How human reviews apply to 1.1.0 bundles is not decided yet.
 
 ## What the HTML report shows
+
+A [demo reports site (mock data)](reports/index.html) is published with this manual and uses the same renderer and `site` assembly as a production reports section.
 
 `--format html` opens with a summary card: the stored success ring, the success
 count and percentage (for example "12 successes, 60%"), the
@@ -425,6 +429,8 @@ check its retention and CLI agreement for wheels, source distributions, Debian
 packages and container images.
 
 ## Publish a reports section
+
+This documentation also publishes a [demo reports site (mock data)](reports/index.html) assembled through the same command, from in-repo mock fixtures.
 
 `livingproof-capability-report site REPORTS_DIR --runs DIR --repository OWNER/NAME` builds a static,
 single-robot reports section, the one the
