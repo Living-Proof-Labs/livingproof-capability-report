@@ -63,6 +63,55 @@ _CROSS = (
 )
 
 
+_DASH = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' aria-hidden='true' "
+    "focusable='false'><path d='M4 8h8' fill='none' stroke='currentColor' "
+    "stroke-width='2.2' stroke-linecap='round'/></svg>"
+)
+
+
+_SETTING = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' aria-hidden='true' "
+    "focusable='false'><path d='M2.5 5.5h11M2.5 10.5h11' fill='none' stroke='currentColor' "
+    "stroke-width='1.6' stroke-linecap='round'/><circle cx='5.5' cy='5.5' r='1.9' "
+    "fill='currentColor'/><circle cx='10.5' cy='10.5' r='1.9' fill='currentColor'/></svg>"
+)
+
+# The checklist rows (#166). A row is a state, a short plain label and one line of
+# detail (the reason for ``not_checked``, the value for ``setting``). The state
+# is always said in words: the tag text for failed and not checked, screen-reader
+# text for the other two, so colour and shape never carry it alone.
+STATE_WORDS = {
+    "passed": "Passed",
+    "failed": "Failed",
+    "not_checked": "Not checked",
+    "setting": "Setting",
+}
+_STATE_ICONS = {"passed": _CHECK, "failed": _CROSS, "not_checked": _DASH, "setting": _SETTING}
+# The evaluator-facts vocabulary (pass, fail, not_checked, info) is accepted too.
+# A state this report does not know shows as a setting, never as a pass.
+_STATE_ALIASES = {
+    "passed": "passed",
+    "pass": "passed",
+    "failed": "failed",
+    "fail": "failed",
+    "not_checked": "not_checked",
+    "setting": "setting",
+    "info": "setting",
+}
+MAX_CHECKLIST_ROWS = 50
+GROUP_TITLES = (
+    ("checks", "Checks"),
+    ("not_checked", "Not checked"),
+    ("setting", "Settings used"),
+)
+_SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?=[A-Z])")
+# "Stop reasons: the default allowed list ..." is a setting sentence: a short
+# label (at most three words), a colon, then the value.
+_LABELLED = re.compile(r"^([A-Z][A-Za-z-]*(?: [A-Za-z-]+){0,2}): (.+)$")
+_NOT_REASONS = {"not-recorded": "Not recorded by the run."}
+
+
 def esc(value):
     return html.escape(str(value), quote=True)
 
@@ -300,17 +349,32 @@ def _integrity_counts(checks):
     """
     applied = failed = 0
     skipped = []
+    reasons = {}
+    failures = []
     for check in checks if isinstance(checks, list) else []:
         if not isinstance(check, dict) or check.get("applicable") is False:
             continue
         applied += 1
         if check.get("success") is False:
             failed += 1
+            for finding in check.get("findings") or []:
+                if not isinstance(finding, dict):
+                    continue
+                summary = _visible(finding.get("summary"))
+                if summary:
+                    failures.append({"text": summary, "trial": _trial(finding.get("trial_id"))})
         for item in check.get("not_checked") or []:
             subject = _visible(item.get("subject")) if isinstance(item, dict) else ""
             if subject and subject not in skipped:
                 skipped.append(subject)
-    return {"applied": applied, "failed": failed, "not_checked": skipped}
+                reasons[subject] = _visible(item.get("reason"))
+    return {
+        "applied": applied,
+        "failed": failed,
+        "not_checked": skipped,
+        "reasons": reasons,
+        "failures": failures,
+    }
 
 
 def _count(number, one, many):
@@ -389,6 +453,104 @@ def _apply_integrity(view, document):
         view["scope"] = scope
 
 
+def _checklist_row(state, label, detail="", *, trial=None, default=False):
+    return {"state": state, "label": label, "detail": detail, "trial": trial, "default": default}
+
+
+def _rows_from_facts(facts):
+    """Checklist rows from a descriptor's structured rows, in the order sent, else None.
+
+    A row is ``state``, ``label`` and ``detail`` (the evaluator-facts names
+    ``status`` and ``value`` are read too). A row with no label is skipped.
+    """
+    if not isinstance(facts, list):
+        return None
+    rows = []
+    for item in facts[:MAX_CHECKLIST_ROWS]:
+        if not isinstance(item, dict):
+            continue
+        label = _visible(item.get("label"))
+        if not label:
+            continue
+        raw = item.get("state", item.get("status"))
+        state = _STATE_ALIASES.get(raw.strip().lower() if isinstance(raw, str) else "", "setting")
+        detail = _visible(item.get("detail", item.get("value")))
+        rows.append(_checklist_row(state, label, detail, default=item.get("default") is True))
+    return rows or None
+
+
+def _trial_tag(trial):
+    if type(trial) is int:
+        return f"Trial {trial}"
+    return trial or None
+
+
+def _rows_from_sentences(view):
+    """Checklist rows read from the sentences a Run Integrity result stores today, else None.
+
+    Nothing is added to what the evaluator wrote. A sentence is a pass only when
+    the run was graded COMPLETED and no check failed: otherwise the sentences
+    can't be told apart from the failures, so they stay as one paragraph in
+    ``rest``. Failures come from the stored findings. ``Not checked: a, b.`` and
+    ``Label: value`` sentences become not-checked and setting rows.
+    """
+    counts = view.get("integrity_checks")
+    if view.get("status") not in GRADED_STATUSES or not counts or not view["details"]:
+        return None
+    clean = view["status"] == "COMPLETED" and not counts["failed"]
+    stored = view["findings"] or counts["failures"]
+    failed = [
+        _checklist_row("failed", item["text"], trial=_trial_tag(item["trial"])) for item in stored
+    ]
+    covered = {item["text"].rstrip(".").strip() for item in stored}
+    passed, unchecked, settings, rest = [], [], [], []
+    for sentence in _SENTENCE_BREAK.split(view["details"]):
+        plain = sentence.rstrip(".").strip()
+        if not plain or plain in covered:
+            continue
+        if plain.startswith("Not checked: "):
+            for subject in plain[len("Not checked: ") :].split(", "):
+                subject = subject.strip()
+                if subject:
+                    reason = counts["reasons"].get(subject, "")
+                    detail = _NOT_REASONS.get(reason) or reason.replace("-", " ").capitalize()
+                    unchecked.append(_checklist_row("not_checked", subject, detail))
+            continue
+        labelled = _LABELLED.match(plain)
+        if labelled:
+            value = labelled.group(2)
+            settings.append(
+                _checklist_row("setting", labelled.group(1), value[:1].upper() + value[1:])
+            )
+        elif clean:
+            passed.append(_checklist_row("passed", plain))
+        else:
+            rest.append(sentence)
+    rows = failed + passed + unchecked + settings
+    if not rows:
+        return None
+    view["checklist_rest"] = " ".join(rest)
+    return rows
+
+
+def _apply_checklist(view, descriptor):
+    """Set ``view['checklist']``: the descriptor's own rows, else rows from today's sentences.
+
+    ``checklist_rest`` is the text the checklist did not use. Only a result with
+    ``integrity`` is read from its sentences; other evaluators need rows.
+    """
+    view["checklist"] = []
+    view["checklist_rest"] = view["details"]
+    rows = _rows_from_facts(descriptor.get("facts")) if descriptor else None
+    if rows:
+        # The descriptor sent its own rows, so its paragraph is not shown as well.
+        view["checklist"], view["checklist_rest"] = rows, ""
+        return
+    rows = _rows_from_sentences(view)
+    if rows:
+        view["checklist"] = rows
+
+
 def _document_completed_at(document):
     ts = document.get("timestamps")
     if not isinstance(ts, dict):
@@ -435,6 +597,7 @@ def resolve_one(document):
             completed_at=_document_completed_at(document),
         )
         _apply_integrity(view, document)
+        _apply_checklist(view, descriptor)
         return view
     title = _visible(document.get("title")) or FALLBACK_TITLE
     findings = _findings(document.get("findings"))
@@ -885,6 +1048,49 @@ def _details_row(view, *, show_time=True):
     return f"<dl class='eval-details'>{items}</dl>"
 
 
+def _checklist_item(row):
+    state = row["state"]
+    word = STATE_WORDS[state]
+    # Failed and not checked also carry a visible tag, hidden from screen readers
+    # because the reader already hears the word before the label.
+    tag = ""
+    if state in ("failed", "not_checked"):
+        tag = f"<span class='eval-check-tag' aria-hidden='true'>{word}</span>"
+    if row["trial"]:
+        tag += f"<span class='eval-check-trial'>{esc(row['trial'])}</span>"
+    pill = "<span class='eval-check-pill'>Default</span>" if row["default"] else ""
+    detail = ""
+    if row["detail"] or pill:
+        detail = f"<p class='eval-check-detail'>{esc(row['detail'])}{pill}</p>"
+    return (
+        f"<li class='eval-check is-{state.replace('_', '-')}'>"
+        f"<span class='eval-check-icon' aria-hidden='true'>{_STATE_ICONS[state]}</span>"
+        f"<div class='eval-check-body'><p class='eval-check-title'>"
+        f"<span class='eval-sr'>{word}: </span>{esc(row['label'])}{tag}</p>{detail}</div></li>"
+    )
+
+
+def _checklist(view):
+    """The rows as lists: Checks (failed first), Not checked, Settings used (#166).
+
+    A group with no rows has no heading. The order inside a group is the order
+    the rows came in, except that failed rows move to the top of Checks.
+    """
+    rows = view.get("checklist") or []
+    if not rows:
+        return ""
+    groups = {"checks": [], "not_checked": [], "setting": []}
+    for row in rows:
+        groups["checks" if row["state"] in ("passed", "failed") else row["state"]].append(row)
+    groups["checks"].sort(key=lambda row: row["state"] != "failed")
+    bits = []
+    for key, title in GROUP_TITLES:
+        if groups[key]:
+            items = "".join(_checklist_item(row) for row in groups[key])
+            bits.append(f"<h5 class='eval-group'>{title}</h5><ul class='eval-checks'>{items}</ul>")
+    return f"<div class='eval-checklist'>{''.join(bits)}</div>"
+
+
 # The Run Integrity jargon is explained in one place: the reading guide (#165).
 _GUIDE_INTEGRITY_URL = (
     "https://docs.livingprooflabs.com/reading-reports.html#run-integrity-checks-and-terms"
@@ -930,8 +1136,12 @@ def _panel(view, *, show_time=True):
         bits.append(band)
     if view.get("summary"):
         bits.append(f"<p class='more'>{esc(view['summary'])}</p>")
-    if view["details"]:
-        bits.append(f"<p class='more'>{esc(view['details'])}</p>")
+    checklist = _checklist(view)
+    if checklist:
+        bits.append(checklist)
+    text = view.get("checklist_rest", view["details"]) if checklist else view["details"]
+    if text:
+        bits.append(f"<p class='more'>{esc(text)}</p>")
     if view.get("details_href"):
         bits.append(f"<p class='more'><a href='{esc(view['details_href'])}'>Recorded data</a></p>")
     if view.get("trusted_viewer_html"):
