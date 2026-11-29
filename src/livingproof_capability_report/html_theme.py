@@ -1205,15 +1205,6 @@ time { white-space: nowrap; }
 .eval-verdict.is-untrusted .eval-verdict-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); }
 .eval-verdict-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
 /* Evaluator checklist (#166). Shape, a word and colour say each state; colour is never alone. */
-.eval-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 .eval-checklist { overflow-wrap: anywhere; }
 .eval-group {
   margin: 1.1rem 0 0.15rem;

@@ -120,7 +120,7 @@ def _failing_document():
 def _items(panel):
     """``[(state class, sr word, label, tag, detail)]`` for every checklist row."""
     found = re.findall(
-        r"<li class='eval-check is-([a-z-]+)'>.*?<span class='eval-sr'>([^<]*)</span>"
+        r"<li class='eval-check is-([a-z-]+)'>.*?<span class='visually-hidden'>([^<]*)</span>"
         r"(.*?)(?:<span class='eval-check-tag' aria-hidden='true'>([^<]*)</span>)?"
         r"(?:<span class='eval-check-trial'>[^<]*</span>)?</p>"
         r"(?:<p class='eval-check-detail'>(.*?)</p>)?</div></li>",
@@ -284,7 +284,7 @@ def test_a_failing_run_lists_its_findings_first_and_never_claims_the_other_sente
     # The sentences it can't attribute stay as the paragraph that was there before.
     assert "<p class='more'>Every planned trial has its observation file." in panel
     assert panel.count("Trial 1 stopped with simulation-broken") == 1
-    assert "<span class='eval-check-trial'>trial-01</span>" in panel
+    assert "<span class='eval-check-trial'>Trial 1</span>" in panel
 
 
 def test_a_stored_v1_failure_is_one_failed_row_with_its_trial_and_no_pass():
@@ -293,7 +293,7 @@ def test_a_stored_v1_failure_is_one_failed_row_with_its_trial_and_no_pass():
     assert [(i[0], i[1], i[2]) for i in items] == [
         ("failed", "Failed: ", "Planned trial trial-01 has no trial evidence.")
     ]
-    assert "<span class='eval-check-trial'>trial-01</span>" in panel
+    assert "<span class='eval-check-trial'>Trial 1</span>" in panel
     assert "Passed: " not in panel
 
 
@@ -382,7 +382,7 @@ _MEASURE = """() => {
   list.querySelectorAll('.eval-check').forEach(li => {
     const bg = solid(li);
     li.querySelectorAll('.eval-check-title, .eval-check-detail').forEach(p => {
-      const sr = p.querySelector('.eval-sr');
+      const sr = p.querySelector('.visually-hidden');
       if (sr) sr.remove();
       text.push(ratio(getComputedStyle(p).color, bg));
     });
