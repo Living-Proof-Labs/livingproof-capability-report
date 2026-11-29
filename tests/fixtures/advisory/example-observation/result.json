@@ -1,0 +1,56 @@
+{
+  "format": "livingproof-evaluator-result/1.3.0",
+  "evaluator": {
+    "id": "example-observation",
+    "version": "0.1.0",
+    "kind": "advisory",
+    "execution": "deterministic",
+    "display_name": "Example observation",
+    "publisher": "Example Publisher",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><rect width=\"16\" height=\"16\" fill=\"none\"/></svg>"
+  },
+  "inputs": [
+    {
+      "role": "evidence-manifest",
+      "uri": "evidence/manifest.json",
+      "sha256": "b324aa783208399983b969f28924729519e55fc929525a06619cc015a3753261"
+    }
+  ],
+  "timestamps": {
+    "started_at": "2026-11-20T15:00:00Z",
+    "completed_at": "2026-11-20T15:00:01Z"
+  },
+  "descriptor": {
+    "title": "Example observation",
+    "purpose": "Reports measured values as facts rows. It does not grade the robot.",
+    "version": "0.1.0",
+    "tier": "observation",
+    "facts": [
+      {
+        "state": "failed",
+        "label": "Peak stayed in band",
+        "detail": "Trial 2 went over the recorded limit."
+      },
+      {
+        "state": "passed",
+        "label": "Sensor was calibrated",
+        "detail": "The meter matched its last check."
+      },
+      {
+        "state": "not_checked",
+        "label": "Ambient baseline",
+        "detail": "The run did not record a quiet period."
+      },
+      {
+        "state": "setting",
+        "label": "Window used",
+        "detail": "0.20 s",
+        "default": true
+      }
+    ]
+  },
+  "advisory": {
+    "summary": "The rows below are measured observations. Nothing here is a robot grade.",
+    "details": "A fixture evaluator used only to show generic facts rows on a card that is not Run Integrity."
+  }
+}
