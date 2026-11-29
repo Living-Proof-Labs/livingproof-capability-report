@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 from livingproof_capability_report import core, html_theme
 from livingproof_capability_report.evaluators import _panel, resolve_one
+from test_evaluator_cards import _chromium
 from test_evaluator_details_row import _panels, _report
 from test_integrity_verdict_band import NOT_APPLICABLE, _real_integrity
 
@@ -141,5 +142,90 @@ def test_the_hidden_suffix_uses_the_clip_pattern_not_display_none():
     css = html_theme.stylesheet()
     assert ".visually-hidden {" in css
     block = re.search(r"\.visually-hidden \{[^}]*\}", css).group(0)
-    assert "clip:" in block
-    assert "display:none" not in block.replace(" ", "")
+    compact = re.sub(r"\s+", "", block)
+    assert "position:absolute" in compact
+    assert "width:1px" in compact
+    assert "height:1px" in compact
+    assert "overflow:hidden" in compact
+    assert "clip:" in compact or "clip-path:" in compact
+    assert "white-space:nowrap" in compact
+    assert "display:none" not in compact
+    assert "visibility:hidden" not in compact
+
+
+def test_markdown_and_table_output_omit_the_glossary_link():
+    """The link is HTML-only. Markdown and the terminal table name the evaluators."""
+    report = _report()
+    for fmt in ("markdown", "table", "csv", "json"):
+        text = core.render(report, fmt)
+        assert LINK_TEXT not in text, fmt
+        assert GUIDE_URL not in text, fmt
+        assert "eval-glossary" not in text, fmt
+        assert "visually-hidden" not in text, fmt
+
+
+def test_in_a_browser_the_accessible_name_starts_with_the_visible_words(tmp_path):
+    """Visible words first, then the clipped suffix; Tab shows the theme focus ring."""
+    accessible = (
+        "What do these terms mean? Run Integrity checks and terms, in the reading guide"
+    )
+    path = tmp_path / "report.html"
+    path.write_text(core.render(_report(), "html"), encoding="utf-8")
+    manager, browser = _chromium()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.goto(path.as_uri())
+            page.get_by_role("tab", name="Run Integrity").click()
+            link = page.locator("p.eval-glossary a")
+            assert link.count() == 1
+            assert link.get_attribute("aria-label") is None
+            assert page.get_by_role("link", name=accessible, exact=True).count() == 1
+            assert f'link "{accessible}"' in link.aria_snapshot()
+            assert link.evaluate("e => e.childNodes[0].textContent") == LINK_TEXT
+            span = link.locator("span.visually-hidden")
+            box = span.bounding_box()
+            assert box is not None and box["width"] == 1 and box["height"] == 1
+            style = span.evaluate(
+                """e => {
+                    const s = getComputedStyle(e);
+                    return {
+                        position: s.position,
+                        overflow: s.overflow,
+                        clip: s.clip,
+                        whiteSpace: s.whiteSpace,
+                        display: s.display,
+                        visibility: s.visibility,
+                        width: s.width,
+                        height: s.height,
+                    };
+                }"""
+            )
+            assert style["position"] == "absolute"
+            assert style["overflow"] == "hidden"
+            assert style["clip"] == "rect(0px, 0px, 0px, 0px)"
+            assert style["whiteSpace"] == "nowrap"
+            assert style["display"] != "none"
+            assert style["visibility"] != "hidden"
+            assert style["width"] == "1px" and style["height"] == "1px"
+            page.locator("summary.eval-mark[aria-selected='true']").focus()
+            page.keyboard.press("Tab")
+            assert link.evaluate(
+                "e => e === document.activeElement && e.matches(':focus-visible')"
+            )
+            focus = link.evaluate(
+                """e => {
+                    const s = getComputedStyle(e);
+                    return {
+                        style: s.outlineStyle,
+                        width: s.outlineWidth,
+                        offset: s.outlineOffset,
+                    };
+                }"""
+            )
+            assert focus == {"style": "solid", "width": "3px", "offset": "3px"}
+        finally:
+            page.close()
+    finally:
+        browser.close()
+        manager.stop()
