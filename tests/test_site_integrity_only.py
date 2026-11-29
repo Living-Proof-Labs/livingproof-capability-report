@@ -145,3 +145,54 @@ def test_an_empty_evaluator_results_list_is_accepted_when_integrity_binds():
     report = _smoke_report()
     report["source_bundle"]["results"][0]["evaluator_results"] = []
     site_tool.check_evaluators(report, Path("report.json"))
+
+
+# Added in review (Vera): pins for the PR's other stated rules.
+
+
+def _integrity_document(report):
+    stored = report["source_bundle"]["assessment"]["integrity_results"]["livingproof-run-integrity"]
+    return stored[0] if isinstance(stored, list) else stored
+
+
+@pytest.mark.parametrize("field", ["title", "purpose"])
+def test_a_covering_integrity_result_without_a_descriptor_field_is_refused(field):
+    report = _smoke_report()
+    _integrity_document(report)["descriptor"][field] = ""
+    with pytest.raises(
+        site_tool.SiteError,
+        match=rf"stock-seed-01 evaluator livingproof-run-integrity descriptor has no {field}",
+    ):
+        site_tool.check_evaluators(report, Path("report.json"))
+
+
+def test_a_covering_integrity_result_without_a_descriptor_is_refused():
+    report = _smoke_report()
+    del _integrity_document(report)["descriptor"]
+    with pytest.raises(
+        site_tool.SiteError,
+        match=r"stock-seed-01 evaluator livingproof-run-integrity has no descriptor",
+    ):
+        site_tool.check_evaluators(report, Path("report.json"))
+
+
+def test_integrity_only_covers_trials_that_a_bound_summary_lists():
+    report = _smoke_report()
+    report["summaries"][0]["result_ids"] = []
+    with pytest.raises(site_tool.SiteError, match=r"stock-seed-01 has no evaluator result"):
+        site_tool.check_evaluators(report, Path("report.json"))
+
+    report = _smoke_report()
+    extra = dict(report["source_bundle"]["results"][0], id="stock-seed-02")
+    report["source_bundle"]["results"].append(extra)
+    with pytest.raises(site_tool.SiteError, match=r"stock-seed-02 has no evaluator result"):
+        site_tool.check_evaluators(report, Path("report.json"))
+    report["summaries"][0]["result_ids"].append("stock-seed-02")
+    site_tool.check_evaluators(report, Path("report.json"))
+
+
+def test_a_summary_without_a_run_id_binds_no_integrity_result():
+    report = _smoke_report()
+    del report["summaries"][0]["run_id"]
+    with pytest.raises(site_tool.SiteError, match=r"stock-seed-01 has no evaluator result"):
+        site_tool.check_evaluators(report, Path("report.json"))
