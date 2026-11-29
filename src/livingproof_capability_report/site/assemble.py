@@ -248,6 +248,49 @@ def _integrity_for_trial(report: object, trial: str) -> list:
     return docs
 
 
+def _advisory_for_trial(report: dict, trial: str) -> list:
+    """Reuse rendered advisory semantics; count only unambiguous cited evidence."""
+    from ..evaluators import advisory_documents, advisory_views
+    from ..trial_binding import observation_result
+
+    try:
+        advisory_views(report)  # Same presentation, provenance and collision checks as HTML.
+        documents = advisory_documents(report)
+    except (ValueError, TypeError, KeyError) as error:
+        raise SiteError(f"Invalid stored advisory contribution: {error}") from None
+    results = report["source_bundle"]["results"]
+    accepted = []
+    for document in documents:
+        if document.get("evaluator", {}).get("kind") != "advisory":
+            continue
+        bindings = document.get("advisory", {}).get("trials")
+        if bindings is None:
+            continue  # A valid run-level presentation is not proof for a particular trial.
+        if not isinstance(bindings, list) or not bindings:
+            raise SiteError("Advisory trial bindings must be a nonempty list")
+        indices = set()
+        owners = set()
+        for binding in bindings:
+            if not isinstance(binding, dict) or set(binding) != {"index", "observation_sha256"}:
+                raise SiteError("Invalid advisory trial binding")
+            index, digest = binding["index"], binding["observation_sha256"]
+            if type(index) is not int or not 0 <= index <= 9007199254740991 or index in indices:
+                raise SiteError("Invalid or repeated advisory trial index")
+            indices.add(index)
+            if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                raise SiteError("Invalid advisory observation digest")
+            try:
+                owner = observation_result(results, digest).get("id")
+            except ValueError as error:
+                raise SiteError(str(error)) from None
+            if owner in owners:
+                raise SiteError("Advisory bindings cannot claim the same result twice")
+            owners.add(owner)
+        if trial in owners:
+            accepted.append(document)
+    return accepted
+
+
 def check_evaluators(report: object, where: Path) -> None:
     if not isinstance(report, dict) or "source_bundle" not in report:
         return
@@ -273,13 +316,16 @@ def check_evaluators(report: object, where: Path) -> None:
         evaluated = result.get("evaluator_results") if isinstance(result, dict) else None
         integrity = _integrity_for_trial(report, trial)
         if not isinstance(evaluated, list) or not evaluated:
-            if not integrity:
+            advisory = (
+                _advisory_for_trial(report, trial) if evaluated is None or evaluated == [] else []
+            )
+            if not integrity and not advisory:
                 raise SiteError(
                     f"{where}: {trial} has no evaluator result. The report would show a "
                     "placeholder evaluator. Append the evaluator results to the bundle "
                     "before rendering the report."
                 )
-            evaluated = integrity
+            evaluated = integrity + advisory
         for item in evaluated:
             evaluator = item.get("evaluator") if isinstance(item, dict) else None
             name = evaluator.get("id") if isinstance(evaluator, dict) else None

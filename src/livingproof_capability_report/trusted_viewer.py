@@ -101,14 +101,12 @@ def _bound_trial(document, report):
     if len(trials) != 1 or not _index(trials[0].get("index")):
         raise ValueError("Trusted viewer requires one positive integer trial index")
     trial = trials[0]
-    results = [
-        r
-        for r in report["source_bundle"]["results"]
-        if trial["observation_sha256"] in {e["sha256"] for e in r.get("evidence", [])}
-    ]
-    if len(results) != 1:
-        raise ValueError("Trusted viewer requires one observation-bound result")
-    result = results[0]
+    from .trial_binding import observation_result
+
+    try:
+        result = observation_result(report["source_bundle"]["results"], trial["observation_sha256"])
+    except ValueError:
+        raise ValueError("Trusted viewer requires one observation-bound result") from None
     selected = dict(
         run_id=result["provenance"]["run_id"],
         configuration=result["system"]["id"].rsplit("/", 1)[-1],
