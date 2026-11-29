@@ -1176,6 +1176,83 @@ time { white-space: nowrap; }
 }
 .eval-verdict.is-untrusted .eval-verdict-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); }
 .eval-verdict-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
+/* Evaluator checklist (#166). Shape, a word and colour say each state; colour is never alone. */
+.eval-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.eval-checklist { overflow-wrap: anywhere; }
+.eval-group {
+  margin: 1.1rem 0 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.eval-checks { list-style: none; margin: 0; padding: 0; }
+.eval-check {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.1rem;
+  border-top: 1px solid var(--border);
+}
+.eval-check:first-child { border-top: 0; }
+.eval-check-body { min-width: 0; }
+.eval-check-body p { margin: 0; }
+.eval-check-title { font-weight: 650; font-size: 0.95rem; line-height: 1.35; }
+.eval-check-detail { margin-top: 0.1rem; color: var(--text-muted); font-size: 0.88rem; line-height: 1.45; }
+.eval-check-icon {
+  flex: 0 0 1.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.08rem;
+  border-radius: 999px;
+  background: var(--chip-pass-bg);
+  color: var(--chip-pass-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip-pass-fg) 35%, transparent);
+}
+.eval-check-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
+.eval-check.is-not-checked .eval-check-icon,
+.eval-check.is-setting .eval-check-icon {
+  background: var(--chip-muted-bg);
+  color: var(--chip-muted-fg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.eval-check.is-failed {
+  margin: 0.15rem 0;
+  padding-left: 0.6rem;
+  border-top-color: transparent;
+  border-left: 3px solid var(--chip-fail-fg);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--chip-fail-bg) 55%, transparent);
+}
+.eval-check.is-failed .eval-check-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); box-shadow: none; }
+.eval-check.is-failed .eval-check-detail { color: var(--text); }
+.eval-check.is-failed + .eval-check { border-top-color: transparent; }
+.eval-check-tag, .eval-check-trial, .eval-check-pill {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: 0.1em;
+  background: var(--chip-muted-bg);
+  color: var(--chip-muted-fg);
+}
+.eval-check.is-failed .eval-check-tag { background: var(--chip-fail-bg); color: var(--chip-fail-fg); }
+.eval-check.is-setting .eval-check-title { font-weight: 600; font-size: 0.9rem; }
+.eval-check.is-setting .eval-check-detail { color: var(--text); font-size: 0.88rem; }
 /* One labelled row of facts at the bottom of every evaluator panel (#162). */
 .eval-details {
   display: grid;
