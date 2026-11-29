@@ -45,6 +45,12 @@ jobs:
       - run: task verify
         env:
           LIVINGPROOF_REQUIRE_BROWSER: '1'
+      # Issue #187: real apt in the packager's ubuntu:24.04 base with archive.ubuntu.com
+      # unreachable must still install on amd64; arm64 keeps ports.ubuntu.com.
+      - name: Package apt fallback with the Ubuntu archive unreachable
+        env:
+          LIVINGPROOF_NETWORK: '1'
+        run: uv run --locked --no-sync pytest tests/test_apt_resilience_docker.py -v -rs
       - name: Evaluator card browser tests ran (listed by name, none skipped)
         env:
           LIVINGPROOF_REQUIRE_BROWSER: '1'
