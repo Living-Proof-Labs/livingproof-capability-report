@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASED = ROOT / "artifacts/docs-released-wheel"
 STABLE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PREVIEW = rf"({STABLE})-(?:pr\.[1-9][0-9]*|main)\.[1-9][0-9]*\.[1-9][0-9]*"
-# Every push to main that cuts no release publishes this exact preview (#184).
+# A push to main that cuts no release (no release-type commit since the last tag)
+# publishes this exact preview (#184).
 MAIN_PREVIEW = rf"{STABLE}-main\.[1-9][0-9]*\.[1-9][0-9]*"
 
 

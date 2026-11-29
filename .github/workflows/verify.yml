@@ -402,10 +402,12 @@ jobs:
       attempt: ${{ needs.build-released-manual.outputs.attempt }}
       artifact_id: ${{ needs.build-released-manual.outputs.artifact-id }}
       digest: ${{ needs.build-released-manual.outputs.digest }}
-  # A main push that cuts no release (docs:, test:, style:, ci: and similar) still
-  # publishes its manual and demo reports (#184). It builds and seals the exact planned
-  # main preview of this run, then deploys through the same privileged job, lock and
-  # current-main check as a release, so an older build never replaces a newer one.
+  # Safety net (#184): every conventional type already cuts a release and deploys
+  # above. A main push that still cuts no release (no release-type commit since the
+  # last tag, e.g. [skip release]) publishes its manual and demo reports here. It
+  # builds and seals the exact planned main preview of this run, then deploys through
+  # the same privileged job, lock and current-main check as a release, so an older
+  # build never replaces a newer one.
   main-version:
     needs: [release]
     if: >-
