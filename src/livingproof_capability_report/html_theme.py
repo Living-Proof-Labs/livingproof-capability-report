@@ -272,6 +272,22 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
   align-items: center;
 }
 
+/* Optional stored header_label (#185). Text and shape, not colour alone. */
+.hero-label {
+  margin: 0 0 0.7rem;
+}
+.hero-label-badge {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--teal-bright);
+  border-radius: 999px;
+  background: rgba(100, 223, 199, 0.18);
+  color: var(--header-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
 @media (min-width: 720px) {
   .hero {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1189,15 +1205,6 @@ time { white-space: nowrap; }
 .eval-verdict.is-untrusted .eval-verdict-icon { background: var(--chip-fail-fg); color: var(--chip-fail-bg); }
 .eval-verdict-icon svg { display: block; width: 0.8rem; height: 0.8rem; }
 /* Evaluator checklist (#166). Shape, a word and colour say each state; colour is never alone. */
-.eval-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 .eval-checklist { overflow-wrap: anywhere; }
 .eval-group {
   margin: 1.1rem 0 0.15rem;
@@ -1591,8 +1598,15 @@ def page(
     steps="",
     history="",
     pins="",
+    header_label="",
 ):
     """Assemble a self-contained report. Callers keep tested markup snippets intact."""
+    label = html.escape(header_label) if header_label else ""
+    label_markup = (
+        f"<p class='hero-label'><span class='hero-label-badge'>{label}</span></p>"
+        if label
+        else ""
+    )
     return (
         "<!doctype html><html lang='en'><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -1609,6 +1623,7 @@ def page(
         "</fieldset></div>"
         f"{history}"
         "<div class='hero'><div>"
+        f"{label_markup}"
         f"<h1>{title}</h1>"
         f"<p class='lede'>{lede}</p>"
         f"</div>{header_badge}</div>"

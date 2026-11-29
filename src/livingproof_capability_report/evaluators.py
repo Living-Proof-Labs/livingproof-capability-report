@@ -479,10 +479,37 @@ def _rows_from_facts(facts):
     return rows or None
 
 
+_TRIAL_ID = re.compile(r"^(?:trial[-_])?0*([1-9][0-9]*|0)$", re.IGNORECASE)
+
+
 def _trial_tag(trial):
+    """Visible trial label: integers and ids such as ``trial-01`` become 'Trial 1'."""
     if type(trial) is int:
         return f"Trial {trial}"
-    return trial or None
+    text = trial.strip() if isinstance(trial, str) else ""
+    if not text:
+        return None
+    match = _TRIAL_ID.fullmatch(text)
+    if match:
+        return f"Trial {int(match.group(1))}"
+    return text
+
+
+def _subject_key(text):
+    """Spaces and hyphens are the same spelling for a not-checked subject (#179)."""
+    return re.sub(r"[\s-]+", "-", text.strip().lower())
+
+
+def _stored_not_checked(counts, subject):
+    """The stored subject and its reason, matching across spaces and hyphens."""
+    reasons = counts.get("reasons") or {}
+    if subject in reasons:
+        return subject, reasons[subject]
+    key = _subject_key(subject)
+    for stored, reason in reasons.items():
+        if _subject_key(stored) == key:
+            return stored, reason
+    return subject, ""
 
 
 def _rows_from_sentences(view):
@@ -512,9 +539,9 @@ def _rows_from_sentences(view):
             for subject in plain[len("Not checked: ") :].split(", "):
                 subject = subject.strip()
                 if subject:
-                    reason = counts["reasons"].get(subject, "")
+                    stored, reason = _stored_not_checked(counts, subject)
                     detail = _NOT_REASONS.get(reason) or reason.replace("-", " ").capitalize()
-                    unchecked.append(_checklist_row("not_checked", subject, detail))
+                    unchecked.append(_checklist_row("not_checked", stored, detail))
             continue
         labelled = _LABELLED.match(plain)
         if labelled:
@@ -1066,7 +1093,7 @@ def _checklist_item(row):
         f"<li class='eval-check is-{state.replace('_', '-')}'>"
         f"<span class='eval-check-icon' aria-hidden='true'>{_STATE_ICONS[state]}</span>"
         f"<div class='eval-check-body'><p class='eval-check-title'>"
-        f"<span class='eval-sr'>{word}: </span>{esc(row['label'])}{tag}</p>{detail}</div></li>"
+        f"<span class='visually-hidden'>{word}: </span>{esc(row['label'])}{tag}</p>{detail}</div></li>"
     )
 
 
