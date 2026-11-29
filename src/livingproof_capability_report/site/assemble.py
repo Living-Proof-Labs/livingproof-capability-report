@@ -251,6 +251,7 @@ def _integrity_for_trial(report: object, trial: str) -> list:
 def _advisory_for_trial(report: dict, trial: str) -> list:
     """Reuse rendered advisory semantics; count only unambiguous cited evidence."""
     from ..evaluators import advisory_documents, advisory_views
+    from ..trial_binding import observation_result
 
     try:
         advisory_views(report)  # Same presentation, provenance and collision checks as HTML.
@@ -278,17 +279,13 @@ def _advisory_for_trial(report: dict, trial: str) -> list:
             indices.add(index)
             if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
                 raise SiteError("Invalid advisory observation digest")
-            matches = [
-                r
-                for r in results
-                if isinstance(r, dict)
-                and any(
-                    isinstance(e, dict) and e.get("sha256") == digest for e in r.get("evidence", [])
-                )
-            ]
-            if len(matches) != 1:
-                raise SiteError("Advisory observation must bind exactly one trial")
-            owners.add(matches[0].get("id"))
+            try:
+                owner = observation_result(results, digest).get("id")
+            except ValueError as error:
+                raise SiteError(str(error)) from None
+            if owner in owners:
+                raise SiteError("Advisory bindings cannot claim the same result twice")
+            owners.add(owner)
         if trial in owners:
             accepted.append(document)
     return accepted

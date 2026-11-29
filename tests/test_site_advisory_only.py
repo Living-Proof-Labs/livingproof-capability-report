@@ -69,3 +69,20 @@ def test_invalid_or_unbound_advisory_does_not_cover_trial(failure):
         result['evaluator_results'] = {'bad': True}
     with pytest.raises(SiteError):
         check_evaluators(value, FIXTURE)
+
+
+def test_distinct_indices_cannot_claim_the_same_observation_result():
+    value = report()
+    advisory(value)['advisory']['trials'].append(
+        {'index': 2, 'observation_sha256': 'a' * 64}
+    )
+    with pytest.raises(SiteError, match="same result twice"):
+        check_evaluators(value, FIXTURE)
+
+
+def test_independent_advisory_evaluators_can_cover_the_same_trial():
+    value = report()
+    second = copy.deepcopy(advisory(value))
+    second['evaluator']['id'] = 'another-observation'
+    value['source_bundle']['assessment']['advisory_results']['another-observation'] = second
+    check_evaluators(value, FIXTURE)
