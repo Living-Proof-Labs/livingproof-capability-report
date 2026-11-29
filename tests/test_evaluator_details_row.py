@@ -52,8 +52,13 @@ def test_every_panel_on_the_real_g1_run_ends_with_one_labelled_details_row():
     assert set(panels) == {"Scenario", "Run Integrity", "Health"}
     for title, panel in panels.items():
         assert panel.count("<dl class='eval-details'>") == 1, title
-        # The row is the last thing in the panel.
-        assert panel.rstrip().endswith("</dl></div>"), title
+        # The row is the last thing in the panel, except the Run Integrity
+        # glossary link that follows it (#165).
+        if title == "Run Integrity":
+            assert "</dl><p class='eval-glossary'>" in panel, title
+            assert panel.rstrip().endswith("</a></p></div>"), title
+        else:
+            assert panel.rstrip().endswith("</dl></div>"), title
         # No loose fact lines are left above it.
         assert "<p class='meta'>Tier:" not in panel, title
         assert "<p class='meta'>Graded" not in panel, title
