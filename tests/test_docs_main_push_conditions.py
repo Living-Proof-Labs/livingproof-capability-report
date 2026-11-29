@@ -142,3 +142,45 @@ def test_re_running_only_the_deploy_job_still_deploys_the_sealed_preview():
 def test_re_running_a_failed_preview_build_still_builds_and_deploys():
     # main-version succeeded on attempt 1 and is not re-run; its outputs are kept.
     assert runs("build-main-manual", context(attempt="2"))
+
+
+@pytest.mark.parametrize(
+    "plan_attempt,run_attempt,ok",
+    [("1", "1", True), ("2", "2", True), ("1", "2", False), ("2", "1", False)],
+)
+def test_the_preview_build_still_refuses_an_attempt_other_than_its_own(
+    tmp_path, plan_attempt, run_attempt, ok
+):
+    # verify.yml no longer compares main-version's run-attempt (PR 186 M2 fix); the build
+    # input is github.run_attempt and the build's source check must keep rejecting any
+    # other attempt, so a sealed preview always names the attempt that built it.
+    build = jobs()["build-main-manual"]
+    assert build["with"]["attempt"] == "${{ format('{0}', github.run_attempt) }}"
+    assert "run-attempt" not in str(build["if"])
+    workflow = yaml.safe_load((ROOT / ".github/workflows/documentation-build.yml").read_text())
+    step = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Require the exact source, run and version selection"
+    )
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "commit"]
+        + ["-q", "--allow-empty", "-m", "x"],
+        check=True,
+    )
+    head = subprocess.check_output(["git", "-C", str(tmp_path), "rev-parse", "HEAD"], text=True)
+    env = {
+        **identity_env(),
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_RUN_ATTEMPT": run_attempt,
+        "EXPECTED_SOURCE": head.strip(),
+        "PR_BASE": "",
+        "PLAN_COMMIT": head.strip(),
+        "PLAN_ATTEMPT": plan_attempt,
+        "MANUAL_VERSION": PREVIEW,
+        "MANUAL_PACKAGE_VERSION": PREVIEW_PACKAGE,
+        "MANUAL_RELEASE_TAG": "",
+    }
+    result = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True)
+    assert (result.returncode == 0) is ok, result.stderr
