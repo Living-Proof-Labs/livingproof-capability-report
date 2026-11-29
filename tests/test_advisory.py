@@ -37,7 +37,7 @@ VENDORED = {
 }
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
-    "html": "67ea007679c8464777e10422c11d1cdd3a72f1cbe7d1173873f86037239e2f19",
+    "html": "a4b9e95ea1aa3bcfc9a298f94f773ee7220827102289b14e4490c76af0cdd67b",
     "markdown": "9c8d47bdead72047049cf0f056fb9be97aeeac08c439c741d5e670d8d9286b3a",
     "table": "307d99d68c2f5bb703fd06b36a5482365cde2849cc03ff7b3da594b8084b8d46",
 }
@@ -133,13 +133,16 @@ def _card(page, identity):
     details = _element(page, page.rindex("<details", 0, at), "details")
     controls = re.search(r"aria-controls='([^']+)'", details).group(1)
     panel_at = page.index(f"id='{controls}'")
-    panel = _element(page, page.rindex("<div", 0, panel_at), "div")
+    start = page.rindex("<div", 0, panel_at)
     # The hosted run record includes the lossless bundle. Advisory results live
-    # in that bundle, so the comparison is the mark and its own panel.
-    stored = panel.find("<div class='stored-run'>")
-    if stored >= 0:
-        panel = panel[:stored]
-    return details + panel
+    # in that bundle, so the comparison is the mark and its own panel. The
+    # host's panel is cut there, so a page trimmed by ``top`` still works when
+    # an advisory card hosts the record (#176).
+    stored = page.find("<div class='stored-run'>", start)
+    following = page.find("<div class='eval-tabpanel'", panel_at)
+    if stored >= 0 and (following < 0 or stored < following):
+        return details + page[start:stored]
+    return details + _element(page, start, "div")
 
 
 def _grades(page):

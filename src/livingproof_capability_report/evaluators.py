@@ -1430,14 +1430,16 @@ def summary_front(
         views = [_fallback_view()]
     if stored_body and views:
         # The run record stays one expansion away. With one mark, that mark
-        # holds it. With several, the first mark after tier-then-title order
-        # holds it. descriptor.kind is not consulted.
-        host = next((v for v in order_marks(views) if not v.get("advisory")), None)
-        if host is None:
-            host = _fallback_view()
-            views.insert(0, host)
+        # holds it. With several, the first non-advisory mark after
+        # tier-then-title order holds it. descriptor.kind is not consulted.
+        # When every mark is advisory, the last advisory mark holds it, so no
+        # placeholder "Evaluator" mark is synthesized (#176) and the run record
+        # stays after every other panel, where the placeholder kept it. An
+        # advisory host is never made to speak: it is not a grading result.
+        ordered = order_marks(views)
+        host = next((v for v in ordered if not v.get("advisory")), ordered[-1])
         host["body_html"] = stored_body
-        if failed and not host["findings"]:
+        if failed and not host["findings"] and not host.get("advisory"):
             host["force_speaking"] = True
     quiet = not failed and not any(view["findings"] or view.get("force_speaking") for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]

@@ -12,8 +12,6 @@ import json
 import re
 from pathlib import Path
 
-import pytest
-
 from livingproof_capability_report.core import render
 from livingproof_capability_report.evaluators import NO_DESCRIPTOR
 from livingproof_capability_report.site.assemble import check_evaluators
@@ -40,11 +38,6 @@ def test_gate_accepts_the_trial_bound_advisory_only_report():
     check_evaluators(value, FIXTURE)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#176: the renderer still adds a placeholder Evaluator mark to an "
-    "advisory-only page the site gate now accepts",
-)
 def test_accepted_advisory_only_page_shows_only_the_advisory_card():
     value, identity = advisory_only_report()
     check_evaluators(value, FIXTURE)
@@ -54,11 +47,6 @@ def test_accepted_advisory_only_page_shows_only_the_advisory_card():
     assert NO_DESCRIPTOR not in page
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#176: the stored run record is hosted by the placeholder Evaluator "
-    "mark instead of the advisory card",
-)
 def test_advisory_card_hosts_the_stored_run_record():
     value, identity = advisory_only_report()
     page = top(render(value, "html"))
