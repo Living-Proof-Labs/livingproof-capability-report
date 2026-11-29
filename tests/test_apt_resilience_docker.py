@@ -33,7 +33,7 @@ def install(*down):
     script = (
         "sh /apt-install.sh --no-install-recommends python3 && "
         "python3 -c 'import sys; print(sys.version)' && "
-        "cat /etc/apt/sources.list.d/ubuntu.sources"
+        "echo '--- image sources ---' && cat /etc/apt/sources.list.d/ubuntu.sources"
     )
     return subprocess.run(
         [
@@ -66,9 +66,10 @@ def test_real_apt_on_amd64_installs_from_a_fallback_while_archive_is_down():
     result = install("archive.ubuntu.com", "security.ubuntu.com")
     assert result.returncode == 0, result.stderr[-4000:]
     assert "using mirror http://azure.archive.ubuntu.com/ubuntu/" in result.stderr
-    # The image keeps its own sources afterwards.
-    assert "URIs: http://archive.ubuntu.com/ubuntu/" in result.stdout
-    assert "azure" not in result.stdout
+    # The image keeps its own sources afterwards (apt's own output names the mirror).
+    sources = result.stdout.split("--- image sources ---\n", 1)[1]
+    assert "URIs: http://archive.ubuntu.com/ubuntu/" in sources
+    assert "azure" not in sources
 
 
 @pytest.mark.skipif(ARCHITECTURE != "arm64", reason="ports.ubuntu.com is arm64 only")
