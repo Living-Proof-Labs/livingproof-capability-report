@@ -55,10 +55,17 @@ def install(*down):
     )
 
 
-def test_real_apt_uses_the_image_sources_when_they_are_up():
+def test_real_apt_installs_with_nothing_blocked():
+    # Not "uses the image's sources": on 29 Nov 2026 archive.ubuntu.com still
+    # answered 520 for noble-backports from amd64 runners after it came back for
+    # other clients, and this test fell back to azure for real. It checks that real
+    # apt accepts the script's options and installs either way.
     result = install()
     assert result.returncode == 0, result.stderr[-4000:]
-    assert "using the image's own apt sources" in result.stderr
+    assert (
+        "using the image's own apt sources" in result.stderr
+        or "apt-install: using mirror http" in result.stderr
+    ), result.stderr[-4000:]
 
 
 @pytest.mark.skipif(ARCHITECTURE != "amd64", reason="the mirror fallback is amd64 only")
