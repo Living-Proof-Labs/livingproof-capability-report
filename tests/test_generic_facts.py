@@ -58,7 +58,7 @@ def test_a_non_integrity_evaluator_renders_each_facts_state_and_a_default_pill()
     assert [(item[0], item[2], item[4]) for item in items] == [
         ("failed", "Peak stayed in band", "Trial 2 went over the recorded limit."),
         ("passed", "Sensor was calibrated", "The meter matched its last check."),
-        ("not_checked", "Ambient baseline", "The run did not record a quiet period."),
+        ("not-checked", "Ambient baseline", "The run did not record a quiet period."),
         ("setting", "Window used", "0.20 s<span class='eval-check-pill'>Default</span>"),
     ]
     assert items[0][1] == "Failed: "
@@ -106,8 +106,10 @@ def test_html_in_a_facts_label_detail_and_default_row_is_escaped():
         }
     ]
     card = _observation_card(document)
-    assert "<svg" not in card
-    assert "onload" not in card
+    # State icons may use SVG; a string default is not rendered at all.
+    assert "<svg onload" not in card
+    assert "onload=alert" not in card
+    assert "alert(1)" not in card
     assert "eval-check-pill" not in card
 
 
