@@ -2,7 +2,7 @@
 
 **Start here: [documentation](https://docs.livingprooflabs.com/livingproof-capability-report/).**
 
-[Demo reports](reports/index.html) (mock data) show the published report cards.
+[Demo reports](reports/index.html) (demo data) show the published report cards.
 
 Documentation previews: [build and verification guide](docs/verification.md) (14-day CI artifacts).
 
@@ -18,7 +18,7 @@ never grades.
 This is a deterministic fixture demonstration, not robot safety certification.
 No server, simulator, source checkout or Task installation is needed by consumers.
 
-A [demo reports site (mock data)](reports/index.html) is published with this documentation so we can iterate on card layout. It is mock lorem ipsum data, not a real robot run. After `task docs`, open `artifacts/docs/html/reports/index.html`.
+A [demo reports site (demo data)](reports/index.html) is published with this documentation so we can iterate on card layout. It is demo data, not a real robot run. After `task docs`, open `artifacts/docs/html/reports/index.html`.
 
 ## Install a release
 
@@ -184,7 +184,7 @@ What changes for callers:
 
 ## What the HTML report shows
 
-A [demo reports site (mock data)](reports/index.html) is published with this manual and uses the same renderer and `site` assembly as a production reports section.
+A [demo reports site (demo data)](reports/index.html) is published with this manual and uses the same renderer and `site` assembly as a production reports section.
 
 `--format html` opens with a summary card: the stored success ring, the success
 count and percentage (for example "12 successes, 60%"), the
@@ -432,7 +432,7 @@ packages and container images.
 
 ## Publish a reports section
 
-This documentation also publishes a [demo reports site (mock data)](reports/index.html) assembled through the same command, from in-repo mock fixtures.
+This documentation also publishes a [demo reports site (demo data)](reports/index.html) assembled through the same command, from in-repo mock fixtures.
 
 `livingproof-capability-report site REPORTS_DIR --runs DIR --repository OWNER/NAME` builds a static,
 single-robot reports section, the one the
