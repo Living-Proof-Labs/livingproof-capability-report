@@ -62,3 +62,50 @@ def test_checklist_state_words_use_visually_hidden_and_eval_sr_is_gone():
     stripped = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     assert ".eval-sr" not in stripped
     assert ".visually-hidden {" in css
+
+
+# Vera's verification of PR 192: pin the trial-id spellings the PR body names and the
+# boundaries of the space/hyphen match, so a narrower regex or a looser key fails here.
+def test_trial_ids_named_in_the_pr_body_all_read_trial_n():
+    from livingproof_capability_report.evaluators import _trial_tag
+
+    for stored, shown in {
+        3: "Trial 3",
+        "trial-01": "Trial 1",
+        "trial_01": "Trial 1",
+        "01": "Trial 1",
+        "TRIAL-07": "Trial 7",
+        " trial-10 ": "Trial 10",
+    }.items():
+        assert _trial_tag(stored) == shown, stored
+    # Unrecognised strings are left as they are; empty values show no tag.
+    assert _trial_tag("warm-up") == "warm-up"
+    assert _trial_tag("trial-1a") == "trial-1a"
+    assert _trial_tag("") is None
+    assert _trial_tag(None) is None
+
+
+def test_trial_tag_formatting_does_not_rewrite_the_finding_text():
+    document = _failing_document()
+    for check in document["integrity"]["checks"]:
+        for finding in check.get("findings") or []:
+            finding["summary"] = "Planned trial trial-01 has no trial evidence."
+    document["descriptor"]["details_copy"] = document["descriptor"]["details_copy"].replace(
+        "Trial 1 stopped", "Planned trial trial-01 has no trial evidence. Trial 1 stopped"
+    )
+    panel = _panel(resolve_one(document))
+    assert "<span class='eval-check-trial'>Trial 1</span>" in panel
+    assert "Planned trial trial-01 has no trial evidence." in panel
+
+
+def test_reason_match_is_only_spaces_versus_hyphens_not_a_prefix():
+    document = _corner_lock_document()
+    document["descriptor"]["details_copy"] = (
+        document["descriptor"]["details_copy"].rsplit("Not checked:", 1)[0]
+        + "Not checked: lock command, specs, verifier."
+    )
+    panel = _panel(resolve_one(document))
+    items = re.findall(r"<li class='eval-check is-not-checked'>.*?</li>", panel)
+    lock = next(item for item in items if "lock command<" in item)
+    # A different subject keeps its own label and does not borrow another reason.
+    assert "Not declared" not in lock
