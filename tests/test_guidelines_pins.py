@@ -149,7 +149,8 @@ def test_workflow_call_and_renovate_preset_name_one_guidelines_release():
 )
 def test_mismatched_pins_are_reported():
     text = workflow_path().read_text()
-    mutated = USES.sub(lambda m: m.group(0).replace(m.group("ref"), "v2.2.0", 1), text, count=1)
+    # Move every call in this workflow (verify.yml has two since #184), leave the preset behind.
+    mutated = USES.sub(lambda m: m.group(0).replace(m.group("ref"), "v2.2.0", 1), text)
     preset = {"extends": [f"github>{REPO}:renovate-preset#v9.2.0"]}
     assert len(pinned_versions(mutated, preset)) == 2
 

@@ -143,7 +143,10 @@ def test_workflow_gate_accepts_guidelines_patch_updates(version):
         ("tools/registry_release.py resolve", "echo resolve"),
         ("docker pull --platform", "echo --platform"),
         ("semantic-release.yml@", "other-release.yml@"),
-        ("Living-Proof-Labs/collaboration-guidelines/", "other-owner/collaboration-guidelines/"),
+        (
+            "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml",
+            "other-owner/collaboration-guidelines/.github/workflows/semantic-release.yml",
+        ),
     ],
 )
 def test_workflow_gate_rejects_missing_safety_contract(before, after):

@@ -20,6 +20,9 @@ OUTSIDE_GATE = [
     "publish-release",
     "build-released-manual",
     "deploy-manual",
+    "main-version",
+    "build-main-manual",
+    "deploy-main-manual",
     "post-release-check",
 ]
 

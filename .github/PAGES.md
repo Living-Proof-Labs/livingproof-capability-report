@@ -10,10 +10,15 @@ is recorded in the [verification guide](../docs/verification.md).
 
 Keep these deployment boundaries when maintaining the manual:
 
-1. Only the verified finalizer for the exact immutable release can trigger
-   normal Pages delivery. The read-only manual build installs that released
-   wheel, checks its published digest, runs `task docs:verify`'s installed
-   scenario and manual checks, and seals only `artifacts/docs/html`.
+1. Every push to main delivers the manual, including the demo reports.
+   A push that cuts a release waits for the verified finalizer of that exact
+   immutable release; the read-only manual build installs that released wheel,
+   checks its published digest, runs `task docs:verify`'s installed scenario and
+   manual checks, and seals only `artifacts/docs/html`. A push that cuts no
+   release (for example `docs:`, `test:`, `style:` or `ci:`) builds, checks and
+   seals the exact planned main preview of that run instead, labelled
+   `Docs: preview X.Y.Z-main.N.A`, so a documentation or layout change is live
+   right after merge without a release.
 2. Only the separate deployment job is granted `pages: write` and `id-token: write`
    alongside `contents: read`; it uses pinned `actions/deploy-pages`, the `github-pages`
    environment and its returned page URL. Do not checkout or execute repository
