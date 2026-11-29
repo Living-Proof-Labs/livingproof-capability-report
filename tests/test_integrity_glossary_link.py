@@ -3,9 +3,10 @@
 The terms in the panel (trusted, not checked, settings, and the rest) are
 explained in one place: the Run Integrity section of the reading guide. The
 panel gets one link, "What do these terms mean?", under the details row, that
-opens that section. The href and the published heading id are pinned here so a
-typo in the anchor fails without a live fetch. Other evaluator panels are
-unchanged.
+opens that section. A visually hidden suffix names the destination so the
+visible words start the accessible name. The href and the published heading id
+are pinned here so a typo in the anchor fails without a live fetch. Other
+evaluator panels are unchanged.
 """
 
 import re
@@ -23,7 +24,11 @@ GUIDE_URL = "https://docs.livingprooflabs.com/reading-reports.html#run-integrity
 GUIDE_FRAGMENT = "run-integrity-checks-and-terms"
 GUIDE_HEADING = "Run Integrity checks and terms"
 LINK_TEXT = "What do these terms mean?"
-ACCESSIBLE_NAME = f"{LINK_TEXT} (reading guide: {GUIDE_HEADING})"
+# Visible words first, then a hidden suffix that names the destination (Art on #175).
+LINK_INNER = (
+    f'{LINK_TEXT}<span class="visually-hidden">'
+    " Run Integrity checks and terms, in the reading guide</span>"
+)
 HEADING_FIXTURE = HERE / "fixtures/reading-guide/run-integrity-heading.html"
 
 
@@ -60,7 +65,7 @@ class _Ids(HTMLParser):
 
 def _link(panel):
     found = re.search(
-        r"<p class='eval-glossary'><a href='([^']*)'(?: aria-label='([^']*)')?>(.*?)</a></p>",
+        r"<p class='eval-glossary'><a href='([^']*)'([^>]*)>(.*?)</a></p>",
         panel,
     )
     return found and (found.group(1), found.group(2), found.group(3))
@@ -88,10 +93,11 @@ def test_the_published_heading_fixture_still_has_the_pinned_anchor():
 
 def test_the_run_integrity_panel_links_the_pinned_guide_section():
     panel = _panel(resolve_one(_real_integrity()))
-    href, label, text = _link(panel)
+    href, attrs, inner = _link(panel)
     assert href == GUIDE_URL
-    assert text == LINK_TEXT
-    assert label == ACCESSIBLE_NAME
+    assert "aria-label" not in attrs
+    assert inner == LINK_INNER
+    assert inner.startswith(LINK_TEXT)
     # The link sits in the quiet area with the details row, after it.
     assert "</dl><p class='eval-glossary'>" in panel
     assert panel.rstrip().endswith("</a></p></div>")
@@ -99,19 +105,21 @@ def test_the_run_integrity_panel_links_the_pinned_guide_section():
 
 def test_an_ungraded_integrity_panel_still_gets_the_link():
     panel = _panel(resolve_one(NOT_APPLICABLE))
-    href, label, text = _link(panel)
+    href, attrs, inner = _link(panel)
     assert href == GUIDE_URL
-    assert text == LINK_TEXT
-    assert label == ACCESSIBLE_NAME
+    assert "aria-label" not in attrs
+    assert inner == LINK_INNER
+    assert inner.startswith(LINK_TEXT)
 
 
 def test_other_evaluator_panels_do_not_get_the_glossary_link():
     panels = _panels(core.render(_report(), "html"))
     assert set(panels) == {"Scenario", "Run Integrity", "Health"}
-    href, label, text = _link(panels["Run Integrity"])
+    href, attrs, inner = _link(panels["Run Integrity"])
     assert href == GUIDE_URL
-    assert text == LINK_TEXT
-    assert label == ACCESSIBLE_NAME
+    assert "aria-label" not in attrs
+    assert inner == LINK_INNER
+    assert inner.startswith(LINK_TEXT)
     for title in ("Scenario", "Health"):
         assert _link(panels[title]) is None
         assert "eval-glossary" not in panels[title]
@@ -127,3 +135,11 @@ def test_the_glossary_style_is_plain_text_with_the_link_colour():
     block = re.search(r"\.eval-glossary \{[^}]*\}", css).group(0)
     assert "color:" not in block
     assert "font-size: 0.88rem" in block
+
+
+def test_the_hidden_suffix_uses_the_clip_pattern_not_display_none():
+    css = html_theme.stylesheet()
+    assert ".visually-hidden {" in css
+    block = re.search(r"\.visually-hidden \{[^}]*\}", css).group(0)
+    assert "clip:" in block
+    assert "display:none" not in block.replace(" ", "")
