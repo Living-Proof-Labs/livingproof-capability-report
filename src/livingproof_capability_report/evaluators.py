@@ -891,22 +891,23 @@ _GUIDE_INTEGRITY_URL = (
 )
 _GUIDE_INTEGRITY_HEADING = "Run Integrity checks and terms"
 _GLOSSARY_TEXT = "What do these terms mean?"
+_GLOSSARY_HIDDEN = f" {_GUIDE_INTEGRITY_HEADING}, in the reading guide"
 
 
 def _integrity_glossary_link(view):
     """One link under the details row on the Run Integrity panel only (#165).
 
-    The visible text is the issue wording. The accessible name also names the
-    destination section so a screen reader knows where the link goes. Other
+    The visible text is the issue wording. A visually hidden suffix names the
+    destination so the words on screen start the accessible name. Other
     evaluator panels are left unchanged.
     """
     if view.get("integrity_checks") is None:
         return ""
     href = esc(_GUIDE_INTEGRITY_URL)
-    label = esc(f"{_GLOSSARY_TEXT} (reading guide: {_GUIDE_INTEGRITY_HEADING})")
     return (
-        f"<p class='eval-glossary'><a href='{href}' aria-label='{label}'>"
-        f"{esc(_GLOSSARY_TEXT)}</a></p>"
+        f"<p class='eval-glossary'><a href='{href}'>"
+        f'{esc(_GLOSSARY_TEXT)}<span class="visually-hidden">'
+        f"{esc(_GLOSSARY_HIDDEN)}</span></a></p>"
     )
 
 
