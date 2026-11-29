@@ -18,20 +18,20 @@ from livingproof_capability_report.site import SiteError, assemble as site_tool
 from livingproof_capability_report.site import check_reports_tree
 
 CALLER = "Living-Proof-Labs/livingproof-capability-report"
-ROBOT = "mock-hexapod"
-SPECS_REPO = "Living-Proof-Labs/mock-capability-specs"
-EVAL_REPO = "Living-Proof-Labs/mock-hexapod-evaluators"
-# Present in stored JSON only; visible pages use the v0.0.0 tag, not this value.
+ROBOT = "demo-data-hexapod"
+SPECS_REPO = "demo-data-specs"
+EVAL_REPO = "demo-data/evaluators"
+# Present in stored bundle JSON only, to satisfy the schema; not used as a link.
 STORED_COMMIT = "c0ffeea1" + "ab" * 16  # 40 lowercase hex
 TAG = "v0.0.0"
 # A fixed clock so evidence expiry and timestamps stay deterministic.
 NOW = "2026-11-29T00:00:00Z"
 HALLWAY = "stock-lorem-corridor"
-HALLWAY_CAP = "walk-the-lorem-hallway"
+HALLWAY_CAP = "walk-the-lorem-hallway-demo-data"
 POSE = "stock-lorem-pose"
-POSE_CAP = "hold-the-lorem-pose"
+POSE_CAP = "hold-the-lorem-pose-demo-data"
 MOCK_NOTE = (
-    "This is mock lorem ipsum data for report layout. It is not a real robot run."
+    "This is demo data, mock lorem ipsum for report layout. It is not a real robot run."
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,7 +126,7 @@ def _scenario(
         )
         findings = [
             {
-                "text": "Drifted 0.42 m from the lorem centreline at 3.1 s.",
+                "text": "Demo data: Drifted 0.42 m from the lorem centreline at 3.1 s.",
                 "severity": "Needs attention",
                 "trial": 1,
             }
@@ -188,14 +188,14 @@ def _integrity(
         if failed and ident == "termination":
             check["findings"] = [
                 {
-                    "summary": "Trial 1 stopped with a mock stop reason that is never allowed.",
+                    "summary": "Demo data: Trial 1 stopped with a mock stop reason that is never allowed.",
                     "trial_id": "trial-01",
                 }
             ]
         if failed and ident == "recording":
             check["findings"] = [
                 {
-                    "summary": "The required mock channel /lorem_pose has no messages.",
+                    "summary": "Demo data: The required mock channel /lorem_pose has no messages.",
                     "trial_id": "trial-01",
                 }
             ]
@@ -334,7 +334,7 @@ def _advisory_findings(started: str, completed: str) -> dict:
         details="The peak mock footfall level was louder than the recorded band on trial 1.",
         findings=[
             {
-                "text": "Peak footfall 81 dB at 2.4 s, above the recorded 75 dB band.",
+                "text": "Demo data: Peak footfall 81 dB at 2.4 s, above the recorded 75 dB band.",
                 "severity": "Needs attention",
                 "trial": 1,
             }
@@ -430,7 +430,7 @@ def _description(capability: str, title: str, expected: str) -> dict:
             ],
         },
         "world": {
-            "title": "Lorem hallway (mock)",
+            "title": "Lorem hallway (demo data)",
             "description": "A straight mock corridor used only for layout.",
         },
     }
@@ -455,7 +455,7 @@ def _bundle(
     reason = (
         "Reached the lorem exit in 8.1 s, inside 20 s."
         if passed
-        else "Failed: drifted 0.42 m from the lorem centreline at 3.1 s."
+        else "Demo data: Failed: drifted 0.42 m from the lorem centreline at 3.1 s."
     )
     failures = (
         []
@@ -535,7 +535,7 @@ def _bundle(
             "rationale": (
                 "Reached the lorem exit in 8.1 s, inside 20 s."
                 if passed
-                else "Did not stay inside the 0.20 m lorem lane."
+                else "Demo data: Did not stay inside the 0.20 m lorem lane."
             ),
             "mandatory": True,
             "evidence_ids": [evidence_id],
@@ -596,12 +596,9 @@ def _report(bundle: dict) -> dict:
 
 
 def _run_json(*, run_id: str, created: str, variant: str, url_id: str) -> dict:
-    release = {
-        "repository": CALLER,
-        "tag": TAG,
-        "commit": STORED_COMMIT,
-        "url": f"https://github.com/{CALLER}/releases/tag/{TAG}",
-    }
+    # No repository URLs or commit SHAs: assemble would otherwise emit 404
+    # release links, and SHAs must not appear as visible text.
+    release = {"tag": TAG}
     return {
         "variant": variant,
         "verification": f"{ROBOT}-{variant}",
@@ -610,26 +607,19 @@ def _run_json(*, run_id: str, created: str, variant: str, url_id: str) -> dict:
             "url": f"https://github.com/{CALLER}/actions/runs/{url_id}",
             "created": created,
         },
-        "commit": {
-            "sha": STORED_COMMIT,
-            "url": f"https://github.com/{CALLER}/releases/tag/{TAG}",
-            "tag": TAG,
-        },
+        "commit": {"tag": TAG},
         "robot": {
-            "repository": CALLER,
+            "repository": "demo-data-hexapod",
             "slug": ROBOT,
-            "commit": STORED_COMMIT,
             "configuration": "stock",
             "tag": TAG,
-            "url": f"https://github.com/{CALLER}/releases/tag/{TAG}",
+            # http is stored so assemble will not invent a GitHub URL; safe_href
+            # drops non-https addresses, so the published pages have no link.
+            "url": "http://demo-data.invalid",
         },
-        "poster": {"type": "ci", "name": "Mock reports"},
+        "poster": {"type": "ci", "name": "Demo data"},
         "releases": {
-            "specs": {
-                "repository": SPECS_REPO,
-                "tag": TAG,
-                "url": f"https://github.com/{SPECS_REPO}/releases/tag/{TAG}",
-            },
+            "specs": dict(release),
             "verifier": dict(release),
             "reporter": dict(release),
         },
@@ -705,7 +695,7 @@ def _hallway_run(
         integrity=integrity,
         advisories=advisories,
         not_run=not_run,
-        description_title="Walk the lorem hallway (mock)",
+        description_title="Walk the lorem hallway (demo data)",
         expected=(
             "The mock hexapod starts at the lorem entrance and walks 4 m to the exit "
             "in 20 s, staying inside a 0.20 m lane."
@@ -743,7 +733,7 @@ def _pose_run(
         trial_completed=completed,
         evaluators=[_scenario(started, completed, passed=scenario_passed, capability=POSE_CAP)],
         integrity=integrity,
-        description_title="Hold the lorem pose (mock)",
+        description_title="Hold the lorem pose (demo data)",
         expected="The mock hexapod holds a standing pose for 8 s without taking a step.",
     )
     report = _report(bundle)
@@ -795,7 +785,7 @@ def catalog() -> list[tuple[str, dict, dict]]:
             not_run={
                 "mock-camera-overlay": {
                     "outcome": "refused",
-                    "reason": "The mock camera overlay was not run: no picture was recorded.",
+                    "reason": "Demo data: The mock camera overlay was not run: no picture was recorded.",
                     "descriptor": {"title": "Camera overlay"},
                 }
             },

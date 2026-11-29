@@ -44,15 +44,15 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
 
     index = (reports / "index.html").read_text(encoding="utf-8")
     index_text = _visible(index)
-    assert "Mock Hexapod" in index_text
-    assert "Walk the lorem hallway" in index_text
-    assert "Hold the lorem pose" in index_text
+    assert "Demo Data Hexapod" in index_text
+    assert "Walk the lorem hallway demo data" in index_text
+    assert "Hold the lorem pose demo data" in index_text
     assert "History (6)" in index_text
     assert "History (2)" in index_text
     assert "UTC" in index_text
     assert " ago" not in index_text.lower()
 
-    hallway = reports / "mock-hexapod" / "stock-lorem-corridor"
+    hallway = reports / "demo-data-hexapod" / "stock-lorem-corridor"
     run_ids = sorted(path.name for path in (hallway / "runs").iterdir() if path.is_dir())
     assert len(run_ids) >= 5
     history = (hallway / "index.html").read_text(encoding="utf-8")
@@ -96,12 +96,16 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Setting:" in facts
     assert "Pack temperature" in facts
 
+    github_href = re.compile(r"""href=['"]https://github.com/[^'"]+['"]""", re.I)
     for path in reports.rglob("*.html"):
         text = path.read_text(encoding="utf-8")
+        assert "mock-capability-specs" not in text, path
+        assert github_href.search(text) is None, (path, github_href.search(text))
         if path.parent.name == "latest":
             # Production redirect stub has no room for a mock banner.
             continue
-        assert "mock" in text.lower(), path
         visible = _visible(text)
+        assert "Demo data" in visible or "demo data" in visible.lower(), path
         assert SHA40.search(visible) is None, path
         assert "c0ffeea1" not in visible
+        assert "/releases/tag/" not in text, path

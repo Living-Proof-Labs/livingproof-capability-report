@@ -2,7 +2,7 @@
 
 Added in verification: the hook test checks "mock" anywhere in the raw HTML,
 which URL slugs such as ``mock-hexapod`` satisfy on their own. These tests
-check the headline text a reader sees first, and the three manual links.
+check that every headline a reader sees first says "demo data", and that the three manual links remain.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ if str(TOOLS) not in sys.path:
 
 import mock_reports  # noqa: E402
 
-LABEL = re.compile(r"\b(mock|demo|example)\b", re.IGNORECASE)
+LABEL = re.compile(r"\bdemo data\b", re.IGNORECASE)
 DEMO_LINK = re.compile(r"\]\(\.?/?reports/index\.html\)")
 
 
