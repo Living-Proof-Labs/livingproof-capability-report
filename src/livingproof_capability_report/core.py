@@ -186,6 +186,12 @@ def check_grade(grade):
     return grade
 
 
+def _header_label(report):
+    """Optional stored hero label; blank, missing or non-string values are omitted."""
+    value = report.get("header_label") if isinstance(report, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
 def render(
     report,
     format="json",
@@ -418,6 +424,7 @@ def render(
             steps=front,
             header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
             history=nav,
+            header_label=_header_label(report),
         )
     return html_theme.page(
         title="Living Proof Labs capability report",
@@ -438,6 +445,7 @@ def render(
         steps=scenario_steps(report, observations),
         header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
         history=nav,
+        header_label=_header_label(report),
     )
 
 

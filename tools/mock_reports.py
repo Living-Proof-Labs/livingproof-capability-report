@@ -188,14 +188,14 @@ def _integrity(
         if failed and ident == "termination":
             check["findings"] = [
                 {
-                    "summary": "Demo data: Trial 1 stopped with a mock stop reason that is never allowed.",
+                    "summary": "Demo data: Trial 1 stopped with a Demo data stop reason that is never allowed.",
                     "trial_id": "trial-01",
                 }
             ]
         if failed and ident == "recording":
             check["findings"] = [
                 {
-                    "summary": "Demo data: The required mock channel /lorem_pose has no messages.",
+                    "summary": "Demo data: The required Demo data channel /lorem_pose has no messages.",
                     "trial_id": "trial-01",
                 }
             ]
@@ -243,8 +243,8 @@ FAIL_DETAILS = (
     "Every planned trial has its observation file. "
     "Matched the verification lock: runner, world, configuration. "
     "The plan, the trials and the lock agree on the trial count. "
-    "Trial 1 stopped with a mock stop reason that is never allowed. "
-    "The required mock channel /lorem_pose has no messages. "
+    "Trial 1 stopped with a Demo data stop reason that is never allowed. "
+    "The required Demo data channel /lorem_pose has no messages. "
     "Not checked: specs, verifier."
 )
 
@@ -587,12 +587,14 @@ def _bundle(
 def _report(bundle: dict) -> dict:
     result_id = bundle["results"][0]["id"]
     evidence_id = bundle["results"][0]["evidence"][0]["id"]
-    return report_from_bundle(
+    report = report_from_bundle(
         {
             "bundle": bundle,
             "evidence_state": {result_id: {evidence_id: "verified"}},
         }
     )
+    report["header_label"] = "Demo data"
+    return report
 
 
 def _run_json(*, run_id: str, created: str, variant: str, url_id: str) -> dict:
