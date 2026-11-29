@@ -23,7 +23,7 @@ from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
 from ..evaluators import _integrity_documents
-from ..trusted_viewer import FRAME_END, FRAME_START, expected_viewer_frames
+from ..trusted_viewer import FRAME_ENDINGS, FRAME_START, expected_viewer_frames
 from ..viewer_page import shell_after_removing_viewer
 from .details import DetailsPathError, cited_details_uris, read_cited_details, safe_relative
 from .common import (
@@ -1690,7 +1690,13 @@ _VIEWER_SRC = (
     r"&amp;configuration=[A-Za-z0-9._~%-]+"
     r"&amp;trial=[1-9][0-9]*"
 )
-_VIEWER_FRAME = re.compile(re.escape(FRAME_START) + _VIEWER_SRC + re.escape(FRAME_END))
+_VIEWER_FRAME = re.compile(
+    re.escape(FRAME_START)
+    + _VIEWER_SRC
+    + "(?:"
+    + "|".join(re.escape(end) for end in FRAME_ENDINGS.values())
+    + ")"
+)
 _RUN_PATH_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -1748,12 +1754,14 @@ def _shell_without_bound_viewer(folder: Path, path: Path, text: str, frame: str)
         if not report_path.is_file():
             raise SiteError(f"restored {path}: report.json is missing")
         report = read_report(report_path)
-        bound = {key: value[0] for key, value in expected_viewer_frames(report).items()}
+        variants = [expected_viewer_frames(report, layout=layout) for layout in FRAME_ENDINGS]
+        matching = [
+            frames for frames in variants if any(value[0] == frame for value in frames.values())
+        ]
+        bound = {key: value[0] for key, value in matching[0].items()} if len(matching) == 1 else {}
         if frame not in bound.values():
             raise ValueError("Published viewer differs from the native bound panel")
-        details = next(
-            value[1] for value in expected_viewer_frames(report).values() if value[0] == frame
-        )
+        details = next(value[1] for value in matching[0].values() if value[0] == frame)
         recording = folder / details["uri"]
         if recording.is_symlink() or not recording.is_file():
             raise ValueError("The report's recording is not a published file of this run")

@@ -58,3 +58,35 @@ executable viewer is committed here. No release, publish or Action push occurred
 `viewer_panels` and `expected_viewer_frames`. Those are the names a caller such as
 verification-reports-action may import. Anything else in these modules is internal and
 can change without notice. `tests/test_public_viewer_surface.py` pins the lists.
+
+## Candidate: normal page scrolling
+
+New composition uses the same trusted frame and binds the same recording, then
+adds one exact Reporter-owned sizing script. It observes that frame's same-origin
+body and sizes to its content, including later disclosure and width changes. It
+never accepts a message, modifies child styles, or changes sandbox/CSP. Inaccessible
+or out-of-bounds content leaves the existing Recorded data fallback available.
+
+Restore accepts exactly two generated forms: the unchanged legacy fixed-height
+frame, and the complete new frame plus exact sizing script. Both must match the
+bound native evaluator panel. Moved, duplicated or edited scripts/frames fail;
+other shell checks remain intact. No script is added to the generic HTML allowlist.
+The caller still authenticates history and verifies every manifest and asset before
+requesting this read-only validation. This change supplies no executable approval.
+
+Local proof (not a publication): `tools/review/mixed_viewer_history.py SOURCE NEW_OUTPUT`
+uses the exact manifest-bound public Action run 46230888758, keeps all its bytes,
+and composes an alternate local page from the same report/approved player. Two
+subsequent `site.build` calls preserve both histories byte-for-byte. Synthetic
+publication identifiers distinguish local copies; no new trial is claimed. Raw
+fixtures are not committed. The fixture's existing caller pin is supplied, not
+independently authenticated by this experiment.
+
+Serve the resulting reports directory on loopback and run
+`node tools/review/viewer_page_browser.cjs URL` with Playwright/Chromium installed
+(`VIEWPORT=390` or `1280`). No script injection is used: the composed Reporter page
+must perform its own sizing. This checks touch scrub, keyboard stepping and outer
+scroll with zero frame scroll. The approved old Health asset still has its own
+420px diagnostic cap: Health #44 removes that separately. End-to-end page-only
+scrolling with that new asset requires its independent approval and release; this
+candidate does not authorize it, complete descriptor-only parity, or claim live UX.
