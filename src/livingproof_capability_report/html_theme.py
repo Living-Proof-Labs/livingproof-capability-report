@@ -1202,6 +1202,11 @@ time { white-space: nowrap; }
 .eval-details-note { display: block; color: var(--text-muted); font-size: 0.82rem; }
 @media (max-width: 540px) { .eval-details { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 360px) { .eval-details { grid-template-columns: 1fr; } }
+/* Quiet glossary link under the details row on the Run Integrity panel (#165). */
+.eval-glossary {
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+}
 .stored-run { box-sizing: border-box; margin-top: 0.45rem; }
 /* Narrow screens: marks keep their width and the row scrolls sideways. */
 @media (max-width: 640px) {
