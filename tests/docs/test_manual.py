@@ -238,3 +238,77 @@ def test_rendered_task_reference_has_no_terminal_color_controls():
     assert "uv run --locked --no-sync" in text
     assert "docker compose build development" in text
     assert not re.search(r"\x1b|\x9b|\[[0-9;]*m", text)
+
+
+class Links(HTMLParser):
+    """Collect (href, text, classes, offset) for every anchor on a page."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.anchors = []
+        self.ids = {}
+        self._open = None
+        self.feed(path.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.setdefault(attrs["id"], len(self.anchors))
+        if tag == "a":
+            self._open = [attrs.get("href", ""), "", attrs.get("class") or ""]
+
+    def handle_data(self, data):
+        if self._open is not None:
+            self._open[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._open is not None:
+            href, text, classes = self._open
+            self.anchors.append((href, " ".join(text.split()), classes.split()))
+            self._open = None
+
+
+def _demo_reports(path, href):
+    return (path.parent / unquote(urlsplit(href).path)).resolve() == (
+        SITE / "reports/index.html"
+    ).resolve()
+
+
+def test_demo_reports_entry_in_navigation_on_every_page():
+    """#196: readers find the demo reports from the navigation, not only from prose."""
+    assert (SITE / "reports/index.html").is_file()
+    pages = [p for p in SITE.glob("*.html") if p.name != "404.html"]
+    assert len(pages) >= 9
+    for path in pages:
+        nav = [
+            href
+            for href, text, classes in Links(path).anchors
+            if "md-nav__link" in classes and text == "Demo reports"
+        ]
+        assert nav, path.name
+        assert all(_demo_reports(path, href) for href in nav), (path.name, nav)
+
+
+def test_demo_reports_link_near_the_top_of_the_home_page():
+    """#196: the home page offers "Demo reports" before its first section."""
+    page = Links(SITE / "index.html")
+    first_section = page.ids["install-a-release"]
+    body = [
+        (index, href)
+        for index, (href, text, classes) in enumerate(page.anchors)
+        if "md-nav__link" not in classes and text == "Demo reports"
+    ]
+    assert body, "no Demo reports link in the home page content"
+    index, href = body[0]
+    assert index < first_section and _demo_reports(SITE / "index.html", href)
+
+
+def test_home_page_labels_the_demo_reports_as_demo_data():
+    """#196 / Art's review: the home page says "demo data" like the report pages (#193)."""
+    line = "[Demo reports](reports/index.html) (demo data) show the published report cards."
+    assert line in (ROOT / "README.md").read_text().splitlines()
+    text = " ".join("".join(Page(SITE / "index.html").text).split())
+    assert "Demo reports (demo data) show the published report cards." in text
+    assert "It is demo data, not a real robot run." in text
+    assert "mock data" not in text.lower()
+    assert "mock lorem ipsum" not in text.lower()
