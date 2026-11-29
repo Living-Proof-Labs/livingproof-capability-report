@@ -8,7 +8,7 @@ from .evaluators import (
     _provenance_records,
     advisory_views,
 )
-from .trusted_viewer import viewer_panels
+from .trusted_viewer import FRAME_ENDINGS, viewer_panels
 
 __all__ = [
     "compose_viewer_page",
@@ -46,14 +46,21 @@ def _panel_forms(view, report, frame):
     return pairs
 
 
-def _fragments(report, trusted_viewers, asset_root):
+def _fragments(report, trusted_viewers, asset_root, *, restoring=False):
     # Keep the ordinary report integrity/grade validation, including bundle digest.
     render(report, "json")
-    panels = viewer_panels(trusted_viewers, report, asset_root)
+    layouts = FRAME_ENDINGS if restoring else ("page-flow-v1",)
+    variants = [
+        viewer_panels(trusted_viewers, report, asset_root, layout=layout) for layout in layouts
+    ]
     result = []
     for view in advisory_views(report):
-        if view["identity"] in panels:
-            result.append(_panel_forms(view, report, panels[view["identity"]]))
+        forms = []
+        for panels in variants:
+            if view["identity"] in panels:
+                forms.extend(_panel_forms(view, report, panels[view["identity"]]))
+        if forms:
+            result.append(forms)
     return result
 
 
@@ -123,7 +130,7 @@ def validate_viewer_page(page, report, *, trusted_viewers, asset_root, validate_
 
     A page published with the pre-#149 Source line is accepted and left unchanged.
     """
-    fragments = _fragments(report, trusted_viewers, asset_root)
+    fragments = _fragments(report, trusted_viewers, asset_root, restoring=True)
     for forms in fragments:
         chosen = _published_pair(
             page,

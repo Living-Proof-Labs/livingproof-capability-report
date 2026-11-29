@@ -10,8 +10,8 @@ from urllib.parse import urlencode
 
 __all__ = ["TrustedViewer", "expected_viewer_frames", "viewer_panels"]
 
-# The one viewer frame a native panel holds: FRAME_START, the escaped src, FRAME_END. The
-# site command's --validated-viewer-run matches exactly this markup and nothing looser.
+# Legacy frame bytes remain immutable. New pages use the exact page-flow suffix below.
+# The site command matches only these complete native forms, never arbitrary markup.
 FRAME_START = (
     '<iframe title="Recorded replay" sandbox="allow-scripts allow-same-origin" loading="lazy" src="'
 )
@@ -19,6 +19,33 @@ FRAME_END = (
     '" style="display:block;width:100%;height:660px;border:1px solid #bcc;max-width:100%">'
     "</iframe><noscript>Replay needs JavaScript; Recorded data remains available.</noscript>"
 )
+
+
+# Versioned exact host markup. Legacy published bytes remain valid, never rewritten.
+# This script operates only on its immediately preceding, already-bound native frame.
+PAGE_FLOW_SCRIPT = """<script>(function(){
+const frame=document.currentScript.previousElementSibling;
+let observer;
+const connect=()=>{
+  observer?.disconnect();
+  try {
+    if(frame.getAttribute('sandbox')!=='allow-scripts allow-same-origin')return;
+    if(frame.contentWindow.location.origin!==location.origin)return;
+    const body=frame.contentDocument.body;
+    const resize=()=>{
+      const height=Math.ceil(body.getBoundingClientRect().height);
+      if(Number.isFinite(height)&&height>0&&height<100000)frame.style.height=(height+2)+'px';
+    };
+    observer=new ResizeObserver(resize);
+    observer.observe(body);
+    resize();
+  } catch (_) { /* Keep Recorded data available for inaccessible content. */ }
+};
+frame.addEventListener('load',connect);
+connect();
+})();</script>"""
+PAGE_FLOW_END = FRAME_END.replace("</iframe>", "</iframe>" + PAGE_FLOW_SCRIPT)
+FRAME_ENDINGS = {"fixed-v1": FRAME_END, "page-flow-v1": PAGE_FLOW_END}
 
 
 @dataclass(frozen=True)
@@ -94,7 +121,7 @@ def _bound_trial(document, report):
     return selected, details
 
 
-def _frame(viewer_href, details_sha256, selected):
+def _frame(viewer_href, details_sha256, selected, *, layout="page-flow-v1"):
     fragment = urlencode(
         dict(
             file="data/recording.json",
@@ -104,14 +131,14 @@ def _frame(viewer_href, details_sha256, selected):
             trial=selected["index"],
         )
     )
-    return FRAME_START + escape(viewer_href + "#" + fragment, quote=True) + FRAME_END
+    return FRAME_START + escape(viewer_href + "#" + fragment, quote=True) + FRAME_ENDINGS[layout]
 
 
 # Where a published run keeps its viewer: the one filename `site` accepts a frame for.
 PUBLISHED_VIEWER_HREF = "trusted-viewer/viewer.html"
 
 
-def expected_viewer_frames(report):
+def expected_viewer_frames(report, *, layout="page-flow-v1"):
     """The frame each advisory result of `report` would carry once published.
 
     Maps evaluator id to `(frame, details_file)`, derived from the report alone (the same
@@ -125,7 +152,7 @@ def expected_viewer_frames(report):
         try:
             selected, details = _bound_trial(document, report)
             frames[document["evaluator"]["id"]] = (
-                _frame(PUBLISHED_VIEWER_HREF, details["sha256"], selected),
+                _frame(PUBLISHED_VIEWER_HREF, details["sha256"], selected, layout=layout),
                 details,
             )
         except (KeyError, TypeError, ValueError, AttributeError):
@@ -133,7 +160,7 @@ def expected_viewer_frames(report):
     return frames
 
 
-def viewer_panels(items, report, asset_root):
+def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
     """Validate local bytes and report identity before producing any HTML."""
     from .evaluators import advisory_documents
 
@@ -191,5 +218,7 @@ def viewer_panels(items, report, asset_root):
         adjacent = str(PurePosixPath(item.viewer_href).parent / "data/recording.json")
         if _read(asset_root, adjacent, 16 * 1024 * 1024) != raw:
             raise ValueError("Viewer data copy differs from report recording")
-        panels[item.evaluator_id] = _frame(item.viewer_href, details["sha256"], selected)
+        panels[item.evaluator_id] = _frame(
+            item.viewer_href, details["sha256"], selected, layout=layout
+        )
     return panels

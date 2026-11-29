@@ -23,7 +23,7 @@ import pytest
 from click.testing import CliRunner
 
 from livingproof_capability_report.cli import report as cli
-from livingproof_capability_report.trusted_viewer import FRAME_END, FRAME_START
+from livingproof_capability_report.trusted_viewer import FRAME_END, PAGE_FLOW_END, FRAME_START
 from test_site_validated_viewer_runs import (
     REPOSITORY,
     RUN,
@@ -299,11 +299,11 @@ def test_the_reporters_frame_markup_is_pinned():
 def test_the_composed_page_holds_exactly_the_markup_the_check_accepts(tmp_path):
     reports = _history(tmp_path)
     frame = _frame((reports / RUN / "index.html").read_text(encoding="utf-8"))
-    assert frame.startswith(FRAME_START) and frame.endswith(FRAME_END)
+    assert frame.startswith(FRAME_START) and frame.endswith(PAGE_FLOW_END)
     assert re.fullmatch(
         re.escape(FRAME_START)
         + r"trusted-viewer/viewer\.html#file=data%2Frecording\.json&amp;sha256=[a-f0-9]{64}&amp;run=[A-Za-z0-9._~%-]+&amp;configuration=[A-Za-z0-9._~%-]+&amp;trial=[1-9][0-9]*"
-        + re.escape(FRAME_END),
+        + re.escape(PAGE_FLOW_END),
         frame,
     )
 
