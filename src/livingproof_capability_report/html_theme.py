@@ -155,6 +155,18 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
   outline-offset: 3px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .masthead {
   background:
     radial-gradient(ellipse 70% 80% at 88% 0%, rgba(14, 135, 133, 0.28), transparent 58%),
@@ -1202,6 +1214,11 @@ time { white-space: nowrap; }
 .eval-details-note { display: block; color: var(--text-muted); font-size: 0.82rem; }
 @media (max-width: 540px) { .eval-details { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 360px) { .eval-details { grid-template-columns: 1fr; } }
+/* Quiet glossary link under the details row on the Run Integrity panel (#165). */
+.eval-glossary {
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+}
 .stored-run { box-sizing: border-box; margin-top: 0.45rem; }
 /* Narrow screens: marks keep their width and the row scrolls sideways. */
 @media (max-width: 640px) {

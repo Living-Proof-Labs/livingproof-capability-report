@@ -885,6 +885,32 @@ def _details_row(view, *, show_time=True):
     return f"<dl class='eval-details'>{items}</dl>"
 
 
+# The Run Integrity jargon is explained in one place: the reading guide (#165).
+_GUIDE_INTEGRITY_URL = (
+    "https://docs.livingprooflabs.com/reading-reports.html#run-integrity-checks-and-terms"
+)
+_GUIDE_INTEGRITY_HEADING = "Run Integrity checks and terms"
+_GLOSSARY_TEXT = "What do these terms mean?"
+_GLOSSARY_HIDDEN = f" {_GUIDE_INTEGRITY_HEADING}, in the reading guide"
+
+
+def _integrity_glossary_link(view):
+    """One link under the details row on the Run Integrity panel only (#165).
+
+    The visible text is the issue wording. A visually hidden suffix names the
+    destination so the words on screen start the accessible name. Other
+    evaluator panels are left unchanged.
+    """
+    if view.get("integrity_checks") is None:
+        return ""
+    href = esc(_GUIDE_INTEGRITY_URL)
+    return (
+        f"<p class='eval-glossary'><a href='{href}'>"
+        f'{esc(_GLOSSARY_TEXT)}<span class="visually-hidden">'
+        f"{esc(_GLOSSARY_HIDDEN)}</span></a></p>"
+    )
+
+
 def _panel(view, *, show_time=True):
     bits = [f"<h4>{esc(view['title'])}</h4>"]
     # A graded integrity result says its verdict in words under the purpose (#163),
@@ -913,6 +939,7 @@ def _panel(view, *, show_time=True):
     if view["missing_descriptor"]:
         bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
     bits.append(_details_row(view, show_time=show_time))
+    bits.append(_integrity_glossary_link(view))
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
 
 
@@ -967,6 +994,7 @@ def _loose_panel(view, *, show_time=True):
     if view["missing_descriptor"]:
         bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
+
 
 def _callout_icon(view):
     return f"<span class='callout-icon' aria-hidden='true'>{_icon_html(view)}</span>"
