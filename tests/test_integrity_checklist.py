@@ -33,6 +33,50 @@ ROWS = [
     {"state": "passed", "label": "Set-up matches the lock", "detail": "Runner and world match."},
 ]
 
+# The real G1 run as structured rows (agreed with Cody): 5 Passed, 2 Not checked, 3 Setting.
+G1_ROWS = [
+    {"state": "passed", "label": "Trial evidence is complete", "detail": "1 of 1 planned trials."},
+    {
+        "state": "passed",
+        "label": "Runner, world and settings match the lock",
+        "detail": "Runner, world and configuration match the lock.",
+    },
+    {"state": "passed", "label": "Trials match the plan", "detail": "All three say 1 trial."},
+    {
+        "state": "passed",
+        "label": "Trials ended for allowed reasons",
+        "detail": "Every trial that ended on its own stopped for a reason the plan allows.",
+    },
+    {
+        "state": "passed",
+        "label": "Recordings are usable",
+        "detail": "Every recording opens, matches media.json, and has no gap longer than 0.05 s.",
+    },
+    {
+        "state": "not_checked",
+        "label": "Spec files",
+        "detail": "The run did not record which spec files it used.",
+    },
+    {
+        "state": "not_checked",
+        "label": "Verifier",
+        "detail": "The run did not record which verifier it used.",
+    },
+    {
+        "state": "setting",
+        "label": "Stop reasons allowed",
+        "detail": "The default list. simulation-broken is never allowed.",
+        "default": True,
+    },
+    {
+        "state": "setting",
+        "label": "Channels every recording needs",
+        "detail": "/base_pose, /joint_states",
+        "default": True,
+    },
+    {"state": "setting", "label": "Longest gap allowed", "detail": "0.05 s"},
+]
+
 
 def _real_g1():
     return json.loads(REAL_G1.read_text(encoding="utf-8"))
@@ -163,6 +207,29 @@ def test_structured_rows_are_shown_as_sent_with_failed_rows_first_in_checks():
     assert _headings(panel) == ["Checks", "Not checked", "Settings used"]
 
 
+def test_the_real_g1_rows_show_five_passed_two_not_checked_and_three_settings():
+    panel = _panel(resolve_one(_with_rows(G1_ROWS)))
+    items = _items(panel)
+    assert [i[0] for i in items] == ["passed"] * 5 + ["not-checked"] * 2 + ["setting"] * 3
+    assert [i[2] for i in items[:5]] == [
+        "Trial evidence is complete",
+        "Runner, world and settings match the lock",
+        "Trials match the plan",
+        "Trials ended for allowed reasons",
+        "Recordings are usable",
+    ]
+    assert [i[2] for i in items[5:7]] == ["Spec files", "Verifier"]
+    assert [i[2] for i in items[7:]] == [
+        "Stop reasons allowed",
+        "Channels every recording needs",
+        "Longest gap allowed",
+    ]
+    # Default is a word in a pill, on the two rows that took the default, and not on the third.
+    pills = re.findall(r"<span class='eval-check-pill'>([^<]*)</span>", panel)
+    assert pills == ["Default", "Default"]
+    assert "0.05 s</p>" in panel and "0.05 s<span" not in panel
+
+
 def test_rows_replace_the_sentence_and_a_default_pill_only_follows_the_row_flag():
     panel = _panel(resolve_one(_with_rows(ROWS)))
     assert "Every planned trial has its observation file" not in panel
@@ -278,10 +345,15 @@ def _fixture_reports():
     failing["source_bundle_sha256"] = core.digest(failing["source_bundle"])
     rows = _real_g1()
     rows["source_bundle"]["assessment"]["integrity_results"]["livingproof-run-integrity"] = (
-        _with_rows(ROWS)
+        _with_rows(G1_ROWS)
     )
     rows["source_bundle_sha256"] = core.digest(rows["source_bundle"])
-    return (("pass", passing), ("fail", failing), ("rows", rows))
+    mixed = _real_g1()
+    mixed["source_bundle"]["assessment"]["integrity_results"]["livingproof-run-integrity"] = (
+        _with_rows(ROWS)
+    )
+    mixed["source_bundle_sha256"] = core.digest(mixed["source_bundle"])
+    return (("pass", passing), ("fail", failing), ("rows", rows), ("mixed", mixed))
 
 
 _MEASURE = """() => {
