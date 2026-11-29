@@ -1683,8 +1683,13 @@ def _advisory_contribution(document, source_bundle_sha256):
     return contribution, payload.get("summary")
 
 
-def _presentation_view(contribution, summary=""):
-    """The existing advisory card. ``summary`` is the payload line, when present."""
+def _presentation_view(contribution, summary="", descriptor=None):
+    """The existing advisory card. ``summary`` is the payload line, when present.
+
+    When ``descriptor`` carries ``facts``, those rows become the same checklist
+    a graded evaluator uses. Payload details stay on the card; they are not
+    the paragraph the rows replace.
+    """
     view = resolve_one(
         {
             "title": contribution.title,
@@ -1702,6 +1707,9 @@ def _presentation_view(contribution, summary=""):
     )
     if summary:
         view["summary"] = summary
+    _apply_checklist(view, descriptor)
+    if view.get("checklist"):
+        view["checklist_rest"] = view["details"]
     return view
 
 
@@ -1732,7 +1740,12 @@ def advisory_views(report, evidence_results=None):
         if contribution.id in taken:
             raise ValueError("Optional presentation cannot replace an existing evaluator")
         taken.add(contribution.id)
-        views.append(_apply_provenance(_presentation_view(contribution, summary), provenance))
+        views.append(
+            _apply_provenance(
+                _presentation_view(contribution, summary, document.get("descriptor")),
+                provenance,
+            )
+        )
     for view in _not_run_views(report, taken):
         views.append(_apply_provenance(view, provenance))
     return views
