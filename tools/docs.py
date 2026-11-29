@@ -150,6 +150,9 @@ def rewrite(text, source, commit):
         target = match[2]
         if target == "https://docs.livingprooflabs.com/livingproof-capability-report/":
             return f"[{match[1]}](index.md)"
+        # Local demo reports section, assembled after the zensical build (#181).
+        if target.startswith(("reports/", "./reports/")):
+            return match[0]
         if ":" in target or target.startswith("#"):
             return match[0]
         path, sep, fragment = target.partition("#")
@@ -360,6 +363,10 @@ print(json.dumps({'commands': walk(report, 'livingproof-capability-report'),
         env=env,
         check=True,
     )
+    # zensical --clean wipes site_dir, so assemble the mock reports section after it.
+    from mock_reports import build_docs_reports
+
+    build_docs_reports(OUT / "html")
 
 
 if __name__ == "__main__":
