@@ -301,3 +301,14 @@ def test_demo_reports_link_near_the_top_of_the_home_page():
     assert body, "no Demo reports link in the home page content"
     index, href = body[0]
     assert index < first_section and _demo_reports(SITE / "index.html", href)
+
+
+def test_home_page_labels_the_demo_reports_as_demo_data():
+    """#196 / Art's review: the home page says "demo data" like the report pages (#193)."""
+    line = "[Demo reports](reports/index.html) (demo data) show the published report cards."
+    assert line in (ROOT / "README.md").read_text().splitlines()
+    text = " ".join("".join(Page(SITE / "index.html").text).split())
+    assert "Demo reports (demo data) show the published report cards." in text
+    assert "It is demo data, not a real robot run." in text
+    assert "mock data" not in text.lower()
+    assert "mock lorem ipsum" not in text.lower()
