@@ -153,13 +153,15 @@ def _grades(page):
         start = at + 1
 
 
-def test_vendored_battery_thermal_bytes_match_evaluator_v1_10_0():
+def test_vendored_battery_thermal_bytes_match_evaluator_v1_13_0():
     root = FIXTURES / "battery-thermal"
     for name, digest in VENDORED.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
     note = (FIXTURES / "PROVENANCE.md").read_text(encoding="utf-8")
     assert "v1.10.0" in note
     assert "d46062a9300611e32ad76749e67a8f035489ebce" in note
+    assert "v1.13.0" in note
+    assert "109f25cbe83ad0f01f6f773737c10e7fb5092dec" in note
     for digest in VENDORED.values():
         assert digest in note
 
@@ -566,9 +568,9 @@ def _result_validator():
     )
 
 
-def test_advisory_result_fixtures_match_the_v1_10_0_schema():
+def test_advisory_result_fixtures_match_the_v1_13_0_schema():
     validator = _result_validator()
-    for name in ("battery-thermal", "gait-noise"):
+    for name in ("battery-thermal", "gait-noise", "example-observation"):
         errors = sorted(
             validator.iter_errors(load_advisory(name)), key=lambda item: list(item.path)
         )
