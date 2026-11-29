@@ -408,6 +408,64 @@ jobs:
       attempt: ${{ needs.build-released-manual.outputs.attempt }}
       artifact_id: ${{ needs.build-released-manual.outputs.artifact-id }}
       digest: ${{ needs.build-released-manual.outputs.digest }}
+  # Safety net (#184): every conventional type already cuts a release and deploys
+  # above. A main push that still cuts no release (no release-type commit since the
+  # last tag, e.g. [skip release]) publishes its manual and demo reports here. It
+  # builds and seals the exact planned main preview of this run, then deploys through
+  # the same privileged job, lock and current-main check as a release, so an older
+  # build never replaces a newer one.
+  main-version:
+    needs: [release]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.result == 'success' &&
+      needs.release.outputs.draft-created != 'true'
+    permissions:
+      contents: read
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.10.6
+  build-main-manual:
+    needs: [release, main-version]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.outputs.draft-created != 'true' &&
+      needs.main-version.result == 'success' &&
+      needs.main-version.outputs.version == '' &&
+      needs.main-version.outputs.semver-version != '' &&
+      needs.main-version.outputs.commit == github.sha &&
+      needs.main-version.outputs.run-id == github.run_id
+    permissions:
+      contents: read
+    uses: ./.github/workflows/documentation-build.yml
+    with:
+      version: ${{ needs.main-version.outputs.semver-version }}
+      package_version: ${{ needs.main-version.outputs.pep440-version }}
+      release_tag: ''
+      commit: ${{ needs.main-version.outputs.commit }}
+      run: ${{ needs.main-version.outputs.run-id }}
+      # Like build-released-manual: "Re-run failed jobs" keeps main-version's earlier
+      # outputs, so the build takes this attempt and checks it equals GITHUB_RUN_ATTEMPT.
+      attempt: ${{ format('{0}', github.run_attempt) }}
+  deploy-main-manual:
+    needs: [release, main-version, build-main-manual]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.outputs.draft-created != 'true' &&
+      needs.build-main-manual.outputs.artifact-id != '' &&
+      needs.build-main-manual.outputs.digest != ''
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/documentation-deploy.yml
+    with:
+      release_tag: ''
+      version: ${{ needs.main-version.outputs.semver-version }}
+      package_version: ${{ needs.main-version.outputs.pep440-version }}
+      commit: ${{ needs.main-version.outputs.commit }}
+      run: ${{ needs.main-version.outputs.run-id }}
+      attempt: ${{ needs.build-main-manual.outputs.attempt }}
+      artifact_id: ${{ needs.build-main-manual.outputs.artifact-id }}
+      digest: ${{ needs.build-main-manual.outputs.digest }}
   # Checks the published release from the outside, as verification did by hand after
   # every merge: tag at this commit, stable Latest release, version bump matching the
   # commit types, SHA256SUMS against the downloaded assets, wheel METADATA, and the live

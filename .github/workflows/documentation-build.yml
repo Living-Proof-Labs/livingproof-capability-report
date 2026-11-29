@@ -56,8 +56,14 @@ jobs:
               test -n "$MANUAL_VERSION"
               test -n "$MANUAL_PACKAGE_VERSION"
             fi
-          else
-            test -n "$MANUAL_RELEASE_TAG"
+          elif [[ -z "$MANUAL_RELEASE_TAG" ]]; then
+            # A main push that cuts no release still publishes its manual (#184),
+            # as the exact planned main preview of this run.
+            test "$GITHUB_EVENT_NAME" = push
+            test "$GITHUB_REF" = refs/heads/main
+            stable='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+            [[ "$MANUAL_VERSION" =~ ^($stable)-main\.[1-9][0-9]*\.[1-9][0-9]*$ ]]
+            [[ "$MANUAL_PACKAGE_VERSION" == "${BASH_REMATCH[1]}".dev[1-9]* ]]
           fi
       - name: Download exact published wheel with release checksums
         if: inputs.release_tag != ''
@@ -123,9 +129,9 @@ jobs:
             artifacts/docs/source/
             artifacts/docs/wheels/
             artifacts/*tests.xml
-      - name: Seal the tested released manual for exact same-run delivery
+      - name: Seal the tested manual for exact same-run delivery
         id: seal
-        if: inputs.release_tag != ''
+        if: inputs.release_tag != '' || github.event_name == 'push'
         run: |
           set -euo pipefail
           python3 tools/docs_delivery.py seal artifacts/docs/html/build.json
@@ -138,7 +144,7 @@ jobs:
           echo "attempt=$PLAN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Retain the immutable source artifact
         id: manual-artifact
-        if: inputs.release_tag != ''
+        if: inputs.release_tag != '' || github.event_name == 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reporter-sealed-${{ inputs.attempt }}-${{ inputs.version }}

@@ -11,7 +11,10 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 RELEASED = ROOT / "artifacts/docs-released-wheel"
 STABLE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
-PREVIEW = rf"({STABLE})-pr\.[1-9][0-9]*\.[1-9][0-9]*\.[1-9][0-9]*"
+PREVIEW = rf"({STABLE})-(?:pr\.[1-9][0-9]*|main)\.[1-9][0-9]*\.[1-9][0-9]*"
+# A push to main that cuts no release (no release-type commit since the last tag)
+# publishes this exact preview (#184).
+MAIN_PREVIEW = rf"{STABLE}-main\.[1-9][0-9]*\.[1-9][0-9]*"
 
 
 def digest(path):
@@ -94,20 +97,26 @@ def released_wheel(directory, tag, version, commit):
 
 
 def require_manifest(record):
+    version = os.environ["MANUAL_VERSION"]
+    package_version = os.environ["MANUAL_PACKAGE_VERSION"]
+    tag = os.environ["MANUAL_RELEASE_TAG"]
+    kind = edition(version, package_version, tag)
+    if kind == "preview" and not re.fullmatch(MAIN_PREVIEW, version):
+        raise ValueError("Only a release or a main preview manual is sealed for delivery")
     expected = {
         "source_commit": os.environ["PLAN_COMMIT"],
         "source_dirty": False,
-        "edition": "release",
-        "version": os.environ["MANUAL_VERSION"],
-        "package_version": os.environ["MANUAL_PACKAGE_VERSION"],
-        "release_tag": os.environ["MANUAL_RELEASE_TAG"],
+        "edition": kind,
+        "version": version,
+        "package_version": package_version,
+        "release_tag": tag or None,
         "run_id": os.environ["PLAN_RUN"],
         "run_attempt": os.environ["PLAN_ATTEMPT"],
     }
     if any(record.get(key) != value for key, value in expected.items()) or not re.fullmatch(
         r"[0-9a-f]{64}", record.get("wheel_sha256", "")
     ):
-        raise ValueError("Manual is not the exact released wheel, source and same-run build")
+        raise ValueError("Manual is not the exact planned wheel, source and same-run build")
 
 
 if __name__ == "__main__":

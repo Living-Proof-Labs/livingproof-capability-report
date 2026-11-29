@@ -30,7 +30,12 @@ Build provenance records source revision/dirty state, wheel digest, canonical
 source digests and the CI run. Historical version manuals are not maintained;
 consult the corresponding source tag for released behavior.
 
-Pull request previews keep their own planned version. A stable manual is
+Pull request previews keep their own planned version. Nearly every push to
+main cuts a release (every conventional commit type cuts at least a patch) and
+publishes that release's manual. A push that cuts no release, because no commit
+since the last tag carries a release type (for example `[skip release]`), publishes
+its own main preview (`X.Y.Z-main.N.A`) built from that exact commit, so the live
+manual and demo reports still follow main. A stable manual is
 built only after the existing package release passes final verification, from
 that exact immutable release's wheel and checksum manifest. The installed
 metadata and wheel SHA-256 appear in Version and source. If delivery needs to
