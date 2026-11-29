@@ -1401,17 +1401,20 @@ def summary_front(
         if not runs and not stored_body:
             return ""
         views = [_fallback_view()]
+    run_details = ""
     if stored_body and views:
-        # The run record stays one expansion away. With one mark, that mark
-        # holds it. With several, the first mark after tier-then-title order
-        # holds it. descriptor.kind is not consulted.
+        # Keep the run record with the existing non-advisory host when present.
+        # Advisory-only reports expose it separately, without inventing a peer.
         host = next((v for v in order_marks(views) if not v.get("advisory")), None)
         if host is None:
-            host = _fallback_view()
-            views.insert(0, host)
-        host["body_html"] = stored_body
-        if failed and not host["findings"]:
-            host["force_speaking"] = True
+            run_details = (
+                "<details class='stored-run'><summary>Run details</summary>"
+                f"{stored_body}</details>"
+            )
+        else:
+            host["body_html"] = stored_body
+            if failed and not host["findings"]:
+                host["force_speaking"] = True
     quiet = not failed and not any(view["findings"] or view.get("force_speaking") for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
@@ -1429,7 +1432,8 @@ def summary_front(
         )
     return (
         "<article class='summary-card'>"
-        f"{heroes}{failure}{render_marks(views, group='run-evaluators', quiet=quiet, anchors=True)}</article>"
+        f"{heroes}{failure}{render_marks(views, group='run-evaluators', quiet=quiet, anchors=True)}"
+        f"{run_details}</article>"
     )
 
 
