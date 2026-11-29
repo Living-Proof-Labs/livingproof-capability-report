@@ -115,7 +115,8 @@ def test_a_non_release_push_never_takes_the_release_path(job, draft_created):
         {"semver-version": ""},
         {"commit": "b" * 40},
         {"run-id": "1"},
-        {"run-attempt": "2"},
+        # The plan's run-attempt may lag on "Re-run failed jobs" (M2); the build takes
+        # github.run_attempt and checks it against GITHUB_RUN_ATTEMPT itself.
     ],
 )
 def test_the_preview_build_needs_this_runs_exact_non_release_plan(plan):
@@ -138,15 +139,6 @@ def test_re_running_only_the_deploy_job_still_deploys_the_sealed_preview():
         assert (result.returncode == 0) is ok, (plan_attempt, result.stderr)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Re-running a failed build-main-manual keeps main-version's attempt-1 outputs, "
-        "so run-attempt no longer equals github.run_attempt and the preview build and "
-        "deploy are skipped on a green run. The release path passes github.run_attempt "
-        "instead. Remove this mark once the main path survives a re-run of failed jobs."
-    ),
-)
 def test_re_running_a_failed_preview_build_still_builds_and_deploys():
     # main-version succeeded on attempt 1 and is not re-run; its outputs are kept.
     assert runs("build-main-manual", context(attempt="2"))

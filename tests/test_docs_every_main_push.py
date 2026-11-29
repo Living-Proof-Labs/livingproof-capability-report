@@ -100,7 +100,7 @@ def substitute(value, context):
     return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(evaluate(m[1], context, [])), value)
 
 
-def simulate(event, draft_created, ref="refs/heads/main"):
+def simulate(event, draft_created, ref="refs/heads/main", run_attempt=ATTEMPT):
     """Return {job: (result, resolved with)} for one verify.yml run."""
     jobs = workflow("verify")["jobs"]
     github = {
@@ -108,7 +108,7 @@ def simulate(event, draft_created, ref="refs/heads/main"):
         "ref": ref,
         "sha": SHA,
         "run_id": RUN,
-        "run_attempt": ATTEMPT,
+        "run_attempt": run_attempt,
         "base_ref": "main" if event == "pull_request" else "",
         "event": {"pull_request": {"head": {"sha": SHA}}} if event == "pull_request" else {},
     }
@@ -130,7 +130,8 @@ def simulate(event, draft_created, ref="refs/heads/main"):
             "run-id": RUN,
             "run-attempt": ATTEMPT,
         },
-        "build": {"artifact-id": "123", "digest": "d" * 64, "attempt": ATTEMPT},
+        # A build that runs in this attempt seals and reports this attempt.
+        "build": {"artifact-id": "123", "digest": "d" * 64, "attempt": run_attempt},
     }
     state = {}
     while len(state) < len(jobs):
@@ -213,6 +214,26 @@ def test_the_preview_manual_is_built_from_this_exact_main_commit_and_run():
         "run": RUN,
         "attempt": ATTEMPT,
     }
+
+
+@pytest.mark.parametrize("draft_created", ["false", "true"])
+def test_re_running_failed_jobs_still_deploys_exactly_once(draft_created):
+    """Re-run failed jobs keeps the planning jobs' attempt-1 outputs (PR 186 M2).
+
+    A rerun of a failed manual build must rebuild and deploy, not go green silently.
+    """
+    jobs = workflow("verify")["jobs"]
+    run = simulate("push", draft_created, run_attempt="2")
+    (deploy,) = deployments(run)
+    assert deploy["attempt"] == "2"
+    (build,) = [
+        inputs
+        for name, (result, inputs) in run.items()
+        if jobs[name].get("uses") == BUILD and result == "success"
+    ]
+    assert build["attempt"] == "2"
+    assert build["run"] == RUN
+    assert build["commit"] == SHA
 
 
 def test_a_release_push_deploys_the_released_manual_exactly_once():

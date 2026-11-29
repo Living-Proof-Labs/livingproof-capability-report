@@ -424,8 +424,7 @@ jobs:
       needs.main-version.outputs.version == '' &&
       needs.main-version.outputs.semver-version != '' &&
       needs.main-version.outputs.commit == github.sha &&
-      needs.main-version.outputs.run-id == github.run_id &&
-      needs.main-version.outputs.run-attempt == github.run_attempt
+      needs.main-version.outputs.run-id == github.run_id
     permissions:
       contents: read
     uses: ./.github/workflows/documentation-build.yml
@@ -435,7 +434,9 @@ jobs:
       release_tag: ''
       commit: ${{ needs.main-version.outputs.commit }}
       run: ${{ needs.main-version.outputs.run-id }}
-      attempt: ${{ needs.main-version.outputs.run-attempt }}
+      # Like build-released-manual: "Re-run failed jobs" keeps main-version's earlier
+      # outputs, so the build takes this attempt and checks it equals GITHUB_RUN_ATTEMPT.
+      attempt: ${{ format('{0}', github.run_attempt) }}
   deploy-main-manual:
     needs: [release, main-version, build-main-manual]
     if: >-
