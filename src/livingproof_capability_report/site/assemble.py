@@ -22,6 +22,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
+from ..evaluators import _integrity_documents
 from ..trusted_viewer import FRAME_END, FRAME_START, expected_viewer_frames
 from ..viewer_page import shell_after_removing_viewer
 from .details import DetailsPathError, cited_details_uris, read_cited_details, safe_relative
@@ -223,6 +224,30 @@ def read_report(path: Path) -> object:
         raise SiteError(f"{path}: cannot read file ({error})") from error
 
 
+def _integrity_for_trial(report: object, trial: str) -> list:
+    """Integrity results bound to this trial, using the same run_id rule as the renderer.
+
+    A trial is covered when a summary that lists it has a run-level integrity
+    result whose ``integrity.run.id`` equals that summary's ``run_id``.
+    """
+    if not isinstance(report, dict):
+        return []
+    docs = []
+    seen = set()
+    for summary in report.get("summaries") or []:
+        if not isinstance(summary, dict):
+            continue
+        ids = summary.get("result_ids") or []
+        if trial not in ids:
+            continue
+        for document in _integrity_documents(report, summary):
+            key = id(document)
+            if key not in seen:
+                seen.add(key)
+                docs.append(document)
+    return docs
+
+
 def check_evaluators(report: object, where: Path) -> None:
     if not isinstance(report, dict) or "source_bundle" not in report:
         return
@@ -246,12 +271,15 @@ def check_evaluators(report: object, where: Path) -> None:
         trial = result.get("id") if isinstance(result, dict) else None
         trial = trial if _text(trial) else f"trial {index}"
         evaluated = result.get("evaluator_results") if isinstance(result, dict) else None
+        integrity = _integrity_for_trial(report, trial)
         if not isinstance(evaluated, list) or not evaluated:
-            raise SiteError(
-                f"{where}: {trial} has no evaluator result. The report would show a "
-                "placeholder evaluator. Append the evaluator results to the bundle "
-                "before rendering the report."
-            )
+            if not integrity:
+                raise SiteError(
+                    f"{where}: {trial} has no evaluator result. The report would show a "
+                    "placeholder evaluator. Append the evaluator results to the bundle "
+                    "before rendering the report."
+                )
+            evaluated = integrity
         for item in evaluated:
             evaluator = item.get("evaluator") if isinstance(item, dict) else None
             name = evaluator.get("id") if isinstance(evaluator, dict) else None
