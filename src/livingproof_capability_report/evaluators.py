@@ -1410,6 +1410,9 @@ def summary_front(
     for summary in runs:
         docs.extend(documents_for_summary(report, summary, evidence_results))
     views = views_from(docs)
+    for view in views:
+        if viewer_panels and view["identity"] in viewer_panels:
+            view["trusted_viewer_html"] = viewer_panels[view["identity"]]
     identities = {view["identity"] for view in views}
     for contribution in presentations:
         if contribution.id in identities:

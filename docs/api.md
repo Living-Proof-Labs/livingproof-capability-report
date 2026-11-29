@@ -83,14 +83,16 @@ portable report and evidence when generating a site page with contributions.
 ## Caller-pinned replay assets
 
 `render(report, "html", trusted_viewers=[TrustedViewer(...)], asset_root=path)`
-can place a trusted static viewer inside an existing advisory evaluator panel.
+can place a trusted static viewer inside an existing evaluator panel.
 This optional caller input is separate from evaluator results. The caller chooses,
 verifies and stages immutable released executable bytes; never construct these pins
 from evaluator-provided URLs or code. Reporter does not download assets.
 
 Each `TrustedViewer` declares `evaluator_id`, `evaluator_version`,
 `evaluator_publisher`, `viewer_href`, `viewer_sha256` and `recording_format`.
-The first three must match exactly one advisory result. `viewer_href` is a local
+Optional `evaluator_kind` defaults to `advisory`; `scenario` must be explicitly
+authorized by the caller for a native graded result. Identity and kind must match
+exactly one result. Existing advisory approvals do not authorize graded results. `viewer_href` is a local
 HTML path. The caller stages the report's original JSON details file in the asset
 root and an identical copy at `data/recording.json` beside that viewer.
 Reporter checks bounded local files, refuses symlinks, verifies both hashes and
@@ -100,6 +102,15 @@ The recording envelope has `format` and `trials`; its sole trial has the same
 `format` and a `trial` identity with `run_id`, `configuration`, `index` and
 `observation_sha256`. This is an explicit viewer input compatibility requirement,
 not a change to the evaluator result schema.
+
+For a native graded result, the existing `inputs` list must contain exactly one
+`recording` citation and one `observation` citation. The recording URI must be a
+local JSON basename. `scenario.trial_id` selects exactly one report result; its
+evidence must uniquely match the observation digest, and its stored
+`provenance.repeat_records` must identify one positive integer index for that
+digest. Missing or ambiguous binding fails. This uses existing result fields,
+not a new schema or an evaluator-authorized executable. The native card receives
+its own Recorded data fallback link.
 
 The iframe receives only the adjacent JSON path, published digest and selected
 identity in its fragment. The trusted viewer must independently verify those bytes

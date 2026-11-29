@@ -56,8 +56,11 @@ class TrustedViewer:
     viewer_href: str
     viewer_sha256: str
     recording_format: str
+    evaluator_kind: str = "advisory"
 
     def __post_init__(self):
+        if self.evaluator_kind not in {"advisory", "scenario"}:
+            raise ValueError("Unsupported approved evaluator kind")
         if not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", self.evaluator_id):
             raise ValueError("Trusted viewer requires a stable evaluator id")
         for value in (self.evaluator_version, self.evaluator_publisher, self.recording_format):
@@ -94,8 +97,59 @@ def _index(value):
     return type(value) is int and value > 0
 
 
+def recording_documents(report):
+    from .evaluators import advisory_documents
+
+    docs = list(advisory_documents(report))
+    for result in report["source_bundle"]["results"]:
+        for document in result.get("evaluator_results", []):
+            if document.get("evaluator", {}).get("kind") == "scenario" and any(
+                i.get("role") == "recording" for i in document.get("inputs", [])
+            ):
+                docs.append(document)
+    return docs
+
+
+def _graded_binding(document, report):
+    matches = [
+        r for r in report["source_bundle"]["results"] if r["id"] == document["scenario"]["trial_id"]
+    ]
+    if len(matches) != 1:
+        raise ValueError("Expected one native graded trial")
+    result = matches[0]
+    observations = [i for i in document["inputs"] if i["role"] == "observation"]
+    recordings = [i for i in document["inputs"] if i["role"] == "recording"]
+    if len(observations) != 1 or len(recordings) != 1:
+        raise ValueError("Ambiguous graded recording citation")
+    sha = observations[0]["sha256"]
+    if sha not in {e["sha256"] for e in result.get("evidence", [])}:
+        raise ValueError("Observation is not evidence for the selected trial")
+    if (
+        sum(
+            sha in {e["sha256"] for e in r.get("evidence", [])}
+            for r in report["source_bundle"]["results"]
+        )
+        != 1
+    ):
+        raise ValueError("Ambiguous observation-bound result")
+    repeats = [t for t in result["provenance"]["repeat_records"] if t["sha256"] == sha]
+    if len(repeats) != 1 or not _index(repeats[0]["index"]):
+        raise ValueError("Ambiguous graded trial index")
+    details = recordings[0]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.json", details["uri"]):
+        raise ValueError("Recording must be a local JSON basename")
+    return dict(
+        run_id=result["provenance"]["run_id"],
+        configuration=result["system"]["id"].rsplit("/", 1)[-1],
+        index=repeats[0]["index"],
+        observation_sha256=sha,
+    ), details
+
+
 def _bound_trial(document, report):
     """The one trial a document records, bound to its observation: `(selected, details)`."""
+    if document.get("evaluator", {}).get("kind") == "scenario":
+        return _graded_binding(document, report)
     advisory = document["advisory"]
     trials = advisory.get("trials", [])
     if len(trials) != 1 or not _index(trials[0].get("index")):
@@ -121,7 +175,7 @@ def _bound_trial(document, report):
     return selected, details
 
 
-def _frame(viewer_href, details_sha256, selected, *, layout="page-flow-v1"):
+def _frame(viewer_href, details_sha256, selected, *, layout="page-flow-v1", recording_href=None):
     fragment = urlencode(
         dict(
             file="data/recording.json",
@@ -131,7 +185,17 @@ def _frame(viewer_href, details_sha256, selected, *, layout="page-flow-v1"):
             trial=selected["index"],
         )
     )
-    return FRAME_START + escape(viewer_href + "#" + fragment, quote=True) + FRAME_ENDINGS[layout]
+    fallback = (
+        '<p><a href="' + escape(recording_href, quote=True) + '">Recorded data</a></p>'
+        if recording_href
+        else ""
+    )
+    return (
+        fallback
+        + FRAME_START
+        + escape(viewer_href + "#" + fragment, quote=True)
+        + FRAME_ENDINGS[layout]
+    )
 
 
 # Where a published run keeps its viewer: the one filename `site` accepts a frame for.
@@ -145,14 +209,21 @@ def expected_viewer_frames(report, *, layout="page-flow-v1"):
     values `viewer_panels` binds), for a viewer at `PUBLISHED_VIEWER_HREF`. A result that
     records no single bound trial and recording has no entry. Reads no file.
     """
-    from .evaluators import advisory_documents
 
     frames = {}
-    for document in advisory_documents(report):
+    for document in recording_documents(report):
         try:
             selected, details = _bound_trial(document, report)
             frames[document["evaluator"]["id"]] = (
-                _frame(PUBLISHED_VIEWER_HREF, details["sha256"], selected, layout=layout),
+                _frame(
+                    PUBLISHED_VIEWER_HREF,
+                    details["sha256"],
+                    selected,
+                    layout=layout,
+                    recording_href=details["uri"]
+                    if document["evaluator"]["kind"] == "scenario"
+                    else None,
+                ),
                 details,
             )
         except (KeyError, TypeError, ValueError, AttributeError):
@@ -162,7 +233,6 @@ def expected_viewer_frames(report, *, layout="page-flow-v1"):
 
 def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
     """Validate local bytes and report identity before producing any HTML."""
-    from .evaluators import advisory_documents
 
     if items is None:
         return {}
@@ -172,7 +242,7 @@ def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
         raise ValueError("Trusted viewers require an explicit local asset_root")
     panels = {}
     seen = set()
-    documents = advisory_documents(report)
+    documents = recording_documents(report)
     for item in items:
         if not isinstance(item, TrustedViewer):
             raise ValueError("Use TrustedViewer for caller inputs, never evaluator HTML")
@@ -190,7 +260,7 @@ def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
         if (
             identity.get("version") != item.evaluator_version
             or identity.get("publisher") != item.evaluator_publisher
-            or identity.get("kind") != "advisory"
+            or identity.get("kind") != item.evaluator_kind
         ):
             raise ValueError("Trusted viewer evaluator identity mismatch")
         selected, details = _bound_trial(document, report)
@@ -219,6 +289,10 @@ def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
         if _read(asset_root, adjacent, 16 * 1024 * 1024) != raw:
             raise ValueError("Viewer data copy differs from report recording")
         panels[item.evaluator_id] = _frame(
-            item.viewer_href, details["sha256"], selected, layout=layout
+            item.viewer_href,
+            details["sha256"],
+            selected,
+            layout=layout,
+            recording_href=details["uri"] if identity["kind"] == "scenario" else None,
         )
     return panels
