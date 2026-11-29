@@ -85,7 +85,7 @@ def test_in_a_browser_the_state_word_is_hidden_and_long_values_fit_at_320(tmp_pa
                   const list = document.querySelector('.eval-checklist');
                   const panel = list.closest('.eval-panel');
                   const vw = document.documentElement.clientWidth;
-                  const sr = [...list.querySelectorAll('.eval-sr')].map(e => {
+                  const sr = [...list.querySelectorAll('.visually-hidden')].map(e => {
                     const r = e.getBoundingClientRect();
                     return [r.width, r.height];
                   });
