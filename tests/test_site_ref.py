@@ -97,6 +97,6 @@ def test_site_has_no_git_dir_option(tmp_path: Path):
         ],
     )
     assert result.exit_code == 2
-    assert "No such option: --git-dir" in result.output
+    assert "No such option '--git-dir'" in result.output
     with pytest.raises(TypeError):
         build(tmp_path / "reports", runs, repository=CALLER, git_dir=tmp_path)  # type: ignore[call-arg]
