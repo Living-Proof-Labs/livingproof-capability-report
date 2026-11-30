@@ -47,12 +47,13 @@ def test_accepted_advisory_only_page_shows_only_the_advisory_card():
     assert NO_DESCRIPTOR not in page
 
 
-def test_advisory_card_hosts_the_stored_run_record():
+def test_advisory_card_does_not_host_the_stored_run_record():
     value, identity = advisory_only_report()
-    page = top(render(value, "html"))
+    page = render(value, "html")
     tab = re.search(
         rf"id='evaluator-{re.escape(identity)}'[^>]*><summary[^>]*id='([^']+)'", page
     ).group(1)
     panel = page.split(f"aria-labelledby='{tab}'>", 1)[1].split("<div class='eval-tabpanel'", 1)[0]
-    assert "<div class='stored-run'><div class='card scenario-steps'><h2>This run</h2>" in panel
-    assert page.count("<h2>This run</h2>") == 1
+    # A card shows only what its evaluator declared (#207).
+    assert "<div class='stored-run'></div>" in panel
+    assert "<h2>This run</h2>" not in page

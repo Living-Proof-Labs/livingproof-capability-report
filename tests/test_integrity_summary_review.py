@@ -24,6 +24,6 @@ def test_integrity_card_carries_no_grade(stored):
     assert len(integrity) == 1
     assert resolve_one(integrity[0])["grade"] is None
 
-    front = summary_front(report, "")
+    front = summary_front(report)
     assert "% grade" not in front
     assert summary["grade"] == "PASS"

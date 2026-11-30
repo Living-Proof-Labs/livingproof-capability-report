@@ -26,6 +26,7 @@ from pathlib import Path
 from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.core import load_bundle, render
 from livingproof_capability_report.narrative import _interval
+from livingproof_capability_report.steps import scenario_steps
 
 FIXTURES = Path(__file__).parent / "fixtures/repeats"
 HALLWAY = Path(__file__).parent / "fixtures/hallway-2.0.0"
@@ -93,10 +94,13 @@ def test_identical_repeats_show_the_statement_and_no_rate():
         assert banned not in visible, banned
     assert RATE.search(visible) is None
     assert RING.search(face) is None and RING.search(details) is None
-    assert "Steps, by success" not in details
-    assert ">Steps</h2>" in details
-    assert "hallway-exit-reached · v1.0.0" in details
-    assert "3 successes, 100%" not in details
+    # The scenario panels are no longer in the report (#207); scenario_steps still builds them.
+    steps = scenario_steps(report)
+    assert ">Steps</h2>" not in page
+    assert "Steps, by success" not in steps
+    assert ">Steps</h2>" in steps
+    assert "hallway-exit-reached · v1.0.0" in steps
+    assert "3 successes, 100%" not in steps
 
 
 def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
@@ -106,18 +110,19 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     assert report["summaries"][0]["grade"] == "INSUFFICIENT_EVIDENCE"
     assert "statement" not in block and block["finding"]["kind"] == "test-system"
     page = render(report, "html")
-    face, details, visible = _face(page), _details(page), _visible(page)
+    face, visible = _face(page), _visible(page)
     callout = f"<p class='assessment-failure'>Overall INSUFFICIENT_EVIDENCE. {detail}</p>"
     assert callout in face
     assert face.index(callout) < face.index("Evaluators")
     opened = page.index(DISCLOSURE)
     assert " open" not in page[opened : opened + 90]
+    steps = scenario_steps(report)
     for row in block["differing"]:
-        assert row["sha256"] not in face
-        assert row["sha256"] in details
-        assert f"index {row['index']}" in details
-        assert row["outcome"] in details
-    assert "Differing repeats" in details and "Differing repeats" not in face
+        assert row["sha256"] not in page[: page.index(LOSSLESS)]
+        assert row["sha256"] in steps
+        assert f"index {row['index']}" in steps
+        assert row["outcome"] in steps
+    assert "Differing repeats" in steps and "Differing repeats" not in face
     shown = page[: page.index(LOSSLESS)]
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "repeats agree"):
         assert banned not in visible, banned
@@ -142,7 +147,8 @@ def test_a_single_trial_keeps_the_stored_rate():
     visible = _visible(page)
     assert "1 success, 100%" in visible
     assert "100% required" in visible
-    assert f"95% confidence range for the success rate: {_interval(summary['wilson95'])}" in page
+    shown = f"95% confidence range for the success rate: {_interval(summary['wilson95'])}"
+    assert shown not in page and shown in scenario_steps(report)
     assert "repeats agree" not in visible
     assert NOT_STORED not in visible
     markdown = render(report, "markdown")
@@ -163,7 +169,8 @@ def test_a_seeded_run_keeps_k_of_n_as_a_percentage():
     visible = _visible(page)
     assert "2 successes, 67%" in visible
     assert "% success" in visible
-    assert f"95% confidence range for the success rate: {_interval(summary['wilson95'])}" in page
+    shown = f"95% confidence range for the success rate: {_interval(summary['wilson95'])}"
+    assert shown not in page and shown in scenario_steps(report)
     assert "repeats agree" not in visible
     assert NOT_STORED not in visible
     markdown = render(report, "markdown")
@@ -251,10 +258,12 @@ def test_a_compared_run_stays_beside_a_seeded_rate():
     assert "reproducibility" not in report["summaries"][1]
     assert (report["summaries"][1]["k"], report["summaries"][1]["n"]) == (2, 3)
     page = render(report, "html")
-    starts = [match.start() for match in re.finditer("<h2>This run</h2>", page)]
+    assert "<h2>This run</h2>" not in page
+    steps = scenario_steps(report)
+    starts = [match.start() for match in re.finditer("<h2>This run</h2>", steps)]
     assert len(starts) == 2
-    compared = page[starts[0] : starts[1]]
-    seeded_card = page[starts[1] : page.index("<section class='verdict'")]
+    compared = steps[starts[0] : starts[1]]
+    seeded_card = steps[starts[1] :]
     assert "3 of 3 repeats agree" in compared and "success-ring" not in compared
     assert "2 successes, 67%" not in compared and NOT_STORED not in compared
     assert "2 successes, 67%" in seeded_card and "success-ring" in seeded_card
@@ -275,7 +284,7 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     assert f"<p class='assessment-failure'>Overall FAIL. {detail}</p>" in face
     for row in summary["reproducibility"]["differing"]:
         assert row["sha256"] not in face
-        assert row["sha256"] in _details(page)
+        assert row["sha256"] in scenario_steps(report)
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "repeats agree"):
         assert banned not in visible, banned
     assert RING.search(page[: page.index(LOSSLESS)]) is None

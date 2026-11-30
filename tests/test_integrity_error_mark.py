@@ -36,7 +36,7 @@ def _front(document: dict) -> str:
             {"run_id": run_id, "result_ids": ["stock-seed-01"], "grade": "PASS", "k": 1, "n": 1}
         ],
     }
-    return summary_front(report, "<p class='stored-status'>Stored overall status: PASS</p>")
+    return summary_front(report)
 
 
 def _mark(front: str) -> str:

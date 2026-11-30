@@ -245,7 +245,7 @@ def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not()
     assert "Walk the hallway" in visible[:details]
     assert "<p class='assessment-failure'>12 successes, 60%; overall FAIL.</p>" in visible[:details]
     assert "open" not in visible[details : details + 80]
-    assert visible.index("<h2>Steps, by success</h2>") > details
+    assert "<h2>Steps, by success</h2>" not in visible  # Removed from the report (#207).
     card = visible[visible.index("<article class='summary-card'") :]
     card_text = re.sub(r"<[^>]+>", " ", card)
     assert not re.search(r"\b\d+ of \d+\b", card_text)
@@ -284,3 +284,17 @@ def test_three_trial_run_does_not_show_the_stock_twenty_run_sentence():
     card = page[page.index("<article class='summary-card'") :]
     visible_card = re.sub(r"<[^>]+>", " ", card)
     assert not re.search(r"\b\d+ of \d+\b", visible_card)
+
+
+def test_the_placeholder_has_no_pass_tick_on_a_failed_run_and_keeps_it_on_a_pass():
+    """The "Evaluator" placeholder is the reporter's, not an evaluator's (#207)."""
+    tick = "<span class='pip' aria-hidden='true'>"
+    failed = report(bundle("g1"))
+    assert failed["summaries"][0]["grade"] == "FAIL"
+    face = _visible(render(failed, "html"))
+    assert "eval-name-full'>Evaluator</span>" in face
+    assert tick not in face and "eval-mark is-quiet" in face
+    passed = report(bundle("g1"))
+    passed["summaries"][0]["grade"] = "PASS"
+    passed["summaries"][0]["k"] = passed["summaries"][0]["n"]
+    assert tick in _visible(render(passed, "html"))

@@ -81,7 +81,7 @@ def test_a_successful_integrity_result_is_shown_next_to_scenario():
     docs = documents_for_summary(report, summary)
     assert _ids(docs) == ["livingproof-scenario", "livingproof-run-integrity"]
 
-    front = _visible(summary_front(report, ""))
+    front = _visible(summary_front(report))
     assert "--eval-count:2" in front
     assert "eval-name-full'>Scenario</span>" in front
     assert "eval-name-full'>Run Integrity</span>" in front
@@ -104,9 +104,7 @@ def test_a_failed_integrity_result_is_shown_and_does_not_change_the_grade():
     docs = documents_for_summary(report, report["summaries"][0])
     assert _ids(docs) == ["livingproof-scenario", "livingproof-run-integrity"]
 
-    front = _visible(
-        summary_front(report, "<p class='stored-status'>Stored overall status: PASS</p>")
-    )
+    front = _visible(summary_front(report))
     assert "eval-name-full'>Run Integrity</span>" in front
     assert "This run can&#x27;t be trusted." in front
     assert "Status: ERROR" not in front
@@ -125,7 +123,7 @@ def test_a_report_with_no_integrity_result_does_not_imply_one_ran():
     docs = documents_for_summary(report, report["summaries"][0])
     assert _ids(docs) == ["livingproof-scenario"]
 
-    front = _visible(summary_front(report, ""))
+    front = _visible(summary_front(report))
     assert "--eval-count:1" in front
     assert "eval-name-full'>Scenario</span>" in front
     assert "Run Integrity" not in front

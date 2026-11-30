@@ -41,7 +41,7 @@ def _front(document, grade="PASS"):
             }
         ],
     }
-    return summary_front(report, "<p class='stored-status'>Stored overall status: PASS</p>")
+    return summary_front(report)
 
 
 def _panel(front):

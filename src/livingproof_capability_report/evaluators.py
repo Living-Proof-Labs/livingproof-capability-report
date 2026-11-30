@@ -317,7 +317,6 @@ def _view(
         "completed_at": completed_at,
         "late_note": "",
         "body_html": "",
-        "force_speaking": False,
         "letter": fallback_letter(short, title),
     }
 
@@ -962,11 +961,11 @@ def _anchor_id(identity, seen):
 def _mark(view, group, column, anchor=None, *, show_time=True):
     """One tab (a details element holding only its summary) and its panel.
 
-    The tab is the summary. The panel carries the descriptor detail and, for the
-    mark that hosts it, the stored run. The mark label is ``view['title']`` as
+    The tab is the summary. The panel carries the descriptor detail; no mark hosts
+    the run record (#207). The mark label is ``view['title']`` as
     stored (or the "Evaluator" fallback); nothing is appended to it.
     """
-    speaking = bool(view["findings"]) or view.get("force_speaking")
+    speaking = bool(view["findings"])
     state = "is-speaking" if speaking else "is-quiet"
     grade = view["grade"]
     show_ring = speaking and grade is not None and grade < 100
@@ -992,7 +991,7 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
             pip = ""
         elif errored:
             pip = f"<span class='pip pip-fail' aria-hidden='true'>{_CROSS}</span>"
-        elif speaking or ungraded:
+        elif speaking or ungraded or view.get("neutral"):
             pip = ""
         else:
             pip = f"<span class='pip' aria-hidden='true'>{_CHECK}</span>"
@@ -1385,7 +1384,7 @@ def render_example_card(
         view = resolve_one(item)
         view["body_html"] = item.get("body_html") or ""
         views.append(view)
-    quiet = not any(view["findings"] or view.get("force_speaking") for view in views)
+    quiet = not any(view["findings"] for view in views)
     klass = "summary-card is-compact" if compact else "summary-card"
     count_html = f"<p class='count'>{esc(count)}</p>" if count else ""
     return (
@@ -1401,10 +1400,8 @@ def render_example_card(
     )
 
 
-def summary_front(
-    report, stored_body, evidence_results=None, *, presentations=(), viewer_panels=None
-):
-    """Visible ring and marks. ``stored_body`` sits inside one mark's details."""
+def summary_front(report, evidence_results=None, *, presentations=(), viewer_panels=None):
+    """Visible ring and marks. A mark shows only what its evaluator declared (#207)."""
     runs = [summary for summary in report.get("summaries") or [] if isinstance(summary, dict)]
     docs = []
     for summary in runs:
@@ -1425,23 +1422,13 @@ def summary_front(
         views.append(view)
     failed = any(_run_failed(summary) for summary in runs)
     if not views:
-        if not runs and not stored_body:
+        if not runs:
             return ""
         views = [_fallback_view()]
-    if stored_body and views:
-        # The run record stays one expansion away. With one mark, that mark
-        # holds it. With several, the first non-advisory mark after
-        # tier-then-title order holds it. descriptor.kind is not consulted.
-        # When every mark is advisory, the last advisory mark holds it, so no
-        # placeholder "Evaluator" mark is synthesized (#176) and the run record
-        # stays after every other panel, where the placeholder kept it. An
-        # advisory host is never made to speak: it is not a grading result.
-        ordered = order_marks(views)
-        host = next((v for v in ordered if not v.get("advisory")), ordered[-1])
-        host["body_html"] = stored_body
-        if failed and not host["findings"] and not host.get("advisory"):
-            host["force_speaking"] = True
-    quiet = not failed and not any(view["findings"] or view.get("force_speaking") for view in views)
+        # The placeholder is the reporter's, not an evaluator's, so it never shows
+        # a pass tick on a failed run; the run status says FAIL (#207).
+        views[0]["neutral"] = failed
+    quiet = not failed and not any(view["findings"] for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
     latest_run_dt = max(valid_run_times) if valid_run_times else None

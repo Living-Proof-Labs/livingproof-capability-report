@@ -23,6 +23,7 @@ from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.cli import report as cli
 from livingproof_capability_report.core import load_bundle, markdown_filename, render
 from livingproof_capability_report.legacy_evidence import kind
+from livingproof_capability_report.steps import scenario_steps
 from test_hallway import example
 from test_sections import bundle, report, top
 
@@ -105,12 +106,25 @@ def test_bundle_schema_accepts_1_0_0_and_rejects_an_invalid_bundle():
         validator.validate({})
 
 
+def _with_steps_in_the_card(stored, page):
+    """The v3.7.0 layout: scenario steps then the run record, inside the card.
+
+    The report no longer renders the steps and keeps the run record after the card
+    (#207). Putting them back where v3.7.0 had them shows that neither changed.
+    """
+    empty = "<div class='stored-run'></div>"
+    assert page.count(empty) == 1
+    start = page.index(empty)
+    end = page.index("</article>", start) + len("</article>")
+    return page[:start] + "<div class='stored-run'>" + scenario_steps(stored) + page[end:]
+
+
 @pytest.mark.parametrize("name", ["g1", "go1", "t1"])
 def test_hallway_reports_match_v3_7_0(name):
     """Same steps, labels, limits and grades as v3.7.0, without the removed label."""
     stored = report(bundle(name))
     markdown = render(stored, "markdown")
-    html = top(render(stored, "html")) + "\n"
+    html = _with_steps_in_the_card(stored, top(render(stored, "html"))) + "\n"
     assert legacy_provenance(markdown) == (GOLDEN / f"{name}.md").read_text(encoding="utf-8")
     golden_html = (GOLDEN / f"{name}.html").read_text(encoding="utf-8")
     assert REMOVED_LABEL in golden_html
@@ -134,6 +148,8 @@ def test_hallway_reports_match_v3_7_0(name):
     normalized_html = (
         strip_failed_labels(strip_style(legacy_provenance(html)))
         .replace("<p class='run-time is-missing'>Time not recorded</p>", "")
+        # The placeholder no longer speaks for a failed run; it shows no tick (#207).
+        .replace("eval-mark is-quiet", "eval-mark is-speaking")
         .replace("<p class='meta is-missing'>Time not recorded</p>", "")
         # The details row (#162) holds only the missing graded time on these fixtures.
         .replace(
@@ -217,10 +233,11 @@ def test_corner_description_renders_its_own_step_names():
     description = _corner_description()
     stored = report(_corner_bundle())
     page = render(stored, "html")
+    steps = scenario_steps(stored)  # The report no longer renders these (#207).
     for criterion in description["mission"]["success_criteria"]:
         text = criterion["text"]
         assert kind(criterion["evaluator"]) is None
-        assert f"<h3 class='step-name'>{text}<span class='colon'>" in page
+        assert f"<h3 class='step-name'>{text}<span class='colon'>" in steps
     assert markdown_filename(stored) == "walk-corner.markdown"
     assert "Walk around the corner" in page
     assert REMOVED_LABEL not in page
