@@ -102,7 +102,7 @@ def test_evidence_2_report_says_trial_and_keeps_seed_contracts():
     assert f"- ▶️ trial 2 (fail): [video]({VIDEO}2)" in md
     assert f"- ▶️ trial 1 (pass): [video]({VIDEO}1)" in md
     assert "<th>Seeds</th>" not in page and "<th>Seed</th>" not in page
-    assert "<th>Trials</th>" in page and "<th>Trial</th>" in page
+    assert "<th>Trial</th>" in page  # The Primary failure table's Trials column went (#229).
     assert "trial 2 (FAIL): video" in text
     # Contracts stay: result ids, the link field, and report.json keys.
     assert "title='stock-seed-02'" in page and "title='stock-seed-01'" in page
@@ -148,7 +148,8 @@ def test_seed_model_goldens_still_say_seed():
     for name in ("g1", "go1", "t1"):
         page = (ROBOTS / f"{name}.html").read_text(encoding="utf-8")
         md = (ROBOTS / f"{name}.md").read_text(encoding="utf-8")
-        assert "<th>Seeds</th>" in page  # The Worst value table's Seed column went (#230).
+        # Neither the Primary failure table (#229) nor the Worst value table (#230) is drawn.
+        assert "<th>Seeds</th>" not in page and "<th>Seed</th>" not in page
         assert "seed 1" in page
         assert "Per-seed failures" in md and "(seed " in md and "seeds " in md
     older = (EXPECTED / "report.md").read_text(encoding="utf-8")

@@ -272,37 +272,10 @@ def context(report, summary, description):
 
 
 def failures(report, summary):
-    """#40 failure section: stored primary-failure counts.
-
-    The reporter's own "Worst value per check" table and its "No worst values stored"
-    sentence are gone (#230): no evaluator declares the verifier's ``worst`` values.
-    """
-    run = stored_run(report, summary)
-    fs = _dict(run.get("failure_summary"))
-    ids = summary.get("result_ids") or []
-    many = narrative.repeat_name(report=report, result_ids=ids, plural=True, capital=True)
-    if not fs:
-        return ""
-    out = ["<section class='failures'><h3>Why trials failed</h3>"]
-    out.append(
-        f"<p>{esc(failure_count(fs.get('failed_trials'), summary.get('n')) or fs.get('failed_trials'))}. "
-        "Each failed trial is counted once, under the primary failure the verifier "
-        "stored; its other failures are listed with it below.</p>"
-    )
-    rows = [
-        f"<tr><td>{esc(b.get('check'))}</td>"
-        f"<td>{esc(b.get('count'))}</td>"
-        f"<td>{esc(', '.join(str(s) for s in _list(b.get('seeds'))))}</td></tr>"
-        for b in _list(fs.get("by_primary"))
-        if isinstance(b, dict)
-    ]
-    if rows:
-        out.append(
-            "<table class='primary'><thead><tr><th>Primary failure</th><th>Trials</th>"
-            f"<th>{many}</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
-        )
-    out.append("</section>")
-    return "".join(out)
+    """#40 failure section. The reporter draws none of its own any more: no "Why trials
+    failed" section or Primary failure table (#229), and no "Worst value per check" table
+    or "No worst values stored" sentence (#230). No evaluator declares those values."""
+    return ""
 
 
 def _value(inner):

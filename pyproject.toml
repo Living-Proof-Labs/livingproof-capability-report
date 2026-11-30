@@ -41,5 +41,5 @@ line-length = 100
 
 [tool.uv.sources]
 # The mock evaluators from livingproof-evaluator v1.15.0, for the mock card tests (#207).
-livingproof-evaluator = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator", tag = "v1.15.13" }
+livingproof-evaluator = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator", tag = "v1.16.0" }
 livingproof-common = { url = "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/livingproof_common-1.0.0-py3-none-any.whl" }

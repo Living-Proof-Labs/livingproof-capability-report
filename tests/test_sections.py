@@ -106,8 +106,10 @@ def test_g1_header_context_failures_and_grid():
     assert "0.52 + 2 x 0.05 = 0.620 m &lt;= 1.5 m" in page
     assert "walls in the MuJoCo simulation are visual only" not in page
     assert "<code>left_hallway</code>" not in page
-    # Failure section: stored counts; no Worst value table (#230).
-    assert "<td>hallway-lateral-limit</td><td>8</td><td>4, 5, 7, 9, 12, 14, 15, 18</td>" in page
+    # No failure section of the reporter's own: no Primary failure table (#229) and no
+    # Worst value table (#230).
+    assert "<section class='failures'>" not in page
+    assert "<table class='primary'>" not in page
     assert (
         "<td>hallway-lateral-limit</td><td>highest</td><td>0.6887 m</td><td>12</td><td>11.42 s</td>"
         not in page
@@ -128,7 +130,7 @@ def test_g1_header_context_failures_and_grid():
 def test_t1_failures_are_shown_in_full():
     page = top(render(report(bundle("t1")), "html"))
     assert "0 successes, 0%; overall FAIL" in page
-    assert "hallway-lateral-limit</td><td>20</td>" in page
+    assert "<table class='primary'>" not in page  # #229
     assert page.count("then left the hallway through the right wall") == 20
     assert "&gt; 0.4795 m from the centreline" in page  # stored limit, unrounded
     assert "half its 0.541 m width" in page
@@ -151,7 +153,7 @@ def test_stored_values_are_shown_not_recomputed():
     data["results"][3]["decision"]["primary_failure"]["observed"] = 1.23
     data["results"][3]["provenance"]["limits"]["lateral_limit"]["value"] = 0.4
     page = top(render(report(data), "html"))
-    assert "<td>hallway-lateral-limit</td><td>8</td><td>99</td>" in page
+    assert "<td>99</td>" not in page  # No Primary failure table (#229).
     # No Worst value table (#230).
     assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" in page
     # Trials disagreeing on their limits: none is picked, the card says so.
