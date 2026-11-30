@@ -198,10 +198,11 @@ run level, and the reporter's own scenario step panels are not shown (#207). A
 spec sentence that restates a plan, such as `description.mission.grading`, is not
 shown: a stock sentence can still say "20 runs" on a 3-trial assessment. The
 acceptance line is that required count as a percentage of `n`, for example
-"90% required". Today's bundles do not carry a descriptor yet, so the mark uses
-the fallback name and the letter disc and says so. That fallback "Evaluator" mark
-is the reporter's placeholder, not an evaluator, so it shows no pass tick on a
-failed run; the overall run status says FAIL.
+"90% required". A result without a descriptor uses the fallback name and the
+letter disc and says so. Each mark shows its own declared state, so a mark can show
+a tick on a failed run; the overall run status says FAIL. A run with no evaluator
+results gets no marks: the card says "No evaluation: no evaluator results were
+stored for this run." The reporter makes up no placeholder mark.
 
 ### Deep-linking to an evaluator
 

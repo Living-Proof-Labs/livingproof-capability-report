@@ -49,6 +49,7 @@ NOT_GRADED_UNKNOWN = "Not graded: this report version doesn't recognise this sta
 ADVISORY_NOT_GRADED = "Advisory observations only; does not change the grade."
 RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/1\.\d+\.\d+$")
 NO_DESCRIPTOR = "No evaluator descriptor was stored."
+NO_EVALUATION = "No evaluation: no evaluator results were stored for this run."
 _CHECK = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' aria-hidden='true' "
     "focusable='false'><path d='M3.2 8.2 6.1 11.1 12.8 4.4' fill='none' stroke='currentColor' "
@@ -845,14 +846,6 @@ def _run_failed(summary):
     return type(k) is int and type(n) is int and n > 0 and k < n
 
 
-def _fallback_view():
-    view = resolve_one({})
-    view["missing_descriptor"] = True
-    view["tier"] = ""
-    view["identity"] = FALLBACK_TITLE
-    return view
-
-
 def assessment_failure_line(summary):
     """One plain callout from the assessment when it failed and no finding was stored.
 
@@ -991,7 +984,7 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
             pip = ""
         elif errored:
             pip = f"<span class='pip pip-fail' aria-hidden='true'>{_CROSS}</span>"
-        elif speaking or ungraded or view.get("neutral"):
+        elif speaking or ungraded:
             pip = ""
         else:
             pip = f"<span class='pip' aria-hidden='true'>{_CHECK}</span>"
@@ -1421,13 +1414,8 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
             view["trusted_viewer_html"] = viewer_panels[view["identity"]]
         views.append(view)
     failed = any(_run_failed(summary) for summary in runs)
-    if not views:
-        if not runs:
-            return ""
-        views = [_fallback_view()]
-        # The placeholder is the reporter's, not an evaluator's, so it never shows
-        # a pass tick on a failed run; the run status says FAIL (#207).
-        views[0]["neutral"] = failed
+    if not views and not runs:
+        return ""
     quiet = not failed and not any(view["findings"] for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
@@ -1443,10 +1431,13 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
         failure = "".join(
             f"<p class='assessment-failure'>{esc(line)}</p>" for line in lines if line
         )
-    return (
-        "<article class='summary-card'>"
-        f"{heroes}{failure}{render_marks(views, group='run-evaluators', quiet=quiet, anchors=True)}</article>"
+    # No evaluator results means no cards: the reporter makes up no placeholder (#207).
+    marks = (
+        render_marks(views, group="run-evaluators", quiet=quiet, anchors=True)
+        if views
+        else f"<p class='no-evaluation'>{esc(NO_EVALUATION)}</p>"
     )
+    return f"<article class='summary-card'>{heroes}{failure}{marks}</article>"
 
 
 def _collapsed(value):

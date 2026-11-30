@@ -54,11 +54,12 @@ def _visible(page):
 
 
 def _face(page):
-    return page[: page.index(DISCLOSURE)]
+    """The summary card. Its bundles have no evaluator results, so it has no cards (#207)."""
+    return page[: page.index("</article>")]
 
 
 def _details(page):
-    return page[page.index(DISCLOSURE) : page.index(LOSSLESS)]
+    return page[page.index("</article>") : page.index(LOSSLESS)]
 
 
 def test_summary_keeps_reproducibility_only_when_the_assessment_has_it():
@@ -113,9 +114,8 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     face, visible = _face(page), _visible(page)
     callout = f"<p class='assessment-failure'>Overall INSUFFICIENT_EVIDENCE. {detail}</p>"
     assert callout in face
-    assert face.index(callout) < face.index("Evaluators")
-    opened = page.index(DISCLOSURE)
-    assert " open" not in page[opened : opened + 90]
+    assert face.index(callout) < face.index("<p class='no-evaluation'>")
+    assert DISCLOSURE not in page
     steps = scenario_steps(report)
     for row in block["differing"]:
         assert row["sha256"] not in page[: page.index(LOSSLESS)]
