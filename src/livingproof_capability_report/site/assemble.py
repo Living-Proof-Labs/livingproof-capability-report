@@ -13,7 +13,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import stat
 import tempfile
@@ -508,26 +507,6 @@ def check_reports(directory: Path) -> object:
     return report
 
 
-def release_tag(commit: str, git_dir: Path | None = None) -> str | None:
-    if not git_dir or not COMMIT_SHA.fullmatch(commit):
-        return None
-
-    def git(*args: str) -> str:
-        done = subprocess.run(
-            ["git", "-C", str(git_dir), *args], capture_output=True, text=True, check=False
-        )
-        return done.stdout.strip() if done.returncode == 0 else ""
-
-    found = []
-    for name in git("tag", "--list", "--points-at", commit).splitlines():
-        if (
-            RELEASE_TAG.fullmatch(name)
-            and git("rev-parse", f"refs/tags/{name}^{{commit}}") == commit
-        ):
-            found.append(name)
-    return max(found, key=lambda name: tuple(map(int, name[1:].split(".")))) if found else None
-
-
 def _robot_slug_from_record(record: dict, where: Path) -> str:
     explicit = _stored_text(record.get("robot_slug") or record.get("robot_id"))
     if explicit is not None:
@@ -557,8 +536,6 @@ def _normalize_run_record(
     raw_record: dict,
     report: object,
     where: Path,
-    *,
-    git_dir: Path | None = None,
 ) -> tuple[str, str, str, dict]:
     robot_slug = _robot_slug_from_record(raw_record, where)
     variant = _stored_text(raw_record.get("variant"))
@@ -645,11 +622,15 @@ def _normalize_run_record(
     if existing_tag is not None:
         if not RELEASE_TAG.fullmatch(existing_tag):
             raise SiteError(f"{where}: unexpected release tag {existing_tag!r}")
-    elif sha and git_dir is not None:
-        resolved_tag = release_tag(sha, git_dir)
-        if resolved_tag is not None:
-            commit_info["tag"] = resolved_tag
     record["commit"] = commit_info
+    if "ref" in raw_record:
+        ref = raw_record["ref"]
+        if not isinstance(ref, str) or not (
+            RELEASE_TAG.fullmatch(ref) or COMMIT_SHA.fullmatch(ref)
+        ):
+            raise SiteError(
+                f"{where}: unexpected ref {ref!r}; expected a vX.Y.Z release tag or a 40-character commit"
+            )
 
     poster = raw_record.get("poster")
     if not isinstance(poster, dict) or not _stored_text(poster.get("name")):
@@ -1062,14 +1043,13 @@ def add_run_folder(
     restored_keys: set[tuple[str, str, str]],
     seen_in_batch: set[tuple[str, str, str]],
     allow_replace_run_id: str | None = None,
-    git_dir: Path | None = None,
     exclude_runs: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[Path, tuple[str, str, str], dict]:
     report_data = check_reports(source)
     inputs = grading_inputs(source, report_data)
     raw_record = read_json_object(source / "run.json")
     robot, variant, run_id, record = _normalize_run_record(
-        raw_record, report_data, source / "run.json", git_dir=git_dir
+        raw_record, report_data, source / "run.json"
     )
     if run_id in exclude_runs:
         raise SiteError(
@@ -1932,7 +1912,6 @@ def build(
     now: str | None = None,
     days: int = DEFAULT_RETENTION_DAYS,
     allow_replace_run_id: str | None = None,
-    git_dir: Path | None = None,
     exclude_runs: Iterable[str] = (),
     repository: str | None = None,
     validated_viewer_runs: Iterable[str] = (),
@@ -1966,7 +1945,6 @@ def build(
             restored_keys=restored_keys,
             seen_in_batch=seen_in_batch,
             allow_replace_run_id=allow_replace_run_id,
-            git_dir=git_dir,
             exclude_runs=excluded_set,
         )
         added_folders.append(folder)
