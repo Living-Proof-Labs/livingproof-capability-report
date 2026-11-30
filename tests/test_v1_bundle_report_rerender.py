@@ -62,3 +62,15 @@ def test_a_1_0_0_bundle_report_with_no_decisions_is_refused(tmp_path):
         result = CliRunner().invoke(cli, ["render", str(path), "--format", fmt])
         assert result.exit_code == 1, (fmt, result.output)
         assert "Invalid stored decisions" in result.output, (fmt, result.output)
+
+
+def test_a_1_0_0_bundle_report_with_an_ungraded_summary_is_refused():
+    """Only a 1.1.0 bundle may have an ungraded run; a 1.0.0 summary needs its grade."""
+    import pytest
+
+    saved = json.loads(SAVED.read_text(encoding="utf-8"))
+    ids = [d["result_id"] for d in saved["decisions"]]
+    saved["summaries"] = [{"capability": "c", "run_id": "r", "result_ids": ids}]
+    for fmt in FORMATS:
+        with pytest.raises(ValueError, match="summary grade"):
+            render(saved, fmt)
