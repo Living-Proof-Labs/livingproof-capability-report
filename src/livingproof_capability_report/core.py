@@ -317,10 +317,9 @@ def render(
             details.append(f"{line} {summary}" if summary else line)
             if sections.stored_run(report, s).get("failure_summary"):
                 details.append("  Actual: " + sections.actual(report, s))
-        details += [
-            "Policy: " + canonical(report["policy"]),
-            "Grade revision: " + str(report.get("grade_revision", 1)),
-        ]
+        if "policy" in report:  # An ungraded bundle may have none (#271).
+            details.append("Policy: " + canonical(report["policy"]))
+        details.append("Grade revision: " + str(report.get("grade_revision", 1)))
         for decision in decisions:
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
         from .evaluators import advisory_text_lines

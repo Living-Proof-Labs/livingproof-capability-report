@@ -112,16 +112,31 @@ def report_from_bundle(loaded, evidence_links=None):
     if not is_assessed(bundle):
         raise ValueError(f"Expected bundle {BUNDLE_VERSION}, got {bundle.get('schema_version')!r}")
     assessment = _need(bundle, "assessment", "bundle", dict)
-    for key in ("format", "policy", "aggregation", "runs"):
+    for key in ("format", "runs"):
         _need(assessment, key, "bundle assessment")
     if assessment["format"] != FORMAT:
         raise ValueError(
             f"Bundle 1.1.0: assessment format {assessment['format']!r} is not {FORMAT}"
         )
-    policy = assessment["policy"]
-    for key in ("id", "version"):
-        _need(policy, key, "bundle assessment policy", str)
     found = [_decision(r) for r in bundle["results"]]
+    # Nothing graded a bundle with no decision, no listed decision and no graded run, so
+    # it may carry neither a grading policy nor an aggregation (#271). Any other bundle,
+    # or one that keeps only one of the two, needs both.
+    ungraded = (
+        all(decision is None for decision in found)
+        and not assessment.get("decisions")
+        and not any(
+            isinstance(run, dict) and "grade" in run
+            for run in (assessment["runs"] if isinstance(assessment["runs"], list) else [])
+        )
+    )
+    policy = None
+    if not (ungraded and "policy" not in assessment and "aggregation" not in assessment):
+        for key in ("policy", "aggregation"):
+            _need(assessment, key, "bundle assessment")
+        policy = assessment["policy"]
+        for key in ("id", "version"):
+            _need(policy, key, "bundle assessment policy", str)
     if any(decision is not None for decision in found):
         _need(assessment, "decisions", "bundle assessment")
     listed_decisions = assessment.get("decisions") or []
@@ -154,7 +169,8 @@ def report_from_bundle(loaded, evidence_links=None):
             )
     report = {
         "report_version": "1.0.0",
-        "policy": f"{policy['id']}@{policy['version']}",
+        # No policy when nothing graded the bundle (#271).
+        **({"policy": f"{policy['id']}@{policy['version']}"} if policy is not None else {}),
         "source_bundle": bundle,
         "source_bundle_sha256": core.digest(bundle),
         "human_contributions": {"schema_version": "1.0.0", "assessments": []},
