@@ -111,7 +111,7 @@ _SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 # "Stop reasons: the default allowed list ..." is a setting sentence: a short
 # label (at most three words), a colon, then the value.
 _LABELLED = re.compile(r"^([A-Z][A-Za-z-]*(?: [A-Za-z-]+){0,2}): (.+)$")
-_NOT_REASONS = {"not-recorded": "Not recorded by the run."}
+_NOT_REASONS = {"not-recorded": "Not recorded by the run.", "not-declared": "Not declared."}
 
 
 def esc(value):

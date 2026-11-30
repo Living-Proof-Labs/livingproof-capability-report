@@ -30,9 +30,7 @@ HALLWAY = "stock-lorem-corridor"
 HALLWAY_CAP = "walk-the-lorem-hallway-demo-data"
 POSE = "stock-lorem-pose"
 POSE_CAP = "hold-the-lorem-pose-demo-data"
-MOCK_NOTE = (
-    "This is demo data, mock lorem ipsum for report layout. It is not a real robot run."
-)
+MOCK_NOTE = "This is demo data, mock lorem ipsum for report layout. It is not a real robot run."
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,17 +111,12 @@ def _result(
     return document
 
 
-def _scenario(
-    started: str, completed: str, *, passed: bool, capability: str = HALLWAY_CAP
-) -> dict:
+def _scenario(started: str, completed: str, *, passed: bool, capability: str = HALLWAY_CAP) -> dict:
     if passed:
         details = "The mock hexapod reached the lorem exit and stayed in its lane."
         findings = None
     else:
-        details = (
-            "The mock hexapod drifted out of the lorem lane before the exit. "
-            + MOCK_NOTE
-        )
+        details = "The mock hexapod drifted out of the lorem lane before the exit. " + MOCK_NOTE
         findings = [
             {
                 "text": "Demo data: Drifted 0.42 m from the lorem centreline at 3.1 s.",
@@ -136,9 +129,13 @@ def _scenario(
         if capability == HALLWAY_CAP
         else "Mock: judges whether the lorem pose was held."
     )
+    if capability == HALLWAY_CAP:
+        ident, title = "mock-lane-judge", "Mock lane judge"
+    else:
+        ident, title = "mock-pose-judge", "Mock pose judge"
     return _result(
-        ident="livingproof-scenario",
-        title="Scenario",
+        ident=ident,
+        title=title,
         purpose=purpose,
         kind="scenario",
         tier="verdict",
@@ -164,11 +161,11 @@ def _integrity(
 ) -> dict:
     checks = []
     for ident in (
-        "completeness",
-        "pins",
-        "plan-conformance",
-        "termination",
-        "recording",
+        "mock-trial-files",
+        "mock-lock",
+        "mock-plan-count",
+        "mock-stop-reasons",
+        "mock-recording",
     ):
         failed = bool(failing) and ident in failing
         applicable = not not_applicable
@@ -180,22 +177,22 @@ def _integrity(
             "percentage": 0.0 if failed or not applicable else 100.0,
             "findings": [],
         }
-        if ident == "pins" and not not_applicable:
+        if ident == "mock-lock" and not not_applicable:
             check["not_checked"] = [
                 {"subject": "specs", "reason": "not-recorded"},
                 {"subject": "verifier", "reason": "not-recorded"},
             ]
-        if failed and ident == "termination":
+        if failed and ident == "mock-stop-reasons":
             check["findings"] = [
                 {
-                    "summary": "Demo data: Trial 1 stopped with a Demo data stop reason that is never allowed.",
+                    "summary": "Demo data: Trial 1 stopped with a stop reason that is never allowed.",
                     "trial_id": "trial-01",
                 }
             ]
-        if failed and ident == "recording":
+        if failed and ident == "mock-recording":
             check["findings"] = [
                 {
-                    "summary": "Demo data: The required Demo data channel /lorem_pose has no messages.",
+                    "summary": "Demo data: The required channel /lorem_pose has no messages.",
                     "trial_id": "trial-01",
                 }
             ]
@@ -211,8 +208,8 @@ def _integrity(
     if status == "INCONCLUSIVE":
         run["conclusion"] = "INCONCLUSIVE"
     return _result(
-        ident="livingproof-run-integrity",
-        title="Run Integrity",
+        ident="mock-trust-check",
+        title="Mock trust check",
         purpose="Mock: judges whether this mock run can be trusted.",
         kind="integrity",
         tier="test_system_status",
@@ -225,27 +222,11 @@ def _integrity(
     )
 
 
-PASS_DETAILS = (
-    "Every planned trial has its observation file. "
-    "Matched the verification lock: runner, world, configuration. "
-    "The plan, the trials and the lock agree on the trial count. "
-    "Every trial that ended on its own stopped for a reason the plan allows. "
-    "Every recording read is a usable MCAP file that matches media.json, with no gap "
-    "over 0.05 s. "
-    "Stop reasons: the default allowed list, which excludes simulation-broken "
-    "(the plan declares none). "
-    "Recording: required channels are the default /base_pose, /joint_states "
-    "(the plan declares none). "
-    "Not checked: specs, verifier."
-)
+PASS_DETAILS = "The mock trust check found no problems with this mock run."
 
 FAIL_DETAILS = (
-    "Every planned trial has its observation file. "
-    "Matched the verification lock: runner, world, configuration. "
-    "The plan, the trials and the lock agree on the trial count. "
-    "Trial 1 stopped with a Demo data stop reason that is never allowed. "
-    "The required Demo data channel /lorem_pose has no messages. "
-    "Not checked: specs, verifier."
+    "The mock trust check found problems with this mock run: "
+    "a stop reason that is never allowed, and a required channel with no messages."
 )
 
 INCONCLUSIVE_DETAILS = (
@@ -264,6 +245,21 @@ FACTS_PASS = [
         "detail": "Runner, world and configuration match the lock.",
     },
     {
+        "state": "passed",
+        "label": "Mock plan count",
+        "detail": "The planned trial count matches the mock lock.",
+    },
+    {
+        "state": "passed",
+        "label": "Stop reasons the plan allows",
+        "detail": "Every mock trial stopped for an allowed reason.",
+    },
+    {
+        "state": "passed",
+        "label": "Required recording channels",
+        "detail": "The required mock channels have messages.",
+    },
+    {
         "state": "not_checked",
         "label": "Spec files",
         "detail": "The mock run did not record which spec files it used.",
@@ -275,14 +271,60 @@ FACTS_PASS = [
     },
     {
         "state": "setting",
-        "label": "Longest gap allowed",
-        "detail": "0.05 s",
+        "label": "Mock gap limit",
+        "detail": "0.20 s",
     },
     {
         "state": "setting",
-        "label": "Channels every recording needs",
-        "detail": "/base_pose, /joint_states",
+        "label": "Mock required channels",
+        "detail": "/lorem_pose, /ipsum_states",
         "default": True,
+    },
+]
+
+FACTS_FAIL = [
+    {
+        "state": "passed",
+        "label": "Every lorem trial has its data",
+        "detail": "1 of 1 planned trials has its observation file.",
+    },
+    {
+        "state": "passed",
+        "label": "Set-up matches the mock lock",
+        "detail": "Runner, world and configuration match the lock.",
+    },
+    {
+        "state": "passed",
+        "label": "Mock plan count",
+        "detail": "The planned trial count matches the mock lock.",
+    },
+    {
+        "state": "failed",
+        "label": "Stop reasons the plan allows",
+        "detail": "Trial 1 stopped with a stop reason that is never allowed.",
+    },
+    {
+        "state": "failed",
+        "label": "Required recording channels",
+        "detail": "The required channel /lorem_pose has no messages.",
+    },
+    {
+        "state": "not_checked",
+        "label": "Spec files",
+        "detail": "The mock run did not record which spec files it used.",
+    },
+    {
+        "state": "not_checked",
+        "label": "Verifier",
+        "detail": "The mock run did not record which verifier it used.",
+    },
+]
+
+FACTS_INCONCLUSIVE = [
+    {
+        "state": "not_checked",
+        "label": "Mock trust checks",
+        "detail": "No check applied: the recorded preconditions were not met.",
     },
 ]
 
@@ -517,13 +559,11 @@ def _bundle(
                 "prototype": None,
             }
         ],
-        "integrity_results": {"livingproof-run-integrity": integrity},
+        "integrity_results": {"mock-trust-check": integrity},
     }
     if advisories:
         assessment["advisory_results"] = advisories
-        assessment["advisory_provenance"] = {
-            key: _provenance(key) for key in advisories
-        }
+        assessment["advisory_provenance"] = {key: _provenance(key) for key in advisories}
     if not_run:
         assessment["advisory_not_run"] = not_run
     evidence_id = result_id
@@ -637,9 +677,7 @@ def _write_folder(root: Path, name: str, report: dict, run: dict) -> Path:
     html = core.render(report, "html")
     markdown = core.render(report, "markdown")
     text = core.render(report, "table")
-    (folder / "report.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (folder / "report.html").write_text(html, encoding="utf-8")
     (folder / "report.md").write_text(markdown, encoding="utf-8")
     (folder / "report.txt").write_text(text, encoding="utf-8")
@@ -666,7 +704,7 @@ def _hallway_run(
     integrity_status: str = "COMPLETED",
     scenario_passed: bool = True,
     integrity_details: str = PASS_DETAILS,
-    integrity_facts: list | None = None,
+    integrity_facts: list | None = FACTS_PASS,
     integrity_failing: list[str] | None = None,
     integrity_na: bool = False,
     extra_evaluators: list | None = None,
@@ -729,6 +767,7 @@ def _pose_run(
         run_id=run_id,
         status="COMPLETED",
         details=PASS_DETAILS,
+        facts=FACTS_PASS,
     )
     bundle = _bundle(
         result_id="stock-seed-01",
@@ -767,6 +806,7 @@ def catalog() -> list[tuple[str, dict, dict]]:
             eval_completed="2026-11-19T11:00:09Z",
             integrity_status="INCONCLUSIVE",
             integrity_details=INCONCLUSIVE_DETAILS,
+            integrity_facts=FACTS_INCONCLUSIVE,
             integrity_na=True,
         ),
         _hallway_run(
@@ -807,7 +847,8 @@ def catalog() -> list[tuple[str, dict, dict]]:
             eval_completed="2026-11-22T16:00:09Z",
             integrity_status="ERROR",
             integrity_details=FAIL_DETAILS,
-            integrity_failing=["termination", "recording"],
+            integrity_facts=FACTS_FAIL,
+            integrity_failing=["mock-stop-reasons", "mock-recording"],
         ),
         _hallway_run(
             folder="18100005",
@@ -857,17 +898,15 @@ def catalog() -> list[tuple[str, dict, dict]]:
 
 def write_run_folders(incoming: Path) -> list[Path]:
     incoming.mkdir(parents=True, exist_ok=True)
-    return [
-        _write_folder(incoming, name, report, meta) for name, report, meta in catalog()
-    ]
+    return [_write_folder(incoming, name, report, meta) for name, report, meta in catalog()]
 
 
 def build_mock_site(reports_dir: Path, *, incoming_dir: Path | None = None) -> Path:
     """Render the mock runs and assemble them through the ordinary site entry point."""
     reports_dir = Path(reports_dir)
     own_incoming = incoming_dir is None
-    incoming = Path(incoming_dir) if incoming_dir else Path(
-        tempfile.mkdtemp(prefix="mock-reports-runs-")
+    incoming = (
+        Path(incoming_dir) if incoming_dir else Path(tempfile.mkdtemp(prefix="mock-reports-runs-"))
     )
     try:
         write_run_folders(incoming)
