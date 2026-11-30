@@ -6,6 +6,7 @@ set -euo pipefail
 # re-render capability-verifier v1.1.1's released report.json with it.
 # Usage: tools/registry_render_smoke.sh <packages-directory> <image> [<image>...]
 packages="$(cd "$1" && pwd)"
+tools="$(cd "$(dirname "$0")" && pwd)"
 shift
 test "$#" -gt 0 || { echo "usage: $0 <packages-directory> <image>..." >&2; exit 2; }
 ls "$packages"/*_all.deb >/dev/null
@@ -14,9 +15,10 @@ curl -fsSL --retry 3 \
   -o "$packages/report.json"
 for distro in "$@"; do
   echo "Registry render smoke on $distro"
-  docker run --rm -v "$packages:/packages:ro" "$distro" sh -ec '
-    apt-get update -qq
-    apt-get install -y /packages/*_all.deb
+  # Install through tools/apt-install.sh, like tools/smoke.py, so an Ubuntu archive
+  # outage (issue #187) falls back to another official mirror instead of failing.
+  docker run --rm -v "$packages:/packages:ro" -v "$tools/apt-install.sh:/apt-install.sh:ro" "$distro" sh -ec '
+    sh /apt-install.sh /packages/*_all.deb
     livingproof-capability-report --version
     livingproof-capability-report render /packages/report.json > /tmp/table.txt
     grep -q "Separate contexts" /tmp/table.txt
