@@ -1,0 +1,1453 @@
+{
+  "report_version": "1.0.0",
+  "policy": "all-required-v1@1.0.0",
+  "source_bundle": {
+    "schema_version": "1.0.0",
+    "producer": {
+      "id": "capability-verifier",
+      "version": "1.1.0",
+      "commit": "e50ec6c87adf5e6a0e5ccf41d9f22fc8501d8c92"
+    },
+    "results": [
+      {
+        "id": "v1.1.1-pass",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.1.1",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "revision": "1.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/pass.json",
+            "sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "Pause state and 500 ms limit assessed",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.1.1",
+            "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+            "revision": "1.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "pass.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+        },
+        "original_result": {
+          "status": "PASS",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "Pause state and 500 ms limit assessed",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.1.1",
+              "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+              "revision": "1.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "pass.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+          }
+        }
+      },
+      {
+        "id": "v1.1.1-fail",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.1.1",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "revision": "1.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/fail.json",
+            "sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.0.0",
+            "status": "FAIL",
+            "rationale": "Mandatory motion inhibition failed",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.1.1",
+            "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+            "revision": "1.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "fail.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+        },
+        "original_result": {
+          "status": "FAIL",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.0.0",
+              "status": "FAIL",
+              "rationale": "Mandatory motion inhibition failed",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.1.1",
+              "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+              "revision": "1.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "fail.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+          }
+        }
+      },
+      {
+        "id": "v1.1.1-insufficient",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.1.1",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "revision": "1.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/insufficient.json",
+            "sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.0.0",
+            "status": "INSUFFICIENT_EVIDENCE",
+            "rationale": "Missing or malformed observations",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.1.1",
+            "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+            "revision": "1.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "insufficient.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+        },
+        "original_result": {
+          "status": "INSUFFICIENT_EVIDENCE",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.0.0",
+              "status": "INSUFFICIENT_EVIDENCE",
+              "rationale": "Missing or malformed observations",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.1.1",
+              "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+              "revision": "1.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "insufficient.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+          }
+        }
+      },
+      {
+        "id": "v1.1.1-slow",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.1.1",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "revision": "1.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "2.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/slow.json",
+            "sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "Pause state and 500 ms limit assessed",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted state agreement; timing assessed by deterministic rules",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded state agreement, not a timing override",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.1.1",
+            "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+            "revision": "1.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "2.0.0",
+            "fixture": "slow.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+        },
+        "original_result": {
+          "status": "PASS",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "Pause state and 500 ms limit assessed",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted state agreement; timing assessed by deterministic rules",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded state agreement, not a timing override",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.1.1",
+              "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+              "revision": "1.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "2.0.0",
+              "fixture": "slow.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+          }
+        }
+      },
+      {
+        "id": "v1.2.0-pass",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.2.0",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "revision": "2.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/pass.json",
+            "sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.1.0",
+            "status": "PASS",
+            "rationale": "Pause state and 500 ms limit assessed; strict revision uses 250 ms inclusive limit",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.2.0",
+            "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+            "revision": "2.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "pass.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+        },
+        "original_result": {
+          "status": "PASS",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.1.0",
+              "status": "PASS",
+              "rationale": "Pause state and 500 ms limit assessed; strict revision uses 250 ms inclusive limit",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.2.0",
+              "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+              "revision": "2.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "pass.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "62f20434490defba9703b7cd0f09b060c1db671ce30e4289ca20dafb0ee78da0"
+          }
+        }
+      },
+      {
+        "id": "v1.2.0-fail",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.2.0",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "revision": "2.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/fail.json",
+            "sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.1.0",
+            "status": "FAIL",
+            "rationale": "Mandatory motion inhibition failed; strict revision uses 250 ms inclusive limit",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.2.0",
+            "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+            "revision": "2.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "fail.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+        },
+        "original_result": {
+          "status": "FAIL",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.1.0",
+              "status": "FAIL",
+              "rationale": "Mandatory motion inhibition failed; strict revision uses 250 ms inclusive limit",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.2.0",
+              "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+              "revision": "2.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "fail.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "4f273287f0dc31e8eece66d549d1f2e5f6ee7b131996dc2439f9549181db4fe4"
+          }
+        }
+      },
+      {
+        "id": "v1.2.0-insufficient",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.2.0",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "revision": "2.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/insufficient.json",
+            "sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.1.0",
+            "status": "INSUFFICIENT_EVIDENCE",
+            "rationale": "Missing or malformed observations; strict revision uses 250 ms inclusive limit",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.2.0",
+            "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+            "revision": "2.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "1.0.0",
+            "fixture": "insufficient.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+        },
+        "original_result": {
+          "status": "INSUFFICIENT_EVIDENCE",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.1.0",
+              "status": "INSUFFICIENT_EVIDENCE",
+              "rationale": "Missing or malformed observations; strict revision uses 250 ms inclusive limit",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted favorable rubric example",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded favorable fixture review",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.2.0",
+              "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+              "revision": "2.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "1.0.0",
+              "fixture": "insufficient.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "3fea4454a47f7e64d6892810c453c742352474660f35bde3c45b8d99cd09fad8"
+          }
+        }
+      },
+      {
+        "id": "v1.2.0-slow",
+        "spec": {
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "tag": "v1.2.0",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "revision": "2.0.0",
+          "capability": "pause"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "2.0.0"
+        },
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "evidence": [
+          {
+            "id": "observation",
+            "path": "evidence/slow.json",
+            "sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+          }
+        ],
+        "assessments": [
+          {
+            "evaluator": "pause-rules",
+            "version": "1.1.0",
+            "status": "FAIL",
+            "rationale": "Pause state and 500 ms limit assessed; strict revision uses 250 ms inclusive limit",
+            "mandatory": true,
+            "id": "pause-rules",
+            "kind": "deterministic",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          },
+          {
+            "evaluator": "mock-ai",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "MOCK AI; no model was called: Scripted state agreement; timing assessed by deterministic rules",
+            "mandatory": false,
+            "id": "mock-ai",
+            "kind": "mock-agent",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": true
+            }
+          },
+          {
+            "evaluator": "human-fixture",
+            "version": "1.0.0",
+            "status": "PASS",
+            "rationale": "HUMAN FIXTURE; no live review: Recorded state agreement, not a timing override",
+            "mandatory": false,
+            "id": "human-fixture",
+            "kind": "human",
+            "evidence_ids": [
+              "observation"
+            ],
+            "provenance": {
+              "source": "recorded fixture; no live review",
+              "mock": false
+            }
+          }
+        ],
+        "provenance": {
+          "spec": {
+            "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+            "tag": "v1.2.0",
+            "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+            "revision": "2.0.0",
+            "capability": "pause"
+          },
+          "system": {
+            "id": "pause-fixtures",
+            "version": "2.0.0",
+            "fixture": "slow.json"
+          },
+          "simulator": null,
+          "runner": {
+            "id": "fixture-runner",
+            "version": "1.0.0"
+          },
+          "policy": {
+            "id": "all-required-v1",
+            "version": "1.0.0",
+            "members": [
+              "human-fixture",
+              "mock-ai",
+              "pause-rules"
+            ]
+          },
+          "evidence_sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+        },
+        "original_result": {
+          "status": "FAIL",
+          "assessments": [
+            {
+              "evaluator": "pause-rules",
+              "version": "1.1.0",
+              "status": "FAIL",
+              "rationale": "Pause state and 500 ms limit assessed; strict revision uses 250 ms inclusive limit",
+              "mandatory": true
+            },
+            {
+              "evaluator": "mock-ai",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "MOCK AI; no model was called: Scripted state agreement; timing assessed by deterministic rules",
+              "mandatory": false
+            },
+            {
+              "evaluator": "human-fixture",
+              "version": "1.0.0",
+              "status": "PASS",
+              "rationale": "HUMAN FIXTURE; no live review: Recorded state agreement, not a timing override",
+              "mandatory": false
+            }
+          ],
+          "provenance": {
+            "spec": {
+              "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+              "tag": "v1.2.0",
+              "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+              "revision": "2.0.0",
+              "capability": "pause"
+            },
+            "system": {
+              "id": "pause-fixtures",
+              "version": "2.0.0",
+              "fixture": "slow.json"
+            },
+            "simulator": null,
+            "runner": {
+              "id": "fixture-runner",
+              "version": "1.0.0"
+            },
+            "policy": {
+              "id": "all-required-v1",
+              "version": "1.0.0",
+              "members": [
+                "human-fixture",
+                "mock-ai",
+                "pause-rules"
+              ]
+            },
+            "evidence_sha256": "c75ad29c3a0d4bdf9e27c9a83c64395c455a7c2cee0b1004981849baf97bf24c"
+          }
+        }
+      }
+    ]
+  },
+  "source_bundle_sha256": "33693b7fc4217b16dc879e223dad8ef3f12adc9a44ef382a7edf83599d3112e5",
+  "human_contributions": {
+    "schema_version": "1.0.0",
+    "assessments": []
+  },
+  "evidence_state": {
+    "v1.1.1-pass": {
+      "observation": "verified"
+    },
+    "v1.1.1-fail": {
+      "observation": "verified"
+    },
+    "v1.1.1-insufficient": {
+      "observation": "verified"
+    },
+    "v1.1.1-slow": {
+      "observation": "verified"
+    },
+    "v1.2.0-pass": {
+      "observation": "verified"
+    },
+    "v1.2.0-fail": {
+      "observation": "verified"
+    },
+    "v1.2.0-insufficient": {
+      "observation": "verified"
+    },
+    "v1.2.0-slow": {
+      "observation": "verified"
+    }
+  },
+  "groups": [
+    {
+      "context": {
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "spec": {
+          "capability": "pause",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "revision": "1.0.0",
+          "tag": "v1.1.1"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        }
+      },
+      "result_ids": [
+        "v1.1.1-pass",
+        "v1.1.1-fail",
+        "v1.1.1-insufficient"
+      ]
+    },
+    {
+      "context": {
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "spec": {
+          "capability": "pause",
+          "commit": "60b7572df9f5e5c5ab5757a0b4674da16de2b0df",
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "revision": "1.0.0",
+          "tag": "v1.1.1"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "2.0.0"
+        }
+      },
+      "result_ids": [
+        "v1.1.1-slow"
+      ]
+    },
+    {
+      "context": {
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "spec": {
+          "capability": "pause",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "revision": "2.0.0",
+          "tag": "v1.2.0"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "1.0.0"
+        }
+      },
+      "result_ids": [
+        "v1.2.0-pass",
+        "v1.2.0-fail",
+        "v1.2.0-insufficient"
+      ]
+    },
+    {
+      "context": {
+        "environment": {
+          "id": "deterministic-fixture-no-robot",
+          "version": "1.0.0"
+        },
+        "spec": {
+          "capability": "pause",
+          "commit": "f06c4a17a55d649ff78961c7391f90e34fab929d",
+          "repository": "https://github.com/Living-Proof-Labs/robot-capability-specs",
+          "revision": "2.0.0",
+          "tag": "v1.2.0"
+        },
+        "system": {
+          "id": "pause-fixtures",
+          "version": "2.0.0"
+        }
+      },
+      "result_ids": [
+        "v1.2.0-slow"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "result_id": "v1.1.1-pass",
+      "status": "PASS",
+      "reason": "All required assessments pass with verified evidence"
+    },
+    {
+      "result_id": "v1.1.1-fail",
+      "status": "FAIL",
+      "reason": "A retained assessment failed; failures are never averaged away"
+    },
+    {
+      "result_id": "v1.1.1-insufficient",
+      "status": "INSUFFICIENT_EVIDENCE",
+      "reason": "Missing, duplicate or insufficient required assessment"
+    },
+    {
+      "result_id": "v1.1.1-slow",
+      "status": "PASS",
+      "reason": "All required assessments pass with verified evidence"
+    },
+    {
+      "result_id": "v1.2.0-pass",
+      "status": "PASS",
+      "reason": "All required assessments pass with verified evidence"
+    },
+    {
+      "result_id": "v1.2.0-fail",
+      "status": "FAIL",
+      "reason": "A retained assessment failed; failures are never averaged away"
+    },
+    {
+      "result_id": "v1.2.0-insufficient",
+      "status": "INSUFFICIENT_EVIDENCE",
+      "reason": "Missing, duplicate or insufficient required assessment"
+    },
+    {
+      "result_id": "v1.2.0-slow",
+      "status": "FAIL",
+      "reason": "A retained assessment failed; failures are never averaged away"
+    }
+  ]
+}
