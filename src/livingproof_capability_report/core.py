@@ -179,6 +179,9 @@ def markdown_filename(report):
     return f"{ident}.markdown"
 
 
+_SUMMARY_GRADE_KEYS = ("grade", "k", "n", "required_passes", "wilson95", "failures")
+
+
 def check_grade(grade):
     """A stored summary grade must be one the verifier writes; anything else is refused."""
     if not isinstance(grade, str) or grade not in GRADES:
@@ -228,14 +231,20 @@ def render(
     if report.get("report_version") != "1.0.0":
         raise ValueError("Unsupported report version")
     for s in report.get("summaries") or []:
+        # An ungraded run leaves every grade field out entirely (#252). A summary that
+        # keeps a count or interval but drops its grade, or stores a null one, is refused.
+        if isinstance(s, dict) and not any(key in s for key in _SUMMARY_GRADE_KEYS):
+            continue
         check_grade(s.get("grade") if isinstance(s, dict) else None)
     bundle = validate_bundle(report["source_bundle"])
     if digest(bundle) != report["source_bundle_sha256"]:
         raise ValueError("Source bundle digest does not match report")
     decisions = report["decisions"]
+    # A trial with no stored decision has none in the report either (#252).
+    decided = [r for r in bundle["results"] if "decision" in r]
     if (
-        len(decisions) != len(bundle["results"])
-        or {d["result_id"] for d in decisions} != {r["id"] for r in bundle["results"]}
+        len(decisions) != len(decided)
+        or {d["result_id"] for d in decisions} != {r["id"] for r in decided}
         or any(d["status"] not in {PASS, FAIL, INSUFFICIENT, INCOMPATIBLE} for d in decisions)
     ):
         raise ValueError("Invalid stored decisions")
@@ -317,7 +326,13 @@ def render(
                     evidence_groups=canonical(decision.get("evidence_groups", [])),
                 )
         stream = io.StringIO(newline="")
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        # No stored decisions (#252) writes the header only.
+        fields = (
+            list(rows[0])
+            if rows
+            else ["result_id", "spec_tag", "revision", "environment", "status", "reason"]
+        )
+        writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         for row in rows:
             # Explicitly flattened and spreadsheet-safe; JSON remains lossless.
@@ -466,7 +481,8 @@ def html_summary(report, bundle, escape):
 
     parts = []
     for s in report.get("summaries") or []:
-        check_grade(s.get("grade"))
+        if "grade" in s:  # an ungraded run stores no grade (#252)
+            check_grade(s.get("grade"))
         spec = s.get("spec") if isinstance(s.get("spec"), dict) else {}
         statement = repeat_statement(s)
         if statement:
@@ -533,7 +549,7 @@ def terminal_table(rows, groups):
         ("Status", "status", 21),
     ]
     widths = [
-        min(limit, max(len(title), *(len(safe(row[key])) for row in rows)))
+        min(limit, max([len(title), *(len(safe(row[key])) for row in rows)]))
         for title, key, limit in columns
     ]
     separator = "-+-".join("-" * width for width in widths)

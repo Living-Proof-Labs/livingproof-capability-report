@@ -88,7 +88,7 @@ def test_grade_command_is_gone():
     [
         (
             lambda d: d["results"][2].pop("decision"),
-            r"result '.+' is missing required field 'decision'",
+            r"assessment decisions list result '.+', which has no decision",
         ),
         (
             lambda d: d["results"][2]["decision"].pop("status"),
@@ -114,7 +114,7 @@ def test_grade_command_is_gone():
         ),
         (
             lambda d: d["assessment"]["runs"][0].pop("grade"),
-            r"assessment run 0 is missing required field 'grade'",
+            r"assessment run 0 has '.+' but no 'grade'",
         ),
         (
             lambda d: d["assessment"]["runs"][0]["interval"].pop("lower"),

@@ -159,6 +159,8 @@ def _verdict(run):
 def markdown(report, links=None, retention=None, evidence_results=None):
     """PR-comment summary in Art's layout (review of 2026-11-01); update one comment in place."""
     runs = report.get("summaries", [])
+    # An ungraded run (no grade stored, #252) gets no verdict, grade row or failures.
+    graded = [s for s in runs if "grade" in s]
     results = {r["id"]: r for r in report["source_bundle"]["results"]}
     lines = [MARKER]
     if runs:
@@ -168,22 +170,23 @@ def markdown(report, links=None, retention=None, evidence_results=None):
         for plan in sorted(plans):
             lines.append(f"## {plan}")
         # #39 header: verdict, expected (spec text) and actual (verifier) above the table.
-        lines += ["", *[_verdict(s) for s in runs]]
+        lines += ["", *[_verdict(s) for s in graded]]
         mission = (report["source_bundle"].get("description") or {}).get("mission") or {}
         if isinstance(mission, dict) and mission.get("description"):
             lines += ["", f"**Expected:** {mission['description']}"]
-        if any(sections.stored_run(report, s).get("failure_summary") for s in runs):
+        if any(sections.stored_run(report, s).get("failure_summary") for s in graded):
             lines += [""] + [
-                f"**Actual · {_robot(s['system'])}:** {sections.actual(report, s)}" for s in runs
+                f"**Actual · {_robot(s['system'])}:** {sections.actual(report, s)}" for s in graded
             ]
         from .steps import repeat_statement, required_percentage, success_count
 
-        lines += [
-            "",
-            "| Robot · configuration | Grade | Passed | Needs |",
-            "|---|---|---|---|",
-        ]
-        for s in runs:
+        if graded:
+            lines += [
+                "",
+                "| Robot · configuration | Grade | Passed | Needs |",
+                "|---|---|---|---|",
+            ]
+        for s in graded:
             passed = repeat_statement(s) or success_count(s.get("k"), s.get("n")) or "—"
             needs = required_percentage(s.get("required_passes"), s.get("n")) or "—"
             lines.append(
@@ -197,7 +200,7 @@ def markdown(report, links=None, retention=None, evidence_results=None):
         block.extend(advisory_markdown_lines(report, evidence_results))
         if block:
             lines += ["", *block]
-        for s in runs:
+        for s in graded:
             sample = results[s["result_ids"][0]]
             why = sections.why_lines(report, s)
             if why is None:  # bundles before capability-verifier v1.12.0
@@ -209,8 +212,8 @@ def markdown(report, links=None, retention=None, evidence_results=None):
             assets = [(r, a) for r, a in assets if isinstance(a, dict) and a.get("thumbnail")]
             if assets:
                 status = {d["result_id"]: d["status"] for d in report["decisions"]}
-                fails = [x for x in assets if status[x[0]] == FAIL]
-                passes = [x for x in assets if status[x[0]] == PASS]
+                fails = [x for x in assets if status.get(x[0]) == FAIL]
+                passes = [x for x in assets if status.get(x[0]) == PASS]
                 cells = [
                     f"[![{label} {r}]({a['thumbnail']})]({a.get('clip', a['thumbnail'])})"
                     for label, pick in (("worst fail", fails), ("pass", passes))
@@ -237,7 +240,7 @@ def markdown(report, links=None, retention=None, evidence_results=None):
             ]
             if row:
                 lines += ["", " · ".join(row)]
-        for s in runs:
+        for s in graded:
             sample = results[s["result_ids"][0]]
             name = repeat_name(sample)
             head = repeat_name(sample, capital=True)
