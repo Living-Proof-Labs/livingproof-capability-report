@@ -68,10 +68,6 @@ def is_contact(check):
     return kind(check) == "wall"
 
 
-def is_exit(check):
-    return kind(check) == "exit"
-
-
 def is_fall(check):
     return kind(check) == "fall"
 

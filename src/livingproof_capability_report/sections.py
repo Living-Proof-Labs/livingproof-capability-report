@@ -155,9 +155,7 @@ def trials(report, summary, retention=None):
     if rows:
         out.append(
             "<table class='failed'><thead><tr><th>Trial</th><th>Status</th>"
-            "<th>Evidence</th></tr></thead><tbody>"
-            + "".join(rows)
-            + "</tbody></table>"
+            "<th>Evidence</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
         )
     if chips:
         out.append("<p>Passed:</p><ul class='chips'>" + "".join(chips) + "</ul>")
