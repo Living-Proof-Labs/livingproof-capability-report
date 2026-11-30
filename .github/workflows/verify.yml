@@ -21,6 +21,8 @@ jobs:
           - architecture: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Usually about 6 minutes; bounds a hung apt or Docker step (#268).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -216,6 +218,8 @@ jobs:
           - architecture: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Usually about 2 minutes; bounds a hung apt or Docker step (#268).
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: write
@@ -304,6 +308,8 @@ jobs:
           - architecture: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Usually under 2 minutes; bounds a hung apt or Docker step (#268).
+    timeout-minutes: 20
     env:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
