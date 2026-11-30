@@ -134,13 +134,37 @@ jobs:
         run: |
           echo 'Wheel, source distribution, architecture-independent Debian package and installed-package Docker image passed clean installation checks.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Normal image entrypoint and shell override were tested separately. Packages and SHA256SUMS are in the run artifacts.' >> "$GITHUB_STEP_SUMMARY"
+  # Issue #261: the registry re-render smoke used to run only after a merge to main
+  # (verify-registry), so PR 259 passed pull_request and merge_group and then broke push
+  # run 46415137582. This job runs the same script on the .deb that verify built for this
+  # commit, and the required gate below waits for it.
+  registry-render-smoke:
+    name: Registry render smoke
+    needs: [verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: packages-amd64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: downloaded
+      - name: Re-render released verifier reports with the candidate all.deb
+        run: |
+          (cd downloaded && sha256sum --ignore-missing -c SHA256SUMS-amd64)
+          tools/registry_render_smoke.sh downloaded ubuntu:24.04 debian:12-slim debian:13-slim
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify]
+    needs: [verify, registry-render-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -283,6 +307,12 @@ jobs:
     env:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
+      # Only for tools/registry_render_smoke.sh; kept in its own directory so the
+      # downloaded release artifacts stay at the workspace root.
+      - uses: actions/checkout@v4.4.0
+        with:
+          path: source
+          persist-credentials: false
       - uses: actions/download-artifact@v4.3.0
         with:
           name: registry-${{ needs.release.outputs.version }}
@@ -310,18 +340,8 @@ jobs:
       - name: Test the same candidate all.deb on native distribution runtimes
         run: |
           (cd downloaded && sha256sum --ignore-missing -c SHA256SUMS-amd64)
-          curl -fsSL https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.1.1/report.json -o downloaded/report.json
-          for distro in ubuntu:24.04 debian:12-slim debian:13-slim; do
-            docker run --rm -v "$PWD/downloaded:/packages:ro" "$distro" sh -ec '
-              apt-get update -qq
-              apt-get install -y /packages/*_all.deb
-              livingproof-capability-report --version
-              livingproof-capability-report render /packages/report.json > /tmp/table.txt
-              grep -q "Separate contexts" /tmp/table.txt
-              livingproof-capability-report render /packages/report.json --format json -o /tmp/copy.json
-              python3 -c "import json; assert len(json.load(open(\"/tmp/copy.json\"))[\"decisions\"]) == 8"
-            '
-          done
+          # Same script and distributions as the pre-merge registry-render-smoke job (#261).
+          source/tools/registry_render_smoke.sh downloaded ubuntu:24.04 debian:12-slim debian:13-slim
   publish-release:
     needs: [release, verify-registry]
     if: needs.release.outputs.draft-created == 'true'
