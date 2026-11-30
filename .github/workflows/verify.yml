@@ -177,7 +177,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.10.11
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.11.0
     with:
       draft-release: true
   publish:
@@ -349,27 +349,17 @@ jobs:
         run: |
           cp arm64/wheelhouse-arm64.tar.gz arm64/compatibility-arm64.json arm64/compatibility-arm64.md downloaded/
           python3 tools/release_assets.py downloaded public
-      - name: Attach verified packages
-        run: gh release upload "$RELEASE_TAG" public/* --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/download-artifact@v4.3.0
         with:
           name: registry-${{ needs.release.outputs.version }}
-      - name: Append verified immutable image instructions
-        run: |
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
-          python3 tools/registry_release.py notes registry.json >> notes.md
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
-      - name: Publish tested draft with all assets attached
-        run: gh release edit "$RELEASE_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
-      - name: Verify anonymous release asset download
-        run: |
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
-          version="${RELEASE_TAG#v}"
-          curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS
-          curl -fsSL "$base/livingproof-capability-report_${version}_all.deb" -o "livingproof-capability-report_${version}_all.deb"
-          curl -fsSL "$base/compatibility-arm64.json" -o compatibility-arm64.json
-          curl -fsSL "$base/compatibility-amd64.json" -o compatibility-amd64.json
-          sha256sum --ignore-missing -c SHA256SUMS
+      - name: Prepare verified immutable image instructions
+        run: python3 tools/registry_release.py notes registry.json > registry-notes.md
+      - name: Attach assets, publish draft release, and verify public downloads
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.11.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          notes-append-file: registry-notes.md
+          assets: public/*
   build-released-manual:
     needs: [release, publish-release]
     if: >-
@@ -422,7 +412,7 @@ jobs:
       needs.release.outputs.draft-created != 'true'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.10.11
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.11.0
   build-main-manual:
     needs: [release, main-version]
     if: >-
