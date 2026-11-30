@@ -22,8 +22,6 @@ from .steps import (
 
 PASS, FAIL = narrative.PASS, narrative.FAIL
 
-WORST = {"max": "highest", "min": "lowest"}
-
 
 def esc(value):
     return html.escape(str(value), quote=True)
@@ -274,59 +272,10 @@ def context(report, summary, description):
 
 
 def failures(report, summary):
-    """The stored worst values per check (#40). The reporter draws no "Why trials
-    failed" section or Primary failure table of its own (#229)."""
-    run = stored_run(report, summary)
-    worst = _list(run.get("worst"))
-    limits = _dict(run_limits(report, summary))
-    ids = summary.get("result_ids") or []
-    one = narrative.repeat_name(report=report, result_ids=ids, capital=True)
-    if not worst:
-        return ""
-    out = ["<section class='failures'>"]
-    if worst:
-        rows = []
-        for w in worst:
-            if not isinstance(w, dict):
-                continue
-            check = w.get("check")
-            if w.get("observed") is None:
-                value = "none observed"
-                if legacy_evidence.is_exit(check) and w.get("missing") is not None:
-                    missed = failure_count(w["missing"], summary.get("n"))
-                    value = (
-                        f"no exit time, {missed}"
-                        if missed
-                        else f"no exit time in {w['missing']} trials"
-                    )
-            else:
-                value = f"{num(w['observed'])} {w.get('unit', '')}".strip()
-                if w.get("wall"):
-                    value += f" ({narrative._wall(w['wall'])})"
-                if legacy_evidence.is_exit(check) and w.get("missing"):
-                    missed = failure_count(w["missing"], summary.get("n"))
-                    value += f"; no exit time, {missed}" if missed else ""
-            lim = [
-                f"{num(limits[k]['value'])} {limits[k].get('unit', '')}".strip()
-                for k in legacy_evidence.limit_keys(check)[:1]
-                if isinstance(limits.get(k), dict) and "value" in limits[k]
-            ]
-            rows.append(
-                f"<tr><td>{esc(check)}</td>"
-                f"<td>{esc(WORST.get(w.get('worst'), w.get('worst', '')))}</td><td>{esc(value)}</td>"
-                f"<td>{esc('' if w.get('seed') is None else w['seed'])}</td>"
-                f"<td>{esc('' if w.get('t') is None else narrative._fmt(w['t']) + ' s')}</td>"
-                f"<td>{esc(', '.join(lim))}</td></tr>"
-            )
-        out.append(
-            "<h4>Worst value per check (all trials, as stored)</h4>"
-            "<table class='worst'><thead><tr><th>Check</th><th>Worst is</th><th>Value</th>"
-            f"<th>{one}</th><th>Time</th><th>Limit</th></tr></thead><tbody>"
-            + "".join(rows)
-            + "</tbody></table>"
-        )
-    out.append("</section>")
-    return "".join(out)
+    """#40 failure section. The reporter draws none of its own any more: no "Why trials
+    failed" section or Primary failure table (#229), and no "Worst value per check" table
+    or "No worst values stored" sentence (#230). No evaluator declares those values."""
+    return ""
 
 
 def _value(inner):
