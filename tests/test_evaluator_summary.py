@@ -236,18 +236,17 @@ def test_detail_values_trace_to_the_spec_and_the_assessment():
     data = bundle("g1")
     page = _visible(render(report(data), "html"))
     facts = {
-        "description.mission.title": data["description"]["mission"]["title"],
-        "description.mission.description": data["description"]["mission"]["description"][:48],
-        "description.mission.success_criteria[3].text": data["description"]["mission"][
-            "success_criteria"
-        ][3]["text"],
         "assessment.runs[0].grade": data["assessment"]["runs"][0]["grade"],
         "assessment.runs[0].required_passes": str(data["assessment"]["runs"][0]["required_passes"]),
-        "results[0].provenance.limits.lateral_limit.value": "0.49",
     }
-    assert data["results"][0]["provenance"]["limits"]["lateral_limit"]["value"] == 0.49
     for source, value in facts.items():
         assert value in page, source
+    # The mission and its criteria only showed in the reporter's own Test context
+    # section (#232).
+    mission = data["description"]["mission"]
+    assert mission["title"] not in page
+    assert mission["description"][:48] not in page
+    assert mission["success_criteria"][3]["text"] not in page
     assert "12 successes, 60%" in page
     # The spec's grading sentence is stored, and it is not rendered as a fact.
     assert "20 runs" in json.dumps(data["description"])

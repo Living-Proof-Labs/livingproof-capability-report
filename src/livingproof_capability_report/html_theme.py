@@ -374,7 +374,7 @@ section.run + section.run,
   border-top: 1px solid var(--border);
 }
 
-section.run h3, .context > h3, .failures > h3, .trials > h3 {
+section.run h3, .failures > h3, .trials > h3 {
   margin: 0 0 1rem;
   font-size: 1.15rem;
   font-weight: 650;
@@ -1531,8 +1531,8 @@ def _card(inner, extra="", label=""):
     if not inner:
         return ""
     cls = "card" if not extra else f"card {extra}"
-    # The test-context card scrolls horizontally at a narrow viewport. It has no
-    # single heading of its own (the inner "Test context" heading names one section),
+    # The run-detail card scrolls horizontally at a narrow viewport. It has no
+    # single heading of its own (each run's "Trials" heading names one section),
     # so the region carries an explicit name and stays in the tab order. No script.
     attrs = f" tabindex='0' role='region' aria-label='{label}'" if label else ""
     return f"<div class='{cls}'{attrs}>{inner}</div>"
@@ -1545,7 +1545,7 @@ def body_markup(*, steps, headers, summary, detail, table, evidence, full, pins=
         steps
         + _card(headers)
         + _card(summary)
-        + _card(detail, label="Test context")
+        + _card(detail, label="Trials")
         + table_card
         + _card(evidence, "evidence")
         + _card(pins)

@@ -9,7 +9,6 @@ it, rather than being recomputed.
 """
 
 import html
-import re
 
 from . import legacy_evidence
 from . import narrative
@@ -51,27 +50,6 @@ def stored_run(report, summary):
     return {}
 
 
-def run_limits(report, summary):
-    """The run's provenance.limits when every trial stores the same ones, else None."""
-    results = {r["id"]: r for r in report["source_bundle"]["results"]}
-    found = [
-        _dict(results[r].get("provenance")).get("limits")
-        for r in summary.get("result_ids", [])
-        if r in results
-    ]
-    if not found or not isinstance(found[0], dict) or any(x != found[0] for x in found):
-        return None
-    return found[0]
-
-
-def any_limits(report, summary):
-    results = {r["id"]: r for r in report["source_bundle"]["results"]}
-    return any(
-        isinstance(_dict(results.get(r, {}).get("provenance")).get("limits"), dict)
-        for r in summary.get("result_ids", [])
-    )
-
-
 def words(f):
     """One stored failure in words; observed and limit as stored, two decimals."""
     fmt = narrative._fmt
@@ -93,32 +71,6 @@ def _seed(result, decision):
             if isinstance(f, dict) and f.get("seed") is not None:
                 return f["seed"]
     return seed
-
-
-def _fill(template, values):
-    """Fill {name} placeholders from ``values`` only; others stay as written."""
-    return re.sub(
-        r"\{(\w+)\}",
-        lambda m: values[m.group(1)] if m.group(1) in values else m.group(0),
-        template,
-    )
-
-
-def _limit_line(name, limit):
-    if not isinstance(limit, dict):
-        return None
-    inputs = _dict(limit.get("inputs"))
-    shown = ", ".join(
-        f"{k} {num(v)}" for k, v in inputs.items() if not k.endswith("_source") and v != {}
-    )
-    if "value" in limit:
-        head = f"{num(limit['value'])} {limit.get('unit', '')}".strip()
-    elif "met" in limit:
-        head = "met" if limit["met"] is True else "NOT met"
-    else:
-        return None
-    formula = f" = {limit['formula']}" if limit.get("formula") else ""
-    return f"{name}: {head}{formula}" + (f" ({shown})" if shown else "")
 
 
 def why_lines(report, summary):
@@ -174,101 +126,6 @@ def actual(report, summary):
         text += "; primary failure: " + "; ".join(parts)
     disagreed = disagreement_text(summary)
     return f"{text}. {disagreed}" if disagreed else text + "."
-
-
-def context(report, summary, description):
-    """#40 test context card: mission, criteria with limits, world, robot, derivation."""
-    d = _dict(description)
-    mission, world, rules = _dict(d.get("mission")), _dict(d.get("world")), _dict(d.get("limits"))
-    limits = run_limits(report, summary)
-    robot = narrative._robot(summary["system"])
-    out = ["<section class='context'><h3>Test context</h3>"]
-    items = []
-    if mission:
-        items.append(
-            (
-                "Mission",
-                " — ".join(x for x in (mission.get("title"), mission.get("description")) if x),
-            )
-        )
-    criteria = []
-    for c in _list(mission.get("success_criteria")):
-        if not isinstance(c, dict):
-            continue
-        lines = [
-            _limit_line(k.replace("_", " "), _dict(limits).get(k))
-            for k in legacy_evidence.limit_keys(c.get("evaluator"))
-        ]
-        lines = [x for x in lines if x]
-        criteria.append(
-            f"<li>{esc(c.get('text', c.get('evaluator', '')))}"
-            + "".join(f"<br><span class='limit'>{esc(x)}</span>" for x in lines)
-            + "</li>"
-        )
-    out.append("<dl>")
-    out += [f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in items if v]
-    if criteria:
-        out.append("<dt>Success criteria</dt><dd><ul>" + "".join(criteria) + "</ul></dd>")
-    # mission.grading is free prose and can describe a different plan than this
-    # assessment (the stock sentence says 20 runs on a 3-trial run). The
-    # acceptance count is the assessment's required_passes and n.
-    if mission.get("time_limit_explained"):
-        out.append(f"<dt>Time limit</dt><dd>{esc(mission['time_limit_explained'])}</dd>")
-    if world:
-        dims = ", ".join(
-            f"{k.replace('_', ' ')} {num(v['value'])} {v.get('unit', '')}".strip()
-            for k, v in _dict(world.get("dimensions")).items()
-            if isinstance(v, dict) and "value" in v
-        )
-        text = " — ".join(x for x in (world.get("title"), world.get("description")) if x)
-        out.append(
-            f"<dt>World</dt><dd>{esc(text)}"
-            + (f"<br><span class='limit'>{esc(dims)}</span>" if dims else "")
-            + "</dd>"
-        )
-    system = summary["system"]
-    out.append(
-        f"<dt>Robot and configuration</dt><dd>{esc(robot)} {esc(system.get('version', ''))}</dd>"
-    )
-    if limits:
-        lat = _dict(limits.get("lateral_limit"))
-        inputs = _dict(lat.get("inputs"))
-        sentence = _dict(rules.get("lateral_limit")).get("sentence")
-        if sentence and "value" in lat:
-            text = _fill(
-                sentence,
-                {
-                    "robot": robot,
-                    "value": num(lat["value"]),
-                    **{k: num(v) for k, v in inputs.items() if k in ("clear_width", "robot_width")},
-                },
-            )
-        else:
-            text = _limit_line("Lateral limit", lat) or ""
-        if inputs.get("robot_width_source"):
-            text += f" Robot width from {inputs['robot_width_source']}."
-        if text:
-            out.append(f"<dt>Lateral limit</dt><dd>{esc(text)}</dd>")
-        fits = _dict(limits.get("fits_width"))
-        body = fits.get("detail") or _limit_line("fits width", fits)
-        if body:
-            out.append(f"<dd>{esc(body)}</dd>")
-        others = [
-            _limit_line(k.replace("_", " "), v)
-            for k, v in limits.items()
-            if k not in ("lateral_limit", "fits_width") and not mission
-        ]
-        others = [x for x in others if x]
-        if others:
-            out.append("<dt>Stored limits</dt><dd>" + "<br>".join(esc(x) for x in others) + "</dd>")
-    elif any_limits(report, summary):
-        out.append(
-            "<dt>Limits</dt><dd class='muted'>The trials in this run store different "
-            "limits; see each result's provenance.limits in the full report.</dd>"
-        )
-    out.append("</dl>")
-    out.append("</section>")
-    return "".join(out)
 
 
 def failures(report, summary):

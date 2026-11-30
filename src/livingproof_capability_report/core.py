@@ -361,7 +361,6 @@ def render(
 
     runs = [s for s in report.get("summaries") or [] if isinstance(s, dict)]
     in_runs = {r for s in runs for r in s.get("result_ids", [])}
-    description = bundle.get("description") if isinstance(bundle.get("description"), dict) else None
 
     # Results outside any stored run keep these columns; no Environment JSON column (#40).
     # The status chip repeats the stored decision. It is not a new grade.
@@ -384,7 +383,6 @@ def render(
     summary = html_summary(report, bundle, escape)
     detail = "".join(
         "<section class='run-detail'>"
-        + sections.context(report, s, description)
         + sections.failures(report, s)
         + sections.trials(report, s, retention)
         + "</section>"
