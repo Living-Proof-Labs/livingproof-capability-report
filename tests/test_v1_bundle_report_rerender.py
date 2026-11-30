@@ -50,3 +50,15 @@ def test_a_1_0_0_bundle_report_still_needs_a_decision_for_every_result():
             assert "Invalid stored decisions" in str(exc)
         else:
             raise AssertionError(f"{fmt}: a missing decision was accepted")
+
+
+def test_a_1_0_0_bundle_report_with_no_decisions_is_refused(tmp_path):
+    """A 1.0.0 report with its decisions emptied is refused, as before #259."""
+    saved = json.loads(SAVED.read_text(encoding="utf-8"))
+    saved["decisions"] = []
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    for fmt in FORMATS:
+        result = CliRunner().invoke(cli, ["render", str(path), "--format", fmt])
+        assert result.exit_code == 1, (fmt, result.output)
+        assert "Invalid stored decisions" in result.output, (fmt, result.output)
