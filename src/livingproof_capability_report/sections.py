@@ -274,35 +274,16 @@ def context(report, summary, description):
 
 
 def failures(report, summary):
-    """#40 failure section: stored primary-failure counts and worst values."""
+    """The stored worst values per check (#40). The reporter draws no "Why trials
+    failed" section or Primary failure table of its own (#229)."""
     run = stored_run(report, summary)
-    fs = _dict(run.get("failure_summary"))
     worst = _list(run.get("worst"))
     limits = _dict(run_limits(report, summary))
     ids = summary.get("result_ids") or []
-    many = narrative.repeat_name(report=report, result_ids=ids, plural=True, capital=True)
     one = narrative.repeat_name(report=report, result_ids=ids, capital=True)
-    if not fs and not worst:
+    if not worst:
         return ""
-    out = ["<section class='failures'><h3>Why trials failed</h3>"]
-    if fs:
-        out.append(
-            f"<p>{esc(failure_count(fs.get('failed_trials'), summary.get('n')) or fs.get('failed_trials'))}. "
-            "Each failed trial is counted once, under the primary failure the verifier "
-            "stored; its other failures are listed with it below.</p>"
-        )
-        rows = [
-            f"<tr><td>{esc(b.get('check'))}</td>"
-            f"<td>{esc(b.get('count'))}</td>"
-            f"<td>{esc(', '.join(str(s) for s in _list(b.get('seeds'))))}</td></tr>"
-            for b in _list(fs.get("by_primary"))
-            if isinstance(b, dict)
-        ]
-        if rows:
-            out.append(
-                "<table class='primary'><thead><tr><th>Primary failure</th><th>Trials</th>"
-                f"<th>{many}</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
-            )
+    out = ["<section class='failures'>"]
     if worst:
         rows = []
         for w in worst:
@@ -344,8 +325,6 @@ def failures(report, summary):
             + "".join(rows)
             + "</tbody></table>"
         )
-    elif fs:
-        out.append("<p class='muted'>No worst values stored for this run.</p>")
     out.append("</section>")
     return "".join(out)
 
