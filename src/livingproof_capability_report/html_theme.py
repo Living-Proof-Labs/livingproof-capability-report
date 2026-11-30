@@ -1611,9 +1611,7 @@ def page(
     """Assemble a self-contained report. Callers keep tested markup snippets intact."""
     label = html.escape(header_label) if header_label else ""
     label_markup = (
-        f"<p class='hero-label'><span class='hero-label-badge'>{label}</span></p>"
-        if label
-        else ""
+        f"<p class='hero-label'><span class='hero-label-badge'>{label}</span></p>" if label else ""
     )
     return (
         "<!doctype html><html lang='en'><meta charset='utf-8'>"
