@@ -34,7 +34,7 @@ def test_a_not_checked_reason_still_shows_when_spaces_and_hyphens_differ():
         panel,
     )
     lock = next(item for item in items if "lock-command-speed" in item)
-    assert "Not declared" in lock
+    assert "Not declared." in lock
     # The other two rows still keep their recorded reasons.
     assert panel.count("Not recorded by the run.") == 2
 
