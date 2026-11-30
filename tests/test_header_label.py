@@ -106,5 +106,7 @@ def test_failed_integrity_leftover_details_say_demo_data_not_unmarked_mock(tmp_p
         text = page.read_text(encoding="utf-8")
         assert "mock stop reason" not in text
         assert "required mock channel" not in text
-        assert "Demo data stop reason" in text
-        assert "required Demo data channel" in text
+        assert "Demo data stop reason" not in text
+        assert "required Demo data channel" not in text
+        assert "Demo data: Trial 1 stopped with a stop reason that is never allowed." in text
+        assert "Demo data: The required channel /lorem_pose has no messages." in text

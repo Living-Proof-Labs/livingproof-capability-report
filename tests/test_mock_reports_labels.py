@@ -121,8 +121,8 @@ def test_every_run_page_labels_its_card_title_next_to_the_badge(reports):
 
 
 def test_every_visible_finding_is_marked_as_demo_or_mock(reports):
-    # Accepts "mock" as well as "demo data" so the history Run Integrity summary,
-    # which says "mock" but not "demo data", is tracked as a Low rather than red.
+    # Accepts "mock" as well as "demo data" so a history mock-trust-check summary
+    # that says "mock" but not "demo data" is still counted as labelled.
     marker = re.compile(r"\b(demo data|mock)\b", re.IGNORECASE)
     seen = 0
     for page in _published(reports):

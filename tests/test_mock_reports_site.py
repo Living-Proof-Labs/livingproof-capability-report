@@ -32,7 +32,7 @@ def _visible(html: str) -> str:
 def test_docs_build_stays_wired_to_the_mock_reports_hook():
     source = (TOOLS / "docs.py").read_text(encoding="utf-8")
     assert "from mock_reports import build_docs_reports" in source
-    assert "build_docs_reports(OUT / \"html\")" in source
+    assert 'build_docs_reports(OUT / "html")' in source
     assert 'target.startswith(("reports/", "./reports/"))' in source
 
 
@@ -65,14 +65,14 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     }
 
     inconclusive = _visible(pages["18100001"])
-    assert "Run Integrity" in inconclusive
+    assert "Mock trust check" in inconclusive
     assert "Not graded" in inconclusive
     assert "INCONCLUSIVE" in inconclusive
 
     late = _visible(pages["18100002"])
     assert "after the run" in late
     assert "Needs attention" in late
-    assert "Scenario" in late
+    assert "Mock lane judge" in late
 
     many = pages["18100003"]
     many_text = _visible(many)
