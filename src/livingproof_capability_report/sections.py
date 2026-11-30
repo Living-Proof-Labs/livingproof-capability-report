@@ -72,20 +72,6 @@ def any_limits(report, summary):
     )
 
 
-def words(f):
-    """One stored failure in words; observed and limit as stored, two decimals."""
-    fmt = narrative._fmt
-    stored = legacy_evidence.failure_words(f, fmt, num)
-    if stored is not None:
-        return stored
-    t = f" at {fmt(f['t'])} s" if f.get("t") is not None else ""
-    check = f.get("check")
-    obs, lim = f.get("observed"), f.get("limit")
-    if obs is None:
-        return f"{check} not measured"
-    return f"{check}: {fmt(obs, lim)} {f.get('unit', '')} vs {fmt(lim, obs)}{t}"
-
-
 def _seed(result, decision):
     seed = _dict(result.get("original_result")).get("seed")
     if seed is None:
@@ -284,7 +270,8 @@ def _value(inner):
 
 
 def trials(report, summary, retention=None):
-    """#40 trial grid: one row per non-passing trial, passes as chips; no JSON column."""
+    """#40 trial list: each non-passing trial with its stored status and evidence links,
+    passes as chips. The reporter writes no failure wording or column of its own (#231)."""
     results = {r["id"]: r for r in report["source_bundle"]["results"]}
     decisions = {d["result_id"]: d for d in report["decisions"]}
     stored = _dict(report.get("evidence_links"))
@@ -295,7 +282,6 @@ def trials(report, summary, retention=None):
     rows, chips = [], []
     for rid in summary.get("result_ids", []):
         result, decision = results.get(rid, {}), decisions.get(rid, {})
-        bundle_decision = _dict(result.get("decision"))
         seed = _seed(result, decision)
         label = f"{narrative.repeat_name(result)} {seed}" if seed is not None else rid
         linked = html_links(per_seed.get(seed, []), retention)
@@ -303,31 +289,16 @@ def trials(report, summary, retention=None):
         if decision.get("status") == PASS:
             chips.append(f"<li class='chip pass' title='{esc(rid)}'>{esc(label)}{links}</li>")
             continue
-        primary = bundle_decision.get("primary_failure")
-        if isinstance(primary, dict):
-            main = words(primary)
-            rest = [
-                words(f)
-                for f in _list(bundle_decision.get("secondary_failures"))
-                if isinstance(f, dict)
-            ]
-            then = ("then " + "; then ".join(rest)) if rest else ""
-        else:
-            main = decision.get("reason", "")
-            then = ""
         rows.append(
             f"<tr><td data-label='Trial' title='{esc(rid)}'>{esc(label)}</td>"
             f"<td data-label='Status'>{esc(decision.get('status', ''))}</td>"
-            f"<td data-label='Primary failure, then the others'>"
-            f"<span class='cell-value'>{esc(main)}<br>"
-            f"<span class='muted'>{esc(then)}</span></span></td>"
             f"<td data-label='Evidence'>{_value(links.strip())}</td></tr>"
         )
     out = [f"<section class='trials'><h3>Trials · {esc(narrative._robot(summary['system']))}</h3>"]
     if rows:
         out.append(
             "<table class='failed'><thead><tr><th>Trial</th><th>Status</th>"
-            "<th>Primary failure, then the others</th><th>Evidence</th></tr></thead><tbody>"
+            "<th>Evidence</th></tr></thead><tbody>"
             + "".join(rows)
             + "</tbody></table>"
         )
