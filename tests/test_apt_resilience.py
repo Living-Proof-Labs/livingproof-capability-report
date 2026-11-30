@@ -281,7 +281,9 @@ def test_a_silently_dropped_archive_cannot_stall_the_fallback(tmp_path):
 
 def test_every_update_attempt_has_a_default_time_bound():
     text = SCRIPT.read_text()
-    assert re.search(r'timeout (-k [1-9][0-9]* )?"\$\{LPL_APT_UPDATE_TIMEOUT:-[1-9][0-9]*\}" apt-get', text)
+    assert re.search(
+        r'timeout (-k [1-9][0-9]* )?"\$\{LPL_APT_UPDATE_TIMEOUT:-[1-9][0-9]*\}" apt-get', text
+    )
 
 
 def test_a_timed_out_update_is_killed_if_it_ignores_sigterm():

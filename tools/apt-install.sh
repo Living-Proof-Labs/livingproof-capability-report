@@ -43,10 +43,12 @@ apt_options="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::http
 # A mirror that silently drops connections can keep one `apt-get update` waiting
 # for hours: apt's per-connection timeout applies to every address, retry and
 # index file (issue #268; livingproof-common PR 63 run 46431292274). Bound each
-# update attempt so a hung source fails the attempt and the fallback moves on.
+# update attempt so a hung source fails the attempt and the fallback moves on;
+# -k 10 sends SIGKILL if apt-get ignores the SIGTERM. Install stays unbounded:
+# the job timeout-minutes covers it.
 attempt() {
   # shellcheck disable=SC2086 # apt_options is deliberately split into words.
-  timeout "${LPL_APT_UPDATE_TIMEOUT:-120}" apt-get $apt_options update --error-on=any &&
+  timeout -k 10 "${LPL_APT_UPDATE_TIMEOUT:-120}" apt-get $apt_options update --error-on=any &&
     DEBIAN_FRONTEND=noninteractive apt-get $apt_options install -y "$@"
 }
 
