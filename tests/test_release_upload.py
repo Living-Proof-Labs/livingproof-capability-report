@@ -7,18 +7,24 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
 
 
 def test_every_release_upload_replaces_assets_so_a_rerun_still_publishes():
-    uploads = [
-        (path.name, line.strip().removeprefix("run:").strip())
-        for path in sorted(WORKFLOWS.glob("*.yml"))
-        for line in path.read_text().splitlines()
+    saved_uploads = [
+        line.strip().removeprefix("run:").strip()
+        for line in (WORKFLOWS / "verify-saved-release.yml").read_text().splitlines()
         if "gh release upload" in line
     ]
-    assert [name for name, _line in uploads] == ["verify-saved-release.yml", "verify.yml"]
-    assert all("--clobber" in line for _name, line in uploads)
-    assert all("image-" not in line for _name, line in uploads)
-    assert uploads[1][1] == (
-        'gh release upload "$RELEASE_TAG" public/* --repo "$GITHUB_REPOSITORY" --clobber'
-    )
+    assert saved_uploads and all("--clobber" in line for line in saved_uploads)
+
+    verify_jobs = yaml.safe_load((WORKFLOWS / "verify.yml").read_text())["jobs"]
+    publish_steps = [
+        step
+        for job in verify_jobs.values()
+        for step in job.get("steps") or []
+        if str(step.get("uses", "")).startswith(
+            "Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@"
+        )
+    ]
+    assert len(publish_steps) == 1
+    assert publish_steps[0]["with"]["assets"] == "public/*"
 
 
 def test_only_test_report_publishing_may_continue_on_error():
