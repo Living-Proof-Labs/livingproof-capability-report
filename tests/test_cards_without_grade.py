@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from livingproof_capability_report.core import render
-from test_sections import bundle, report
+from test_sections import bundle, report, top
 
 HERE = Path(__file__).parent
 SCENARIO = json.loads((HERE / "fixtures/integrity/scenario.json").read_text(encoding="utf-8"))
@@ -50,8 +50,11 @@ def test_bundle_without_decisions_or_grade_is_accepted():
 
 
 def test_each_evaluator_card_renders_without_a_grade():
-    page = render(report(ungraded()), "html")
-    text = _text(page)
+    page = top(render(report(ungraded()), "html"))
+    start = page.index("<article class='summary-card'")
+    card = page[start : page.index("</article>", start)]
+    assert "class='eval-row'" in card
+    text = _text(card)
     for title in (ADVISORY["descriptor"]["title"], SCENARIO["descriptor"]["title"]):
         assert title in text, title
     assert "Stored overall status" not in text
