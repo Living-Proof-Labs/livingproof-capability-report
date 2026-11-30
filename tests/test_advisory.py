@@ -37,7 +37,7 @@ VENDORED = {
 }
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
-    "html": "7cabf4be107cea9d282c24121e1f81a08bdfa8d2eeb20fbc9ed671775ad351d0",
+    "html": "61b75a0bf277d55472892c7f4a58aa9f02850a84dc58698068a762ccf5a7c517",
     "markdown": "9c8d47bdead72047049cf0f056fb9be97aeeac08c439c741d5e670d8d9286b3a",
     "table": "307d99d68c2f5bb703fd06b36a5482365cde2849cc03ff7b3da594b8084b8d46",
 }

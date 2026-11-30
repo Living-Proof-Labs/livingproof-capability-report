@@ -277,7 +277,7 @@ def test_no_evaluator_results_mean_no_cards_and_the_report_says_there_was_no_eva
         assert not any(r.get("evaluator_results") for r in value["source_bundle"]["results"])
         page = _visible(render(value, "html"))
         card = page[page.index("<article class='summary-card'") : page.index("</article>")]
-        assert f"<p class='no-evaluation'>{NO_EVALUATION}</p>" in card
+        assert f'<p class="no-evaluation" role="status">{NO_EVALUATION}</p>' in card
         for absent in (
             "<details class='eval-disclosure'",
             "role='tablist'",

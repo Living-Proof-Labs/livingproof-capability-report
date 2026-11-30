@@ -114,7 +114,7 @@ def _in_the_v3_7_0_layout(stored, page, golden):
     run record in a card (#207). v3.7.0's placeholder card markup is taken from the
     golden file; putting the steps and run record back into it shows neither changed.
     """
-    note = f"<p class='no-evaluation'>{NO_EVALUATION}</p></article>"
+    note = f'<p class="no-evaluation" role="status">{NO_EVALUATION}</p></article>'
     assert page.count(note) == 1
     start = page.index(note)
     placeholder = golden[

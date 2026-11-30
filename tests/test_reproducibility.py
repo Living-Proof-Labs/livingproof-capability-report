@@ -114,7 +114,7 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     face, visible = _face(page), _visible(page)
     callout = f"<p class='assessment-failure'>Overall INSUFFICIENT_EVIDENCE. {detail}</p>"
     assert callout in face
-    assert face.index(callout) < face.index("<p class='no-evaluation'>")
+    assert face.index(callout) < face.index('<p class="no-evaluation"')
     assert DISCLOSURE not in page
     steps = scenario_steps(report)
     for row in block["differing"]:

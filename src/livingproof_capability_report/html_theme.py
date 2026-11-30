@@ -1323,6 +1323,14 @@ time { white-space: nowrap; }
   border-left: 3px solid var(--speak);
   background: color-mix(in srgb, var(--speak) 8%, var(--surface));
 }
+.no-evaluation {
+  margin: 0.75rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border-left: 3px solid var(--speak);
+  background: color-mix(in srgb, var(--speak) 8%, var(--surface));
+  font-weight: 650;
+}
 .callouts { list-style: none; margin: 0.55rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
 .callouts li {
   display: flex;

@@ -49,7 +49,8 @@ NOT_GRADED_UNKNOWN = "Not graded: this report version doesn't recognise this sta
 ADVISORY_NOT_GRADED = "Advisory observations only; does not change the grade."
 RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/1\.\d+\.\d+$")
 NO_DESCRIPTOR = "No evaluator descriptor was stored."
-NO_EVALUATION = "No evaluation: no evaluator results were stored for this run."
+NO_EVALUATION = "No evaluation was stored for this run."
+NO_PROBLEMS = "No problems reported by this evaluator."
 _CHECK = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' aria-hidden='true' "
     "focusable='false'><path d='M3.2 8.2 6.1 11.1 12.8 4.4' fill='none' stroke='currentColor' "
@@ -991,7 +992,9 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
         face = f"{_icon_html(view)}{pip}"
         klass = f"eval-mark {state}{' is-error' if errored else ''}"
     accessible = view["accessible_name"]
-    if view.get("not_graded") and not speaking:
+    if _no_problems(view):
+        accessible = f"{view['title']}, no problems reported by this evaluator"
+    elif view.get("not_graded") and not speaking:
         accessible = f"{view['title']}, not graded"
     elif view.get("integrity_error") and not speaking:
         accessible = f"{view['title']}: error"
@@ -1167,9 +1170,21 @@ def _panel(view, *, show_time=True):
         bits.append(view["trusted_viewer_html"])
     if view["missing_descriptor"]:
         bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
+    if _no_problems(view):
+        bits.append(f"<p class='meta no-problems'>{esc(NO_PROBLEMS)}</p>")
     bits.append(_details_row(view, show_time=show_time))
     bits.append(_integrity_glossary_link(view))
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
+
+
+def _no_problems(view):
+    """A quiet non-advisory card: its tick means only that it reported no problems (#207)."""
+    return not (
+        view["findings"]
+        or view.get("advisory")
+        or view.get("not_graded")
+        or view.get("integrity_error")
+    )
 
 
 def _loose_panel(view, *, show_time=True):
@@ -1435,7 +1450,7 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
     marks = (
         render_marks(views, group="run-evaluators", quiet=quiet, anchors=True)
         if views
-        else f"<p class='no-evaluation'>{esc(NO_EVALUATION)}</p>"
+        else f'<p class="no-evaluation" role="status">{esc(NO_EVALUATION)}</p>'
     )
     return f"<article class='summary-card'>{heroes}{failure}{marks}</article>"
 
