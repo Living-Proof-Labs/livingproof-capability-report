@@ -1,6 +1,10 @@
 version = 1
 revision = 5
 requires-python = ">=3.11"
+resolution-markers = [
+    "python_full_version >= '3.12'",
+    "python_full_version < '3.12'",
+]
 
 [[package]]
 name = "attrs"
@@ -199,6 +203,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "build" },
+    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'" },
     { name = "mkdocs-click" },
     { name = "playwright" },
     { name = "pytest" },
@@ -217,6 +222,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "build", specifier = "==1.3.0" },
+    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'", git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.0" },
     { name = "mkdocs-click", specifier = "==0.9.0" },
     { name = "playwright", specifier = "==1.56.0" },
     { name = "pytest", specifier = "==8.4.2" },
@@ -231,6 +237,11 @@ source = { url = "https://github.com/Living-Proof-Labs/livingproof-common/releas
 wheels = [
     { url = "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/livingproof_common-1.0.0-py3-none-any.whl", hash = "sha256:8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c" },
 ]
+
+[[package]]
+name = "livingproof-evaluator"
+version = "0.0.0"
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.0#550079fcc68b557920150e12d3c2d04db62ae8a4" }
 
 [[package]]
 name = "markdown"
