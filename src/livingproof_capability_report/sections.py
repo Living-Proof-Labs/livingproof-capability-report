@@ -22,8 +22,6 @@ from .steps import (
 
 PASS, FAIL = narrative.PASS, narrative.FAIL
 
-WORST = {"max": "highest", "min": "lowest"}
-
 
 def esc(value):
     return html.escape(str(value), quote=True)
@@ -274,78 +272,35 @@ def context(report, summary, description):
 
 
 def failures(report, summary):
-    """#40 failure section: stored primary-failure counts and worst values."""
+    """#40 failure section: stored primary-failure counts.
+
+    The reporter's own "Worst value per check" table and its "No worst values stored"
+    sentence are gone (#230): no evaluator declares the verifier's ``worst`` values.
+    """
     run = stored_run(report, summary)
     fs = _dict(run.get("failure_summary"))
-    worst = _list(run.get("worst"))
-    limits = _dict(run_limits(report, summary))
     ids = summary.get("result_ids") or []
     many = narrative.repeat_name(report=report, result_ids=ids, plural=True, capital=True)
-    one = narrative.repeat_name(report=report, result_ids=ids, capital=True)
-    if not fs and not worst:
+    if not fs:
         return ""
     out = ["<section class='failures'><h3>Why trials failed</h3>"]
-    if fs:
+    out.append(
+        f"<p>{esc(failure_count(fs.get('failed_trials'), summary.get('n')) or fs.get('failed_trials'))}. "
+        "Each failed trial is counted once, under the primary failure the verifier "
+        "stored; its other failures are listed with it below.</p>"
+    )
+    rows = [
+        f"<tr><td>{esc(b.get('check'))}</td>"
+        f"<td>{esc(b.get('count'))}</td>"
+        f"<td>{esc(', '.join(str(s) for s in _list(b.get('seeds'))))}</td></tr>"
+        for b in _list(fs.get("by_primary"))
+        if isinstance(b, dict)
+    ]
+    if rows:
         out.append(
-            f"<p>{esc(failure_count(fs.get('failed_trials'), summary.get('n')) or fs.get('failed_trials'))}. "
-            "Each failed trial is counted once, under the primary failure the verifier "
-            "stored; its other failures are listed with it below.</p>"
+            "<table class='primary'><thead><tr><th>Primary failure</th><th>Trials</th>"
+            f"<th>{many}</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
         )
-        rows = [
-            f"<tr><td>{esc(b.get('check'))}</td>"
-            f"<td>{esc(b.get('count'))}</td>"
-            f"<td>{esc(', '.join(str(s) for s in _list(b.get('seeds'))))}</td></tr>"
-            for b in _list(fs.get("by_primary"))
-            if isinstance(b, dict)
-        ]
-        if rows:
-            out.append(
-                "<table class='primary'><thead><tr><th>Primary failure</th><th>Trials</th>"
-                f"<th>{many}</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
-            )
-    if worst:
-        rows = []
-        for w in worst:
-            if not isinstance(w, dict):
-                continue
-            check = w.get("check")
-            if w.get("observed") is None:
-                value = "none observed"
-                if legacy_evidence.is_exit(check) and w.get("missing") is not None:
-                    missed = failure_count(w["missing"], summary.get("n"))
-                    value = (
-                        f"no exit time, {missed}"
-                        if missed
-                        else f"no exit time in {w['missing']} trials"
-                    )
-            else:
-                value = f"{num(w['observed'])} {w.get('unit', '')}".strip()
-                if w.get("wall"):
-                    value += f" ({narrative._wall(w['wall'])})"
-                if legacy_evidence.is_exit(check) and w.get("missing"):
-                    missed = failure_count(w["missing"], summary.get("n"))
-                    value += f"; no exit time, {missed}" if missed else ""
-            lim = [
-                f"{num(limits[k]['value'])} {limits[k].get('unit', '')}".strip()
-                for k in legacy_evidence.limit_keys(check)[:1]
-                if isinstance(limits.get(k), dict) and "value" in limits[k]
-            ]
-            rows.append(
-                f"<tr><td>{esc(check)}</td>"
-                f"<td>{esc(WORST.get(w.get('worst'), w.get('worst', '')))}</td><td>{esc(value)}</td>"
-                f"<td>{esc('' if w.get('seed') is None else w['seed'])}</td>"
-                f"<td>{esc('' if w.get('t') is None else narrative._fmt(w['t']) + ' s')}</td>"
-                f"<td>{esc(', '.join(lim))}</td></tr>"
-            )
-        out.append(
-            "<h4>Worst value per check (all trials, as stored)</h4>"
-            "<table class='worst'><thead><tr><th>Check</th><th>Worst is</th><th>Value</th>"
-            f"<th>{one}</th><th>Time</th><th>Limit</th></tr></thead><tbody>"
-            + "".join(rows)
-            + "</tbody></table>"
-        )
-    elif fs:
-        out.append("<p class='muted'>No worst values stored for this run.</p>")
     out.append("</section>")
     return "".join(out)
 
