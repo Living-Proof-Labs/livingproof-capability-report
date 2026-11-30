@@ -87,38 +87,6 @@ def position(check):
     return names.index(check) if check in _BY_ID else len(names)
 
 
-def failure_words(failure, fmt, num):
-    """Frozen sentence for one stored failure, or None when the check is not this format."""
-    check = failure.get("check")
-    if not known(check):
-        return None
-    t = f" at {fmt(failure['t'])} s" if failure.get("t") is not None else ""
-    if is_contact(check):
-        depth = f" ({fmt(failure['observed'], decimals=3)} m in)" if failure.get("observed") else ""
-        side = (failure.get("wall") or "").removeprefix("wall-")
-        return f"touched {'the ' + side + ' wall' if side else 'a wall'}{t}{depth}"
-    if is_exit(check):
-        via = failure.get("via")
-        if isinstance(via, str) and via.startswith("wall-"):
-            return f"left the hallway through the {via.removeprefix('wall-')} wall{t}"
-        if via == "exit-outside-segment":
-            return f"crossed the exit line outside the exit segment{t}"
-        if failure.get("observed") is None:
-            return f"did not reach the exit within {fmt(failure.get('limit'))} s"
-        return (
-            f"reached the exit at {fmt(failure['observed'], failure.get('limit'))} s > "
-            f"{fmt(failure.get('limit'), failure['observed'])} s"
-        )
-    observed, limit = failure.get("observed"), failure.get("limit")
-    if observed is None:
-        return f"{check} not measured"
-    if kind(check) == "lateral":
-        return f"drifted {fmt(observed, limit)} m > {num(limit)} m from the centreline{t}"
-    if is_fall(check):
-        return f"base dropped to {fmt(observed, limit)} m < {num(limit)} m{t}"
-    return None
-
-
 def _dict(value):
     return value if isinstance(value, dict) else {}
 
