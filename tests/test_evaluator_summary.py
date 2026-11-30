@@ -225,7 +225,7 @@ def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not()
         visible.index("<article class='summary-card'") : visible.index("</article>") + 10
     ]
     assert "<svg class='success-ring'" in card
-    assert "Walk the hallway" in card
+    assert "walk-hallway" in card  # The stored capability, not the mission title (#250).
     assert line in card
     assert "<h2>Steps, by success</h2>" not in visible  # Removed from the report (#207).
     card_text = re.sub(r"<[^>]+>", " ", card)

@@ -891,11 +891,9 @@ def _run_time_html(run_dt):
 
 def _compared_hero(report, summary, run_dt=None):
     """The one outcome and the stored statement. No success ring and no rate."""
-    description = report["source_bundle"].get("description")
-    mission = description.get("mission") if isinstance(description, dict) else None
-    headline = _visible(mission.get("title")) if isinstance(mission, dict) else ""
-    if not headline:
-        headline = _visible(summary.get("capability"))
+    # The heading is the run's stored capability, never the scenario description's
+    # mission title: no evaluator declared that title (#250).
+    headline = _visible(summary.get("capability"))
     statement = repeat_statement(summary)
     grade = summary.get("grade") if isinstance(summary.get("grade"), str) else ""
     title = f"<h2 class='run-title'>{esc(headline)}</h2>" if headline else ""
@@ -908,11 +906,9 @@ def _compared_hero(report, summary, run_dt=None):
 def _hero(report, summary, run_dt=None):
     if compared_block(summary) is not None:
         return _compared_hero(report, summary, run_dt)
-    description = report["source_bundle"].get("description")
-    mission = description.get("mission") if isinstance(description, dict) else None
-    headline = _visible(mission.get("title")) if isinstance(mission, dict) else ""
-    if not headline:
-        headline = _visible(summary.get("capability"))
+    # The heading is the run's stored capability, never the scenario description's
+    # mission title: no evaluator declared that title (#250).
+    headline = _visible(summary.get("capability"))
     shown = describe_success(summary.get("k"), summary.get("n"))
     if shown is None:
         phrase, face, complete, fill = "Success rate not stored", "", False, 0

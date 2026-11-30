@@ -441,6 +441,7 @@ def _bundle(
     result_id: str,
     run_id: str,
     capability: str,
+    capability_title: str,
     grade: str,
     started: str,
     trial_completed: str,
@@ -492,7 +493,9 @@ def _bundle(
         "decisions": [decision],
         "runs": [
             {
-                "capability": capability,
+                # The run's capability title is demo data and says so; the card heading
+                # is this title, never the scenario description's mission title (#250).
+                "capability": capability_title,
                 "spec": {
                     "repository": SPECS_REPO,
                     "tag": TAG,
@@ -690,6 +693,7 @@ def _hallway_run(
         result_id="stock-seed-01",
         run_id=run_id,
         capability=HALLWAY_CAP,
+        capability_title="Walk the lorem hallway demo data",
         grade=grade,
         started=started,
         trial_completed=trial_completed,
@@ -730,6 +734,7 @@ def _pose_run(
         result_id="stock-seed-01",
         run_id=run_id,
         capability=POSE_CAP,
+        capability_title="Hold the lorem pose demo data",
         grade=grade,
         started=started,
         trial_completed=completed,
