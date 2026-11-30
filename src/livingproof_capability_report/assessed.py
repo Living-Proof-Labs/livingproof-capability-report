@@ -37,6 +37,10 @@ SUMMARY_KEYS = (
     "prototype",
 )
 RUN_KEYS = tuple(k for k in SUMMARY_KEYS if k != "wilson95") + ("interval",)
+# A run nobody graded (no evaluator that grades was declared) leaves the grade fields
+# out entirely, and its trials carry no decision (#252). The summary keeps only these.
+UNGRADED_KEYS = ("capability", "spec", "system", "environment", "run_id", "result_ids")
+GRADE_KEYS = ("k", "n", "required_passes", "interval", "grade", "rationale", "failures")
 
 
 def is_assessed(bundle):
@@ -53,6 +57,9 @@ def _need(container, key, where, kind=None):
 
 
 def _decision(result):
+    """The stored decision, or None when the trial carries none (#252)."""
+    if "decision" not in result:
+        return None
     where = f"result '{result['id']}'"
     stored = _need(result, "decision", where, dict)
     where = f"result '{result['id']}' decision"
@@ -70,6 +77,16 @@ def _decision(result):
 
 def _summary(run, index):
     where = f"assessment run {index}"
+    if isinstance(run, dict) and "grade" not in run:
+        present = [key for key in GRADE_KEYS if key in run]
+        if present:
+            raise ValueError(f"Bundle 1.1.0: {where} has '{present[0]}' but no 'grade'")
+        for key in UNGRADED_KEYS:
+            _need(run, key, where)
+        summary = {key: copy.deepcopy(run[key]) for key in UNGRADED_KEYS}
+        if "prototype" in run:
+            summary["prototype"] = copy.deepcopy(run["prototype"])
+        return summary
     for key in RUN_KEYS:
         _need(run, key, where)
     grade = _need(run, "grade", where, str)
@@ -95,7 +112,7 @@ def report_from_bundle(loaded, evidence_links=None):
     if not is_assessed(bundle):
         raise ValueError(f"Expected bundle {BUNDLE_VERSION}, got {bundle.get('schema_version')!r}")
     assessment = _need(bundle, "assessment", "bundle", dict)
-    for key in ("format", "policy", "aggregation", "decisions", "runs"):
+    for key in ("format", "policy", "aggregation", "runs"):
         _need(assessment, key, "bundle assessment")
     if assessment["format"] != FORMAT:
         raise ValueError(
@@ -104,9 +121,19 @@ def report_from_bundle(loaded, evidence_links=None):
     policy = assessment["policy"]
     for key in ("id", "version"):
         _need(policy, key, "bundle assessment policy", str)
-    decisions = [_decision(r) for r in bundle["results"]]
-    stored = {d.get("result_id"): d for d in assessment["decisions"] if isinstance(d, dict)}
-    for result, decision in zip(bundle["results"], decisions):
+    found = [_decision(r) for r in bundle["results"]]
+    if any(decision is not None for decision in found):
+        _need(assessment, "decisions", "bundle assessment")
+    listed_decisions = assessment.get("decisions") or []
+    stored = {d.get("result_id"): d for d in listed_decisions if isinstance(d, dict)}
+    for result, decision in zip(bundle["results"], found):
+        if decision is None:
+            if result["id"] in stored:
+                raise ValueError(
+                    f"Bundle 1.1.0: assessment decisions list result '{result['id']}', "
+                    "which has no decision"
+                )
+            continue
         listed = stored.get(result["id"])
         if listed is None:
             raise ValueError(
@@ -133,7 +160,7 @@ def report_from_bundle(loaded, evidence_links=None):
         "human_contributions": {"schema_version": "1.0.0", "assessments": []},
         "evidence_state": copy.deepcopy(loaded["evidence_state"]),
         "groups": core.aggregate(bundle["results"]),
-        "decisions": decisions,
+        "decisions": [decision for decision in found if decision is not None],
     }
     runs = [_summary(run, i) for i, run in enumerate(assessment["runs"])]
     known = {r["id"] for r in bundle["results"]}
@@ -143,6 +170,21 @@ def report_from_bundle(loaded, evidence_links=None):
             raise ValueError(
                 f"Bundle 1.1.0: assessment run {i} names unknown result '{unknown[0]}'"
             )
+    # Each run is all or nothing: a graded run has a decision on every trial it names,
+    # and a run with no grade has none.
+    decided = {r["id"]: d is not None for r, d in zip(bundle["results"], found)}
+    for i, run in enumerate(assessment["runs"]):
+        graded = "grade" in run
+        for rid in run["result_ids"]:
+            if graded and not decided[rid]:
+                raise ValueError(
+                    f"Bundle 1.1.0: assessment run {i} is graded but result '{rid}' has no decision"
+                )
+            if not graded and decided[rid]:
+                raise ValueError(
+                    f"Bundle 1.1.0: assessment run {i} has no grade but result '{rid}' "
+                    "has a decision"
+                )
     if runs:
         report["summaries"] = runs
     if evidence_links:
