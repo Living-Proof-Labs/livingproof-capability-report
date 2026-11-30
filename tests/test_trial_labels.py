@@ -149,7 +149,7 @@ def test_seed_model_goldens_still_say_seed():
         page = (ROBOTS / f"{name}.html").read_text(encoding="utf-8")
         md = (ROBOTS / f"{name}.md").read_text(encoding="utf-8")
         assert "<th>Seeds</th>" in page and "<th>Seed</th>" in page
-        assert "seed 1" in page and "(seeds " in page
+        assert "seed 1" in page
         assert "Per-seed failures" in md and "(seed " in md and "seeds " in md
     older = (EXPECTED / "report.md").read_text(encoding="utf-8")
     linked = (EXPECTED / "report-with-links.md").read_text(encoding="utf-8")

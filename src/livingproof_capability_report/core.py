@@ -355,7 +355,6 @@ def render(
     full = escape(json.dumps(public, indent=2, ensure_ascii=False, allow_nan=False))
     evidence = elinks.html_block(report, retention)
     nav = html_theme.history_markup(history)
-    headers = "".join(sections.header(report, s, description) for s in runs)
     summary = html_summary(report, bundle, escape)
     detail = "".join(
         "<section class='run-detail'>"
@@ -407,7 +406,6 @@ def render(
                 "Fixture evidence, not robot safety certification. Stored decisions; "
                 "no regrading. Incompatible environments and revisions remain separate."
             ),
-            headers=headers,
             summary=summary,
             detail=detail,
             table=others,
@@ -425,7 +423,6 @@ def render(
             "Fixture evidence, not robot safety certification. Stored decisions; "
             "no regrading. Incompatible environments and revisions remain separate."
         ),
-        headers=headers,
         summary=summary,
         detail=detail,
         table=others,

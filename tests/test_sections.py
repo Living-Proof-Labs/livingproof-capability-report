@@ -14,7 +14,6 @@ import json
 import os
 import re
 import shutil
-from html import escape
 from pathlib import Path
 
 import pytest
@@ -94,20 +93,9 @@ def test_test_context_scroll_region_is_keyboard_focusable():
 
 def test_g1_header_context_failures_and_grid():
     page = top(render(report(bundle("g1")), "html"))
-    verdict = page[page.index("<section class='verdict'") : page.index("<section id='summary'>")]
-    for text in (
-        "unitree-g1 · stock 1.1.0 — Walk the hallway in the Open hallway",
-        "<strong>FAIL</strong>",
-        "12 successes, 60%; overall FAIL",
-        "90% required",
-        "<strong>Expected:</strong> The robot starts at the hallway entrance",
-        "<strong>Actual:</strong> 8 failures, 40%; primary failure: "
-        "hallway-lateral-limit in 8 (seeds 4, 5, 7, 9, 12, 14, 15, 18).",
-    ):
-        assert escape(text, quote=False) in verdict or text in verdict, text
-    assert "PASS" not in verdict  # #39: no PASS wording on a FAIL result
-    assert "Wilson" not in verdict and "95% interval" not in verdict
-    assert verdict and page.index("<section class='verdict'") < page.index("<table class='failed'")
+    assert "<section class='verdict'" not in page
+    assert "<strong>Expected:</strong>" not in page
+    assert "<strong>Actual:</strong>" not in page
     # Context card: stored limits, unrounded, with their formulas and inputs.
     assert (
         "unitree-g1 · stock may drift up to 0.49 m either side of the centreline: half the "
@@ -163,7 +151,7 @@ def test_stored_values_are_shown_not_recomputed():
     data["results"][3]["decision"]["primary_failure"]["observed"] = 1.23
     data["results"][3]["provenance"]["limits"]["lateral_limit"]["value"] = 0.4
     page = top(render(report(data), "html"))
-    assert "hallway-lateral-limit in 8 (seeds 99)" in page and "<td>9.87 m</td>" in page
+    assert "<td>hallway-lateral-limit</td><td>8</td><td>99</td>" in page and "<td>9.87 m</td>" in page
     assert "<td>9.87 m</td>" in page and "drifted 1.23 m" in page
     # Trials disagreeing on their limits: none is picked, the card says so.
     assert "may drift up to" not in page and "store different limits" in page

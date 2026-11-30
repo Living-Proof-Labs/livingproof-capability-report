@@ -15,11 +15,8 @@ from . import legacy_evidence
 from . import narrative
 from .links import html_links
 from .steps import (
-    compared_block,
     disagreement_text,
     failure_count,
-    repeat_statement,
-    required_percentage,
     success_count,
 )
 
@@ -126,51 +123,6 @@ def _limit_line(name, limit):
     return f"{name}: {head}{formula}" + (f" ({shown})" if shown else "")
 
 
-def header(report, summary, description):
-    """#39 verdict header: robot/config/mission in words, the grade, and either the
-    stored success count or the compared-repeat statement. Then the expected
-    sentence (spec) and the actual summary (verifier)."""
-    grade = summary["grade"]
-    mission = _dict(_dict(description).get("mission"))
-    world = _dict(_dict(description).get("world"))
-    robot = narrative._robot(summary["system"])
-    what = mission.get("title") or _dict(summary.get("spec")).get("capability") or "capability"
-    where = world.get("title") or _dict(summary.get("environment")).get("id")
-    title = f"{robot} {summary['system'].get('version', '')}".strip() + f" — {what}"
-    if where:
-        title += f" in the {where}" if world.get("title") else f" on {where}"
-    # The stored Wilson interval is not a headline. The run card shows it, when present,
-    # as muted text under the success rate. A compared run has no rate: the grade
-    # above is the one outcome, and the fact is the stored agreement statement.
-    compared = compared_block(summary) is not None
-    if compared:
-        facts = [repeat_statement(summary)]
-    else:
-        counted = success_count(summary.get("k"), summary.get("n"))
-        required = required_percentage(summary.get("required_passes"), summary.get("n"))
-        facts = [
-            f"{counted}; overall {grade}" if counted else None,
-            required,
-        ]
-    facts = [fact for fact in facts if fact]
-    # A compared run with no statement has no rate fact. Keep the empty list for
-    # every other run so those pages stay as they are.
-    fact_list = "<ul class='facts'>" + "".join(f"<li>{esc(x)}</li>" for x in facts) + "</ul>"
-    if compared and not facts:
-        fact_list = ""
-    out = [
-        f"<section class='verdict' data-grade='{esc(grade)}'>",
-        f"<p class='robot'>{esc(title)}</p>",
-        f"<p class='grade'><strong>{esc(grade)}</strong></p>",
-        fact_list,
-    ]
-    if mission.get("description"):
-        out.append(f"<p><strong>Expected:</strong> {esc(mission['description'])}</p>")
-    out.append(f"<p><strong>Actual:</strong> {esc(html_actual(report, summary))}</p>")
-    out.append("</section>")
-    return "".join(out)
-
-
 def why_lines(report, summary):
     """Markdown bullets from the stored failure_summary and worst values, or None."""
     run = stored_run(report, summary)
@@ -195,37 +147,6 @@ def why_lines(report, summary):
             f"(primary) — {many} {seeds}{tail}"
         )
     return lines
-
-
-def html_actual(report, summary):
-    """Actual line for HTML. Check names are the stored check ids, not a built-in glossary."""
-    fs = _dict(stored_run(report, summary).get("failure_summary"))
-    if not fs:
-        counted = success_count(summary.get("k"), summary.get("n"))
-        required = required_percentage(summary.get("required_passes"), summary.get("n"))
-        parts = [part for part in (counted, required) if part]
-        return ". ".join(parts) + ("." if parts else "")
-    failed = fs.get("failed_trials")
-    if not failed:
-        counted = success_count(summary.get("k"), summary.get("n"))
-        disagreed = disagreement_text(summary)
-        if disagreed:
-            return disagreed
-        return f"No trial failed: {counted}." if counted else "No trial failed."
-    many = narrative.repeat_name(
-        report=report, result_ids=summary.get("result_ids") or [], plural=True
-    )
-    parts = []
-    for b in _list(fs.get("by_primary")):
-        if not isinstance(b, dict):
-            continue
-        listed = ", ".join(str(s) for s in _list(b.get("seeds")))
-        parts.append(f"{b.get('check')} in {b.get('count')} ({many} {listed})")
-    text = failure_count(failed, summary.get("n")) or f"{failed} failures"
-    if parts:
-        text += "; primary failure: " + "; ".join(parts)
-    disagreed = disagreement_text(summary)
-    return f"{text}. {disagreed}" if disagreed else text + "."
 
 
 def actual(report, summary):
