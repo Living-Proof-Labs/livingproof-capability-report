@@ -88,7 +88,18 @@ def test_the_shared_script_keeps_the_release_smoke_assertions():
         "https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.1.1/report.json"
         in text
     )
-    assert "apt-get install -y /packages/*_all.deb" in text
     assert 'grep -q "Separate contexts"' in text
     assert r"[\"decisions\"]) == 8" in text
     assert text.startswith("#!/usr/bin/env bash\nset -euo pipefail\n")
+
+
+def test_the_render_smoke_survives_an_ubuntu_archive_outage():
+    """PR 263's first run (46423951909) failed on the ubuntu:24.04 leg because
+    archive.ubuntu.com timed out, not because of the render. Install the same way as
+    tools/smoke.py does, through tools/apt-install.sh (issue #187's mirror fallback),
+    so the check fails only on a real render regression."""
+    text = SCRIPT.read_text()
+    assert ':/apt-install.sh:ro"' in text
+    assert "sh /apt-install.sh /packages/*_all.deb" in text
+    assert "apt-get update" not in text
+    assert "apt-get install" not in text
