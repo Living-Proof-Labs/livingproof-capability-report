@@ -230,10 +230,17 @@ def render(
         raise ValueError("Optional evaluator presentations are supported only for HTML")
     if report.get("report_version") != "1.0.0":
         raise ValueError("Unsupported report version")
+    source = report.get("source_bundle")
+    ungraded_allowed = isinstance(source, dict) and source.get("schema_version") == "1.1.0"
     for s in report.get("summaries") or []:
-        # An ungraded run leaves every grade field out entirely (#252). A summary that
-        # keeps a count or interval but drops its grade, or stores a null one, is refused.
-        if isinstance(s, dict) and not any(key in s for key in _SUMMARY_GRADE_KEYS):
+        # In a 1.1.0 bundle an ungraded run leaves every grade field out entirely (#252).
+        # A summary that keeps a count or interval but drops its grade, or stores a null
+        # one, is refused. A 1.0.0 bundle's summary always needs its grade.
+        if (
+            ungraded_allowed
+            and isinstance(s, dict)
+            and not any(key in s for key in _SUMMARY_GRADE_KEYS)
+        ):
             continue
         check_grade(s.get("grade") if isinstance(s, dict) else None)
     bundle = validate_bundle(report["source_bundle"])
