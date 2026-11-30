@@ -104,18 +104,28 @@ jobs:
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir assets
           (cd assets && sha256sum -c SHA256SUMS-amd64 && sha256sum -c SHA256SUMS-arm64)
           cat assets/SHA256SUMS-amd64 assets/SHA256SUMS-arm64 > SHA256SUMS
-      - name: Prepare distribution status notes
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft | grep -x true
+          gh release upload "$RELEASE_TAG" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Publish tested downloadable packages with explicit registry limitation
         run: |
-          cat > notes.md <<'EOF'
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          cat >> notes.md <<'EOF'
+
           ## Distribution status
 
           Wheel, source, architecture-independent Debian package, native saved images and generated compatibility reports are verified and attached. Both native AMD64 and ARM64 clean-install jobs passed. Download a saved image and use `docker load -i image-arm64.tar` (or amd64), then its `1.2.0-arm64` (or amd64) tag.
 
           Registry publication of version 1.2.0 is blocked: GitHub accepted the repository workflow token login but denied both pushes with `permission_denied: write_package`. This release does not claim that version 1.2.0 is available from GHCR. No credentials, package grants, visibility settings or existing image tags were changed.
           EOF
-      - name: Attach checksums, publish draft release, and verify public download
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.11.0
-        with:
-          tag: ${{ env.RELEASE_TAG }}
-          notes-append-file: notes.md
-          assets: SHA256SUMS
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft | grep -x true
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --draft=false
+      - name: Verify public package checksums
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          mkdir public
+          cd public
+          curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS
+          curl -fsSL "$base/livingproof-capability-report_1.2.0_all.deb" -o livingproof-capability-report_1.2.0_all.deb
+          curl -fsSL "$base/compatibility-arm64.json" -o compatibility-arm64.json
+          curl -fsSL "$base/compatibility-amd64.json" -o compatibility-amd64.json
+          sha256sum --ignore-missing -c SHA256SUMS

@@ -106,14 +106,15 @@ def assert_workflow_gates_public_assets(text):
     assert "image-id-${{ matrix.architecture }}.txt" in smoke
     assert "defusedxml" in smoke
     assert "debian:13-slim" in str(jobs["verify-registry"])
-    uploads = [
-        line.strip().removeprefix("run:").strip()
-        for line in text.splitlines()
-        if "gh release upload" in line
+    publish_steps = [
+        step
+        for step in jobs["publish-release"]["steps"]
+        if str(step.get("uses", "")).startswith(
+            "Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@"
+        )
     ]
-    assert uploads == [
-        'gh release upload "$RELEASE_TAG" public/* --repo "$GITHUB_REPOSITORY" --clobber'
-    ]
+    assert len(publish_steps) == 1
+    assert publish_steps[0]["with"]["assets"] == "public/*"
 
 
 def test_workflow_gates_public_assets_on_registry_verification():
