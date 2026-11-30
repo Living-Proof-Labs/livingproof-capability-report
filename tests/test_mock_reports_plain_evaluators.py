@@ -33,6 +33,9 @@ REAL_PHRASES = (
     "Every trial that ended on its own stopped for a reason the plan allows.",
     "Every recording read is a usable MCAP file that matches media.json",
     "required channels are the default /base_pose, /joint_states",
+    "Longest gap allowed",
+    "Channels every recording needs",
+    "/base_pose, /joint_states",
 )
 
 
