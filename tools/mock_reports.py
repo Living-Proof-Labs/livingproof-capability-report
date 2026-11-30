@@ -245,6 +245,21 @@ FACTS_PASS = [
         "detail": "Runner, world and configuration match the lock.",
     },
     {
+        "state": "passed",
+        "label": "Mock plan count",
+        "detail": "The planned trial count matches the mock lock.",
+    },
+    {
+        "state": "passed",
+        "label": "Stop reasons the plan allows",
+        "detail": "Every mock trial stopped for an allowed reason.",
+    },
+    {
+        "state": "passed",
+        "label": "Required recording channels",
+        "detail": "The required mock channels have messages.",
+    },
+    {
         "state": "not_checked",
         "label": "Spec files",
         "detail": "The mock run did not record which spec files it used.",
@@ -256,13 +271,13 @@ FACTS_PASS = [
     },
     {
         "state": "setting",
-        "label": "Longest gap allowed",
-        "detail": "0.05 s",
+        "label": "Mock gap limit",
+        "detail": "0.20 s",
     },
     {
         "state": "setting",
-        "label": "Channels every recording needs",
-        "detail": "/base_pose, /joint_states",
+        "label": "Mock required channels",
+        "detail": "/lorem_pose, /ipsum_states",
         "default": True,
     },
 ]
@@ -277,6 +292,11 @@ FACTS_FAIL = [
         "state": "passed",
         "label": "Set-up matches the mock lock",
         "detail": "Runner, world and configuration match the lock.",
+    },
+    {
+        "state": "passed",
+        "label": "Mock plan count",
+        "detail": "The planned trial count matches the mock lock.",
     },
     {
         "state": "failed",
