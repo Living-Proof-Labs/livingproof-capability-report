@@ -148,7 +148,8 @@ def test_seed_model_goldens_still_say_seed():
     for name in ("g1", "go1", "t1"):
         page = (ROBOTS / f"{name}.html").read_text(encoding="utf-8")
         md = (ROBOTS / f"{name}.md").read_text(encoding="utf-8")
-        assert "<th>Seed</th>" in page  # The Primary failure table's Seeds column went (#229).
+        # Neither the Primary failure table (#229) nor the Worst value table (#230) is drawn.
+        assert "<th>Seeds</th>" not in page and "<th>Seed</th>" not in page
         assert "seed 1" in page
         assert "Per-seed failures" in md and "(seed " in md and "seeds " in md
     older = (EXPECTED / "report.md").read_text(encoding="utf-8")

@@ -106,12 +106,13 @@ def test_g1_header_context_failures_and_grid():
     assert "0.52 + 2 x 0.05 = 0.620 m &lt;= 1.5 m" in page
     assert "walls in the MuJoCo simulation are visual only" not in page
     assert "<code>left_hallway</code>" not in page
-    # Failure section: stored worst values with seed and time; no Primary failure
-    # table of the reporter's own (#229).
+    # No failure section of the reporter's own: no Primary failure table (#229) and no
+    # Worst value table (#230).
+    assert "<section class='failures'>" not in page
     assert "<table class='primary'>" not in page
     assert (
         "<td>hallway-lateral-limit</td><td>highest</td><td>0.6887 m</td><td>12</td><td>11.42 s</td>"
-        in page
+        not in page
     )
     # Trial list: each failed trial once with its stored status; passes as chips. No
     # failure wording of the reporter's own (#231).
@@ -129,7 +130,7 @@ def test_t1_failures_are_shown_in_full():
     assert page.count("<td data-label='Status'>FAIL</td>") == 20
     assert "left the hallway through the right wall" not in page  # #231
     assert "half its 0.541 m width" in page
-    assert "no exit time, 20 failures, 100%" in page
+    assert "no exit time, 20 failures, 100%" not in page  # The Worst value table went (#230).
     assert "chip pass" not in page
 
 
@@ -149,8 +150,8 @@ def test_stored_values_are_shown_not_recomputed():
     data["results"][3]["provenance"]["limits"]["lateral_limit"]["value"] = 0.4
     page = top(render(report(data), "html"))
     assert "<td>99</td>" not in page  # No Primary failure table (#229).
-    assert "<td>9.87 m</td>" in page
-    assert "drifted 1.23 m" not in page  # No failure wording of the reporter's own (#231).
+    # No Worst value table (#230) and no failure wording of the reporter's own (#231).
+    assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" not in page
     # Trials disagreeing on their limits: none is picked, the card says so.
     assert "may drift up to" not in page and "store different limits" in page
 
