@@ -222,7 +222,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "build", specifier = "==1.6.1" },
-    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'", git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.6" },
+    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'", git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.12" },
     { name = "mkdocs-click", specifier = "==0.9.0" },
     { name = "playwright", specifier = "==1.56.0" },
     { name = "pytest", specifier = "==8.4.2" },
@@ -241,7 +241,7 @@ wheels = [
 [[package]]
 name = "livingproof-evaluator"
 version = "0.0.0"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.6#e5834e70588364cd8d7ccf1d9dd9c3a5d21b2d75" }
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator?tag=v1.15.12#8fcb83536c487943cf2ee8e4f587f53132a9a8de" }
 
 [[package]]
 name = "markdown"
