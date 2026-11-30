@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -36,6 +37,24 @@ def run(args, **kwargs):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def brand_css():
+    """Return the pinned docs brand after checking its sha256 (see docs-brand.lock.json)."""
+    pin = json.loads((ROOT / "docs-brand.lock.json").read_text())
+    local = os.environ.get("DOCS_BRAND_SOURCE")
+    if local:
+        data = subprocess.check_output(
+            ["git", "-C", local, "show", f"{pin['commit']}:{pin['path']}"]
+        )
+    else:
+        url = f"https://raw.githubusercontent.com/{pin['repository']}/{pin['commit']}/{pin['path']}"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            data = response.read()
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != pin["sha256"]:
+        raise ValueError(f"Docs brand {pin['version']} sha256 is {actual}, pinned {pin['sha256']}")
+    return data
 
 
 def planned():
@@ -358,6 +377,8 @@ print(json.dumps({'commands': walk(report, 'livingproof-capability-report'),
             {"Maintainers": [{"Pages": "pages.md"}, {"Working agreement": "working-agreement.md"}]},
         ],
     )
+    (source / "assets").mkdir(parents=True, exist_ok=True)
+    (source / "assets/brand.css").write_bytes(brand_css())
     (OUT / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     subprocess.run(
         [sys.executable, "-m", "zensical", "build", "--clean", "-f", str(OUT / "mkdocs.yml")],
