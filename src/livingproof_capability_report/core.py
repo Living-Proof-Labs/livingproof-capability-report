@@ -240,8 +240,12 @@ def render(
     if digest(bundle) != report["source_bundle_sha256"]:
         raise ValueError("Source bundle digest does not match report")
     decisions = report["decisions"]
-    # A trial with no stored decision has none in the report either (#252).
-    decided = [r for r in bundle["results"] if "decision" in r]
+    # In a 1.1.0 bundle a trial with no stored decision has none in the report either
+    # (#252). In a 1.0.0 bundle the reporter made every decision, so each result has one.
+    if bundle.get("schema_version") == "1.1.0":
+        decided = [r for r in bundle["results"] if "decision" in r]
+    else:
+        decided = bundle["results"]
     if (
         len(decisions) != len(decided)
         or {d["result_id"] for d in decisions} != {r["id"] for r in decided}
