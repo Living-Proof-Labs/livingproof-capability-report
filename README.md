@@ -453,9 +453,11 @@ copies the run under `ROBOT/SCENARIO/runs/RUN_ID/`, and writes:
 `REPORTS_DIR` may already hold earlier runs, for example restored from the last Pages
 deploy. They are rechecked and kept byte for byte; `--exclude-run RUN_ID` (repeatable) drops
 one. Copied MCAP, video and media expire after `--evidence-retention-days` (default 7); the
-report pages and checksums stay. `--git-dir` names a checkout used to show the release tag of
-each tested commit. The command then checks every link, checksum and published word, and exits
-non-zero on any problem. It never fetches anything and never regrades a run.
+report pages and checksums stay. Each run shows the `ref` its `run.json` records, exactly as
+recorded: a `vX.Y.Z` release tag for a released run, otherwise the 40-character commit. Any
+other `ref` stops the build; a run with no `ref` shows its commit. The command never runs
+`git` or reads the caller's repository. It then checks every link, checksum and published word,
+and exits non-zero on any problem. It never fetches anything and never regrades a run.
 
 `--repository` (default `GITHUB_REPOSITORY`; the command refuses to run without it, or when it
 is not `OWNER/NAME`) names the caller. Only that repository's own CI run pages (`https://github.com/OWNER/NAME/actions/runs/N`,

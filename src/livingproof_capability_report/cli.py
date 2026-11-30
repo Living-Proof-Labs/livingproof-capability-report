@@ -342,12 +342,6 @@ _REPOSITORY_SHAPE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-
     help="Current run id that may replace its own folder on a same-run retry.",
 )
 @click.option(
-    "--git-dir",
-    type=click.Path(exists=True, file_okay=False, path_type=Path),
-    default=None,
-    help="Checkout used to find the release tag that points at each tested commit.",
-)
-@click.option(
     "--exclude-run",
     "exclude_runs",
     multiple=True,
@@ -373,7 +367,6 @@ def site_command(
     evidence_retention_days,
     now,
     allow_replace_run_id,
-    git_dir,
     exclude_runs,
     validated_viewer_runs,
     repository,
@@ -403,7 +396,6 @@ def site_command(
             now=now or None,
             days=evidence_retention_days,
             allow_replace_run_id=allow_replace_run_id or None,
-            git_dir=git_dir,
             exclude_runs=exclude_runs,
             repository=repository,
             validated_viewer_runs=validated_viewer_runs,

@@ -566,6 +566,20 @@ def _release_html(record: dict, *, linked: bool = True) -> str:
     tag = _stored_text(record.get("release_tag") or record.get("bundle_tag") or commit.get("tag"))
     sha = _stored_text(commit.get("sha")) or ""
     commit_url = safe_href(_stored_text(commit.get("url")))
+    ref = _stored_text(record.get("ref"))
+    if ref is not None and COMMIT_SHA.fullmatch(ref):
+        ref_url = None
+        if commit_url and "/commit/" in commit_url:
+            ref_url = safe_href(commit_url.split("/commit/", 1)[0] + f"/commit/{ref}")
+        title = html.escape(f"Commit {ref}", quote=True)
+        if linked and ref_url:
+            return (
+                f'<a class="release is-fallback" href="{html.escape(ref_url, quote=True)}" '
+                f'title="{title}">{html.escape(ref)}</a>'
+            )
+        return f'<span class="release is-fallback" title="{title}">{html.escape(ref)}</span>'
+    if ref is not None:
+        tag = ref
     if tag is not None:
         if commit_url and "/commit/" in commit_url:
             tag_url = safe_href(commit_url.split("/commit/", 1)[0] + f"/releases/tag/{tag}")
