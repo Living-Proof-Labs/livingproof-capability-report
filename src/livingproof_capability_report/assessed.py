@@ -170,6 +170,21 @@ def report_from_bundle(loaded, evidence_links=None):
             raise ValueError(
                 f"Bundle 1.1.0: assessment run {i} names unknown result '{unknown[0]}'"
             )
+    # Each run is all or nothing: a graded run has a decision on every trial it names,
+    # and a run with no grade has none.
+    decided = {r["id"]: d is not None for r, d in zip(bundle["results"], found)}
+    for i, run in enumerate(assessment["runs"]):
+        graded = "grade" in run
+        for rid in run["result_ids"]:
+            if graded and not decided[rid]:
+                raise ValueError(
+                    f"Bundle 1.1.0: assessment run {i} is graded but result '{rid}' has no decision"
+                )
+            if not graded and decided[rid]:
+                raise ValueError(
+                    f"Bundle 1.1.0: assessment run {i} has no grade but result '{rid}' "
+                    "has a decision"
+                )
     if runs:
         report["summaries"] = runs
     if evidence_links:
