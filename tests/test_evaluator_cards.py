@@ -81,7 +81,7 @@ def _two_evaluators(*, grade="PASS", k=1, n=1, integrity=None):
 
 
 def _front(report):
-    return summary_front(report, "<p class='stored'>stored run</p>")
+    return summary_front(report)
 
 
 def _tabs(front):
@@ -172,11 +172,12 @@ def test_every_panel_is_closed_and_nothing_is_selected_on_load(report):
     assert [tab["attrs"]["aria-selected"] for tab in tabs] == ["false", "false"]
 
 
-def test_a_failing_run_marks_the_host_as_speaking_but_still_loads_closed():
+def test_a_failing_run_makes_no_card_speak_for_findings_it_did_not_declare():
+    # No card hosts the run record (#207), so a failing run gives no card a voice.
     front = _front(_two_evaluators(grade="FAIL", k=0, n=1))
     nodes, tabs, _panels = _tabs(front)
     speaking = [tab for tab in tabs if "is-speaking" in _classes(tab)]
-    assert len(speaking) == 1
+    assert speaking == []
     assert all("open" not in node["attrs"] for node in _find(nodes, "details"))
     assert [tab["attrs"]["aria-selected"] for tab in tabs] == ["false", "false"]
 
@@ -216,12 +217,11 @@ def test_the_tabs_are_one_exclusive_group_and_every_id_is_unique_on_the_page():
     assert {t["attrs"]["id"] for t in tabs} == {f"{GROUP}-tab-1", f"{GROUP}-tab-2"}
 
 
-def test_the_stored_run_sits_in_the_host_panel_and_the_panel_heading_is_the_title():
+def test_no_panel_hosts_a_run_record_and_the_panel_heading_is_the_title():
     front = _front(_two_evaluators())
     nodes, _tabs_, panels = _tabs(front)
-    hosts = [p for p in panels if "stored run" in p["text"]]
-    assert len(hosts) == 1
-    assert hosts[0]["text"].startswith("Scenario")
+    assert front.count("<div class='stored-run'></div>") == len(panels) == 2
+    assert panels[0]["text"].startswith("Scenario")
 
 
 def _script(front):
@@ -713,6 +713,8 @@ def _tab_chrome(page, selector):
 
 def test_in_a_browser_speaking_and_quiet_tabs_change_on_hover_and_focus_in_both_themes(tmp_path):
     report = json.loads(json.dumps(_two_evaluators(grade="FAIL", k=0, n=1)))
+    scenario = report["source_bundle"]["results"][0]["evaluator_results"][0]
+    scenario["descriptor"]["findings"] = [{"text": "The robot left the route.", "tier": "verdict"}]
     path = _themed_page(_front(report), tmp_path)
     manager, browser = _chromium()
     try:

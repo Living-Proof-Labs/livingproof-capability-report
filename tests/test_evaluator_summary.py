@@ -8,6 +8,8 @@ from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.core import load_bundle, render
 from livingproof_capability_report.evaluators import (
     FALLBACK_TITLE,
+    NO_DESCRIPTOR,
+    NO_EVALUATION,
     all_quiet_line,
     grouping_headline,
     order_findings,
@@ -203,36 +205,15 @@ def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not()
     failed = _visible(render(report(bundle("g1")), "html"))
     line = "<p class='assessment-failure'>12 successes, 60%; overall FAIL.</p>"
     assert line in failed
-    assert failed.index(line) < failed.index("<details class='eval-disclosure'")
-    panel = failed[
-        failed.index("<div class='eval-panel'>") : failed.index("<div class='stored-run'")
-    ]
-    assert "Tier:" not in panel
-    assert panel.count("No evaluator descriptor was stored.") == 1
-    assert "display name" not in panel and "icon" not in panel
+    assert failed.index(line) < failed.index(NO_EVALUATION)
     passed = report(bundle("g1"))
     passed["summaries"][0]["grade"] = "PASS"
     passed["summaries"][0]["k"] = passed["summaries"][0]["n"]
     quiet = render(passed, "html")
     assert "<p class='assessment-failure'" not in quiet
-    assert "1 evaluator is satisfied." in quiet
+    assert "evaluator is satisfied" not in quiet
     assert "evaluators are satisfied" not in quiet
-    page = render(report(bundle("g1")), "html")
-    visible = _visible(page)
-    assert "No evaluator descriptor was stored." in visible
-    assert (
-        "display name"
-        not in visible[
-            visible.index("<div class='eval-panel'>") : visible.index("<div class='stored-run'")
-        ]
-    )
-    panel = visible[
-        visible.index("<div class='eval-panel'>") : visible.index("<div class='stored-run'")
-    ]
-    assert "Tier:" not in panel
-    assert "icon" not in panel
-    assert "eval-name-full'>Evaluator</span>" in visible
-    assert ">E</span>" in visible
+    visible = failed
     assert "Scenario evaluator" not in visible
     assert "20 runs" not in visible
     assert "seeds 1 to 20" not in visible
@@ -240,13 +221,13 @@ def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not()
     # The stored assessment acceptance is still the structured fields.
     assert "90% required" in visible
     assert "12 successes, 60%" in visible
-    details = visible.index("<details class='eval-disclosure'")
-    assert "<svg class='success-ring'" in visible[:details]
-    assert "Walk the hallway" in visible[:details]
-    assert "<p class='assessment-failure'>12 successes, 60%; overall FAIL.</p>" in visible[:details]
-    assert "open" not in visible[details : details + 80]
-    assert visible.index("<h2>Steps, by success</h2>") > details
-    card = visible[visible.index("<article class='summary-card'") :]
+    card = visible[
+        visible.index("<article class='summary-card'") : visible.index("</article>") + 10
+    ]
+    assert "<svg class='success-ring'" in card
+    assert "Walk the hallway" in card
+    assert line in card
+    assert "<h2>Steps, by success</h2>" not in visible  # Removed from the report (#207).
     card_text = re.sub(r"<[^>]+>", " ", card)
     assert not re.search(r"\b\d+ of \d+\b", card_text)
 
@@ -284,3 +265,25 @@ def test_three_trial_run_does_not_show_the_stock_twenty_run_sentence():
     card = page[page.index("<article class='summary-card'") :]
     visible_card = re.sub(r"<[^>]+>", " ", card)
     assert not re.search(r"\b\d+ of \d+\b", visible_card)
+
+
+def test_no_evaluator_results_mean_no_cards_and_the_report_says_there_was_no_evaluation():
+    """The reporter makes up no "Evaluator" placeholder card (#207)."""
+    failed = report(bundle("g1"))
+    passed = report(bundle("g1"))
+    passed["summaries"][0]["grade"] = "PASS"
+    passed["summaries"][0]["k"] = passed["summaries"][0]["n"]
+    for value in (failed, passed):
+        assert not any(r.get("evaluator_results") for r in value["source_bundle"]["results"])
+        page = _visible(render(value, "html"))
+        card = page[page.index("<article class='summary-card'") : page.index("</article>")]
+        assert f'<p class="no-evaluation" role="status">{NO_EVALUATION}</p>' in card
+        for absent in (
+            "<details class='eval-disclosure'",
+            "role='tablist'",
+            "eval-name-full'>Evaluator</span>",
+            NO_DESCRIPTOR,
+            "<span class='pip'",
+            "is satisfied",
+        ):
+            assert absent not in page, absent

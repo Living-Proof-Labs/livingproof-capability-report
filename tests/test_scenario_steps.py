@@ -1,4 +1,7 @@
-"""Scenario-step success rings in the HTML report.
+"""Scenario-step success rings, as ``steps.scenario_steps`` builds them.
+
+The HTML report no longer renders these panels (#207): a card shows only what its
+evaluator declared. The builder is kept and tested here directly.
 
 Rates are the share of stored PASS assessments. The G1 fixture is 12, 13, 19 and 20
 passes out of 20: lateral 60%, wall 65%, exit 95%, fall 100%. The run ring uses the
@@ -17,7 +20,12 @@ from livingproof_capability_report.cli import report as cli
 from livingproof_capability_report.core import render
 from livingproof_capability_report.narrative import _interval
 from livingproof_capability_report.html_theme import success_badge
-from livingproof_capability_report.steps import describe_success, durations_by_result, esc
+from livingproof_capability_report.steps import (
+    describe_success,
+    durations_by_result,
+    esc,
+    scenario_steps,
+)
 from test_sections import bundle, report
 from test_trial_labels import BUNDLE, stored, visible_html
 
@@ -70,7 +78,7 @@ def test_g1_fixture_step_rates_are_60_65_95_and_100():
         "hallway-exit-reached": (19, 95),
         "hallway-fall": (20, 100),
     }
-    page = _visible(render(report(data), "html"))
+    page = scenario_steps(report(data))
     # Step names are the feature spec's success_criteria text, not a built-in glossary.
     criteria = {
         item["evaluator"]: item["text"]
@@ -118,18 +126,20 @@ def test_headline_and_rings_do_not_carry_the_wilson_interval():
         f"{_interval(stored_report['summaries'][0]['wilson95'])}"
     )
     assert text == "95% confidence range for the success rate: 39–78%"
-    assert f"<p class='confidence'>{text}</p>" in page
+    assert "confidence range" not in page  # The panels left the report (#207).
+    steps = scenario_steps(stored_report)
+    assert f"<p class='confidence'>{text}</p>" in steps
     # Under the rate, outside the ring. The spec's stored grading sentence may still say Wilson.
-    hero = page[page.index("<div class='run-hero'>") : page.index("<p class='confidence'>")]
+    hero = steps[steps.index("<div class='run-hero'>") : steps.index("<p class='confidence'>")]
     assert "39–78%" not in hero and "Wilson" not in hero
     stored_report["summaries"][0].pop("wilson95")
-    quiet = render(stored_report, "html")
+    quiet = scenario_steps(stored_report)
     assert "confidence range" not in quiet
-    assert "39–78%" not in _visible(quiet)
+    assert "39–78%" not in quiet
 
 
 def test_close_labels_mark_steps_one_trial_apart_and_ties_share_a_place():
-    page = _visible(render(report(bundle("g1")), "html"))
+    page = scenario_steps(report(bundle("g1")))
     data = bundle("g1")
     criteria = {
         item["evaluator"]: item["text"]
@@ -147,7 +157,7 @@ def test_close_labels_mark_steps_one_trial_apart_and_ties_share_a_place():
         f"{exit_name} and {fall} are one trial apart, "
         "so they are not distinguishable from each other." in page
     )
-    small = _visible(render(stored(), "html"))
+    small = scenario_steps(stored())
     assert "<span class='place tie'>=3</span>" in small
     assert (
         "required_passes"
@@ -157,7 +167,7 @@ def test_close_labels_mark_steps_one_trial_apart_and_ties_share_a_place():
 
 
 def test_wall_margin_is_clearance_on_a_pass_and_penetration_on_a_fail():
-    page = render(report(bundle("g1")), "html")
+    page = scenario_steps(report(bundle("g1")))
     criteria = {
         item["evaluator"]: item["text"]
         for item in bundle("g1")["description"]["mission"]["success_criteria"]
@@ -192,7 +202,7 @@ def test_wall_margin_is_clearance_on_a_pass_and_penetration_on_a_fail():
 def test_trial_number_is_the_stored_seed_and_duration_comes_from_the_observation():
     data = bundle("g1")
     data["results"][0]["original_result"]["seed"] = 41
-    page = render(report(data), "html")
+    page = scenario_steps(report(data))
     assert "<td data-label='Trial'>41</td>" in _step(page, _label("g1", "hallway-lateral-limit"))
     assert page.count("<td data-label='Duration'><span class='cell-value'>—</span>") == 80
     durations = durations_by_result(
@@ -203,7 +213,7 @@ def test_trial_number_is_the_stored_seed_and_duration_comes_from_the_observation
         "stock-seed-02": 13.25,
         "stock-seed-03": 8.75,
     }
-    observed = render(stored(), "html", observations=durations)
+    observed = scenario_steps(stored(), durations)
     for text, count in (("11.50 s", 4), ("13.25 s", 4), ("8.75 s", 4)):
         cell = f"<td data-label='Duration'><span class='cell-value'>{text}</span>"
         assert observed.count(cell) == count
@@ -212,18 +222,8 @@ def test_trial_number_is_the_stored_seed_and_duration_comes_from_the_observation
         cli, ["render", str(BUNDLE / "manifest.json"), "--format", "html"]
     )
     assert rendered.exit_code == 0, rendered.output
-    assert (
-        rendered.output.count("<td data-label='Duration'><span class='cell-value'>11.50 s</span>")
-        == 4
-    )
-    assert (
-        rendered.output.count("<td data-label='Duration'><span class='cell-value'>13.25 s</span>")
-        == 4
-    )
-    assert (
-        rendered.output.count("<td data-label='Duration'><span class='cell-value'>8.75 s</span>")
-        == 4
-    )
+    # The rendered report no longer carries the step panels, or their durations (#207).
+    assert "<td data-label='Duration'>" not in rendered.output
     # The only script is the small one that keeps the evaluator tabs' aria-selected current.
     assert rendered.output.count("<script") == rendered.output.count(
         "<script data-eval-tabs>"
@@ -234,13 +234,13 @@ def test_insufficient_evidence_is_named_and_values_are_escaped():
     data = bundle("g1")
     data["results"][0]["assessments"][1]["status"] = "INSUFFICIENT_EVIDENCE"
     data["results"][0]["assessments"][1]["evaluator"] = "hallway-lateral-limit"
-    page = render(report(data), "html")
+    page = scenario_steps(report(data))
     row = _row(_step(page, _label("g1", "hallway-lateral-limit")), 1)
     assert "Insufficient evidence" in row
     assert "Not met" not in row
     data = bundle("g1")
     data["results"][0]["assessments"][0]["evaluator"] = "<script>alert(1)</script>"
-    escaped = render(report(data), "html")
+    escaped = scenario_steps(report(data))
     assert "<script>" not in escaped
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in escaped
 
@@ -249,20 +249,19 @@ def test_no_pass_bar_without_required_passes_and_markdown_snapshots_stay():
     data = bundle("g1")
     for result in data["results"]:
         result["provenance"]["plan"].pop("required_passes")
-    page = _visible(render(report(data), "html"))
-    block = page[page.index("scenario-steps") : page.index("<section class='verdict'")]
+    page = scenario_steps(report(data))
+    block = page[page.index("scenario-steps") :]
     assert "required_passes" not in block
     assert "k-of-n" not in block
     assert "<p class='pct'>60% success</p>" in block
-    full = render(report(bundle("g1")), "html")
-    assert "<span class='nowrap'>90% required</span>" in full
-    assert "required_passes" in full
+    assert "<span class='nowrap'>90% required</span>" in scenario_steps(report(bundle("g1")))
+    assert "required_passes" in render(report(bundle("g1")), "html")
     for name in ("g1", "go1", "t1"):
         markdown = render(report(bundle(name)), "markdown")
         assert legacy_provenance(markdown) == (ROBOTS / f"{name}.md").read_text(encoding="utf-8")
         assert "| 95% interval |" not in markdown
     # Evidence 2.0.0 still must not say "seed" in reader-visible HTML.
-    assert "seed" not in visible_html(render(stored(), "html")).lower()
+    assert "seed" not in visible_html(scenario_steps(stored())).lower()
 
 
 def _face(passed, total):
@@ -295,7 +294,7 @@ def test_percent_text_is_not_zero_padded_and_a_check_needs_every_trial():
     stored_report = report(bundle("g1"))
     stored_report["summaries"][0]["k"] = 199
     stored_report["summaries"][0]["n"] = 200
-    page = render(stored_report, "html")
+    page = scenario_steps(stored_report)
     hero = page[page.index("<div class='run-hero'>") : page.index("<h2>Steps, by success")]
     assert "&gt;99% success" in hero
     assert "199 successes, &gt;99%" in hero
@@ -321,7 +320,7 @@ def test_percent_text_is_not_zero_padded_and_a_check_needs_every_trial():
     assert "visibility='visible'" in done
     assert "Stored as complete success for every trial." in done
     # A rendered 0% step does not pad the ring.
-    quiet = _step(render(report(bundle("t1")), "html"), _label("t1", "hallway-lateral-limit"))
+    quiet = _step(scenario_steps(report(bundle("t1"))), _label("t1", "hallway-lateral-limit"))
     assert ">0%</text>" in quiet and ">00</text>" not in quiet and "0% success" in quiet
 
 
@@ -332,7 +331,7 @@ def test_a_missing_step_says_not_assessed_and_depth_omits_an_unknown_time():
         for item in data["results"][0]["assessments"]
         if item["evaluator"] != "hallway-lateral-limit"
     ]
-    missing = _row(_step(render(report(data), "html"), _label("g1", "hallway-lateral-limit")), 1)
+    missing = _row(_step(scenario_steps(report(data)), _label("g1", "hallway-lateral-limit")), 1)
     assert "Not assessed" in missing
     assert "step-result-neutral'>—</span>" not in missing
     data = bundle("g1")
@@ -344,7 +343,7 @@ def test_a_missing_step_says_not_assessed_and_depth_omits_an_unknown_time():
                 continue
             for failure in assessment["provenance"]["details"].get("failures") or []:
                 failure.pop("t", None)
-    untimed = _row(_step(render(report(data), "html"), _label("g1", "hallway-wall-contact")), 4)
+    untimed = _row(_step(scenario_steps(report(data)), _label("g1", "hallway-wall-contact")), 4)
     assert "Deepest penetration 0.0361 m" in untimed
     assert "at 11.10 s" not in untimed
     assert "First contact" in untimed

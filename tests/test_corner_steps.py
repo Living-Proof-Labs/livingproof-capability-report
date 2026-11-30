@@ -12,8 +12,10 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
+from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.cli import report as cli
-from livingproof_capability_report.steps import _observed
+from livingproof_capability_report.core import load_bundle
+from livingproof_capability_report.steps import _observed, scenario_steps
 
 CORNER = Path(__file__).parent / "fixtures/corner/g1-stock/manifest.json"
 
@@ -22,10 +24,11 @@ def test_a_real_walk_corner_bundle_renders_html(tmp_path):
     out = tmp_path / "report.html"
     result = CliRunner().invoke(cli, ["render", str(CORNER), "--format", "html", "-o", str(out)])
     assert result.exit_code == 0, result.output
-    page = out.read_text()
-    assert "corner at 3.88 s" in page
-    assert "(required corner)" in page
-    assert "float()" not in page
+    assert "float()" not in out.read_text()
+    # The report no longer renders the step cards (#207); their builder still does.
+    steps = scenario_steps(report_from_bundle(load_bundle(CORNER)))
+    assert "corner at 3.88 s" in steps
+    assert "(required corner)" in steps
 
 
 def test_list_and_text_observed_values_are_written_out_not_formatted_as_metres():

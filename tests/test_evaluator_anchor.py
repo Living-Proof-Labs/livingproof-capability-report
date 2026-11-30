@@ -38,7 +38,7 @@ def _front(*, scenario: bool, integrity: dict | None = None) -> str:
             {"run_id": run_id, "result_ids": ["stock-seed-01"], "grade": "PASS", "k": 1, "n": 1}
         ],
     }
-    return summary_front(report, "<p class='stored-status'>Stored overall status: PASS</p>")
+    return summary_front(report)
 
 
 class Tabs(HTMLParser):
@@ -118,7 +118,7 @@ def test_an_evaluator_id_is_made_safe_and_stays_unique():
         },
         "summaries": [{"run_id": run_id, "result_ids": ["r"], "grade": "PASS", "k": 1, "n": 1}],
     }
-    ids = Tabs(summary_front(report, "")).ids
+    ids = Tabs(summary_front(report)).ids
     anchors = [i for i in ids if i.startswith("evaluator-")]
     assert len(anchors) == 2 and len(set(ids)) == len(ids)
     assert all(re.fullmatch(r"evaluator-[A-Za-z0-9._-]+", a) for a in anchors)

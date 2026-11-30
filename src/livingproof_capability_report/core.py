@@ -332,7 +332,6 @@ def render(
         return html.escape(str(value), quote=True)
 
     from . import sections
-    from .steps import scenario_steps
 
     runs = [s for s in report.get("summaries") or [] if isinstance(s, dict)]
     in_runs = {r for s in runs for r in s.get("result_ids", [])}
@@ -382,19 +381,10 @@ def render(
         )
         if badge:
             badges.append(badge)
-    sections_body = html_theme.body_markup(
-        steps=scenario_steps(report, observations),
-        headers=headers,
-        summary=summary,
-        detail=detail,
-        table=others,
-        evidence=evidence,
-        pins=pins.section(pinned),
-        full=(
-            "<details class='lossless'><summary>Full lossless report</summary><pre>"
-            + full
-            + "</pre></details>"
-        ),
+    lossless = (
+        "<details class='lossless'><summary>Full lossless report</summary><pre>"
+        + full
+        + "</pre></details>"
     )
     if runs:
         from .evaluators import summary_front
@@ -402,9 +392,11 @@ def render(
         from .trusted_viewer import viewer_panels
 
         panels = viewer_panels(trusted_viewers, report, asset_root)
+        # The cards show only what their evaluators declared. The reporter-built
+        # scenario panels are not rendered; the rest of the run record stays at run
+        # level, after the cards (#207).
         front = summary_front(
             report,
-            sections_body,
             evaluator_results,
             presentations=presentations,
             viewer_panels=panels,
@@ -415,12 +407,13 @@ def render(
                 "Fixture evidence, not robot safety certification. Stored decisions; "
                 "no regrading. Incompatible environments and revisions remain separate."
             ),
-            headers="",
-            summary="",
-            detail="",
-            table="",
-            evidence="",
-            full="",
+            headers=headers,
+            summary=summary,
+            detail=detail,
+            table=others,
+            evidence=evidence,
+            pins=pins.section(pinned),
+            full=lossless,
             steps=front,
             header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
             history=nav,
@@ -442,7 +435,6 @@ def render(
             + full
             + "</pre></details>"
         ),
-        steps=scenario_steps(report, observations),
         header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
         history=nav,
         header_label=_header_label(report),

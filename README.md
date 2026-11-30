@@ -191,17 +191,19 @@ count and percentage (for example "12 successes, 60%"), the
 mission title when the feature spec has one, and one mark per evaluator result.
 Finding rows appear only when a result's descriptor lists them. The ring is the
 stored rate. A finding that is not in the verdict tier does not change it. Opening
-a mark shows that result's descriptor (title, version, purpose, source, tier, and
-detail text) and, for the run record, the sections below. Those sections use the
-feature spec (`description`), the run assessment, and descriptor text. A spec
-sentence that restates a plan, such as `description.mission.grading`, is not
+a mark shows only what that result declared: its descriptor (title, version,
+purpose, source, tier, and detail text). A card never holds the run record: the
+test context, trials, evidence, pins and full report follow the summary card at
+run level, and the reporter's own scenario step panels are not shown (#207). A
+spec sentence that restates a plan, such as `description.mission.grading`, is not
 shown: a stock sentence can still say "20 runs" on a 3-trial assessment. The
 acceptance line is that required count as a percentage of `n`, for example
-"90% required". Step names are
-the spec's `success_criteria` text. The stored Wilson 95% interval, when the
-assessment has one, is muted text in the run detail, not on the ring. Today's
-bundles do not carry a descriptor yet, so the mark uses the fallback name and
-the letter disc and says so.
+"90% required". A result without a descriptor uses the fallback name and the
+letter disc and says so. Each mark shows its own declared state, so a mark can show
+a tick on a failed run; the overall run status says FAIL. A quiet non-advisory
+mark says "No problems reported by this evaluator." in its panel and its
+accessible name. A run with no evaluator results gets no marks: the card says
+"No evaluation was stored for this run." The reporter makes up no placeholder mark.
 
 ### Deep-linking to an evaluator
 

@@ -49,6 +49,8 @@ NOT_GRADED_UNKNOWN = "Not graded: this report version doesn't recognise this sta
 ADVISORY_NOT_GRADED = "Advisory observations only; does not change the grade."
 RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/1\.\d+\.\d+$")
 NO_DESCRIPTOR = "No evaluator descriptor was stored."
+NO_EVALUATION = "No evaluation was stored for this run."
+NO_PROBLEMS = "No problems reported by this evaluator."
 _CHECK = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' aria-hidden='true' "
     "focusable='false'><path d='M3.2 8.2 6.1 11.1 12.8 4.4' fill='none' stroke='currentColor' "
@@ -317,7 +319,6 @@ def _view(
         "completed_at": completed_at,
         "late_note": "",
         "body_html": "",
-        "force_speaking": False,
         "letter": fallback_letter(short, title),
     }
 
@@ -846,14 +847,6 @@ def _run_failed(summary):
     return type(k) is int and type(n) is int and n > 0 and k < n
 
 
-def _fallback_view():
-    view = resolve_one({})
-    view["missing_descriptor"] = True
-    view["tier"] = ""
-    view["identity"] = FALLBACK_TITLE
-    return view
-
-
 def assessment_failure_line(summary):
     """One plain callout from the assessment when it failed and no finding was stored.
 
@@ -962,11 +955,11 @@ def _anchor_id(identity, seen):
 def _mark(view, group, column, anchor=None, *, show_time=True):
     """One tab (a details element holding only its summary) and its panel.
 
-    The tab is the summary. The panel carries the descriptor detail and, for the
-    mark that hosts it, the stored run. The mark label is ``view['title']`` as
+    The tab is the summary. The panel carries the descriptor detail; no mark hosts
+    the run record (#207). The mark label is ``view['title']`` as
     stored (or the "Evaluator" fallback); nothing is appended to it.
     """
-    speaking = bool(view["findings"]) or view.get("force_speaking")
+    speaking = bool(view["findings"])
     state = "is-speaking" if speaking else "is-quiet"
     grade = view["grade"]
     show_ring = speaking and grade is not None and grade < 100
@@ -999,7 +992,9 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
         face = f"{_icon_html(view)}{pip}"
         klass = f"eval-mark {state}{' is-error' if errored else ''}"
     accessible = view["accessible_name"]
-    if view.get("not_graded") and not speaking:
+    if _no_problems(view):
+        accessible = f"{view['title']}, no problems reported by this evaluator"
+    elif view.get("not_graded") and not speaking:
         accessible = f"{view['title']}, not graded"
     elif view.get("integrity_error") and not speaking:
         accessible = f"{view['title']}: error"
@@ -1175,9 +1170,21 @@ def _panel(view, *, show_time=True):
         bits.append(view["trusted_viewer_html"])
     if view["missing_descriptor"]:
         bits.append(f"<p class='descriptor-note'>{esc(NO_DESCRIPTOR)}</p>")
+    if _no_problems(view):
+        bits.append(f"<p class='meta no-problems'>{esc(NO_PROBLEMS)}</p>")
     bits.append(_details_row(view, show_time=show_time))
     bits.append(_integrity_glossary_link(view))
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
+
+
+def _no_problems(view):
+    """A quiet non-advisory card: its tick means only that it reported no problems (#207)."""
+    return not (
+        view["findings"]
+        or view.get("advisory")
+        or view.get("not_graded")
+        or view.get("integrity_error")
+    )
 
 
 def _loose_panel(view, *, show_time=True):
@@ -1385,7 +1392,7 @@ def render_example_card(
         view = resolve_one(item)
         view["body_html"] = item.get("body_html") or ""
         views.append(view)
-    quiet = not any(view["findings"] or view.get("force_speaking") for view in views)
+    quiet = not any(view["findings"] for view in views)
     klass = "summary-card is-compact" if compact else "summary-card"
     count_html = f"<p class='count'>{esc(count)}</p>" if count else ""
     return (
@@ -1401,10 +1408,8 @@ def render_example_card(
     )
 
 
-def summary_front(
-    report, stored_body, evidence_results=None, *, presentations=(), viewer_panels=None
-):
-    """Visible ring and marks. ``stored_body`` sits inside one mark's details."""
+def summary_front(report, evidence_results=None, *, presentations=(), viewer_panels=None):
+    """Visible ring and marks. A mark shows only what its evaluator declared (#207)."""
     runs = [summary for summary in report.get("summaries") or [] if isinstance(summary, dict)]
     docs = []
     for summary in runs:
@@ -1424,24 +1429,9 @@ def summary_front(
             view["trusted_viewer_html"] = viewer_panels[view["identity"]]
         views.append(view)
     failed = any(_run_failed(summary) for summary in runs)
-    if not views:
-        if not runs and not stored_body:
-            return ""
-        views = [_fallback_view()]
-    if stored_body and views:
-        # The run record stays one expansion away. With one mark, that mark
-        # holds it. With several, the first non-advisory mark after
-        # tier-then-title order holds it. descriptor.kind is not consulted.
-        # When every mark is advisory, the last advisory mark holds it, so no
-        # placeholder "Evaluator" mark is synthesized (#176) and the run record
-        # stays after every other panel, where the placeholder kept it. An
-        # advisory host is never made to speak: it is not a grading result.
-        ordered = order_marks(views)
-        host = next((v for v in ordered if not v.get("advisory")), ordered[-1])
-        host["body_html"] = stored_body
-        if failed and not host["findings"] and not host.get("advisory"):
-            host["force_speaking"] = True
-    quiet = not failed and not any(view["findings"] or view.get("force_speaking") for view in views)
+    if not views and not runs:
+        return ""
+    quiet = not failed and not any(view["findings"] for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
     latest_run_dt = max(valid_run_times) if valid_run_times else None
@@ -1456,10 +1446,13 @@ def summary_front(
         failure = "".join(
             f"<p class='assessment-failure'>{esc(line)}</p>" for line in lines if line
         )
-    return (
-        "<article class='summary-card'>"
-        f"{heroes}{failure}{render_marks(views, group='run-evaluators', quiet=quiet, anchors=True)}</article>"
+    # No evaluator results means no cards: the reporter makes up no placeholder (#207).
+    marks = (
+        render_marks(views, group="run-evaluators", quiet=quiet, anchors=True)
+        if views
+        else f'<p class="no-evaluation" role="status">{esc(NO_EVALUATION)}</p>'
     )
+    return f"<article class='summary-card'>{heroes}{failure}{marks}</article>"
 
 
 def _collapsed(value):

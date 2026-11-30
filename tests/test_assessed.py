@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from livingproof_capability_report import assessed
 from livingproof_capability_report.cli import report as cli
 from livingproof_capability_report.core import digest, load_bundle, render, require_decisions
+from livingproof_capability_report.steps import scenario_steps
 from test_hallway import EXPECTED, _links, example
 
 CONFIGS = [
@@ -320,8 +321,10 @@ def test_html_summary_wording_is_n_of_m_without_pass_on_a_fail(pair):
     assert "<dt>Observed</dt><dd>3 successes, 43%; overall FAIL</dd>" in top
     assert "Wilson" not in top
     assert "PASS" not in top.replace("all-required", "")
-    page = render(assessed.report_from_bundle(load_bundle(manifest)), "html")
-    assert "95% confidence range for the success rate: 10–71%" in page
+    stored = assessed.report_from_bundle(load_bundle(manifest))
+    # The scenario panels that show the range are no longer in the report (#207).
+    assert "95% confidence range" not in render(stored, "html")
+    assert "95% confidence range for the success rate: 10–71%" in scenario_steps(stored)
 
 
 def test_html_summary_escapes_every_value(pair):
