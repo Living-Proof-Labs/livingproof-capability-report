@@ -75,3 +75,46 @@ def test_an_ungraded_run_still_needs_its_identity_fields(tmp_path):
         result = CliRunner().invoke(cli, ["render", str(manifest), "--format", fmt])
         assert result.exit_code == 1, (fmt, result.output)
         assert "assessment run 0 is missing required field 'run_id'" in result.output, fmt
+
+
+def test_a_graded_run_whose_trials_have_no_decision_is_refused(tmp_path):
+    manifest = example(tmp_path)
+    data = json.loads(manifest.read_text())
+    for result in data["results"]:
+        result.pop("decision")
+    data["assessment"].pop("decisions")
+    manifest.write_text(json.dumps(data))
+    for fmt in FORMATS:
+        result = CliRunner().invoke(cli, ["render", str(manifest), "--format", fmt])
+        assert result.exit_code == 1, (fmt, result.output)
+
+
+def test_a_graded_run_missing_one_trial_decision_is_refused(tmp_path):
+    """Each run is all or nothing: a graded run needs a decision on every trial."""
+    manifest = example(tmp_path)
+    data = json.loads(manifest.read_text())
+    dropped = data["assessment"]["runs"][0]["result_ids"][0]
+    for result in data["results"]:
+        if result["id"] == dropped:
+            result.pop("decision")
+    data["assessment"]["decisions"] = [
+        d for d in data["assessment"]["decisions"] if d["result_id"] != dropped
+    ]
+    manifest.write_text(json.dumps(data))
+    for fmt in FORMATS:
+        result = CliRunner().invoke(cli, ["render", str(manifest), "--format", fmt])
+        assert result.exit_code == 1, (fmt, result.output)
+        assert dropped in result.output, (fmt, result.output)
+
+
+def test_an_ungraded_run_whose_trials_keep_their_decisions_is_refused(tmp_path):
+    """Each run is all or nothing: a run with no grade has no trial decisions."""
+    manifest = example(tmp_path)
+    data = json.loads(manifest.read_text())
+    for run in data["assessment"]["runs"]:
+        for key in GRADE_FIELDS:
+            run.pop(key, None)
+    manifest.write_text(json.dumps(data))
+    for fmt in FORMATS:
+        result = CliRunner().invoke(cli, ["render", str(manifest), "--format", fmt])
+        assert result.exit_code == 1, (fmt, result.output)
