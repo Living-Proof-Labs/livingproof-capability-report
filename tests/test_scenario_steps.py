@@ -109,11 +109,10 @@ def test_g1_fixture_step_rates_are_60_65_95_and_100():
 
 def test_headline_and_rings_do_not_carry_the_wilson_interval():
     page = render(report(bundle("g1")), "html")
-    verdict = page[page.index("<section class='verdict'") : page.index("<section id='summary'>")]
+    assert "<section class='verdict'" not in page
     summary = page[
         page.index("<section id='summary'>") : page.index("<section class='run-detail'>")
     ]
-    assert "Wilson" not in verdict and "95% interval" not in verdict and "39–78%" not in verdict
     assert "<dt>Wilson" not in summary and "39–78%" not in summary
     for label in _rings(page):
         assert "success" in label

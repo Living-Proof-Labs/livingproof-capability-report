@@ -95,6 +95,12 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Not checked" in facts
     assert "Setting:" in facts
     assert "Pack temperature" in facts
+    assert "Expected:" not in facts
+    assert "Actual:" not in facts
+    for run_page in pages.values():
+        assert "<section class='verdict'" not in run_page
+        assert "<strong>Expected:</strong>" not in run_page
+        assert "<strong>Actual:</strong>" not in run_page
 
     github_href = re.compile(r"""href=['"]https://github.com/[^'"]+['"]""", re.I)
     for path in reports.rglob("*.html"):

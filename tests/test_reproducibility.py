@@ -87,8 +87,8 @@ def test_identical_repeats_show_the_statement_and_no_rate():
         assert statement in where
     assert "Stored overall status: PASS" in face
     assert "<p class='assessment-failure'" not in face
-    assert "<section class='verdict'" in details
-    assert f"<li>{statement}</li>" in details
+    assert "<section class='verdict'" not in page
+    assert f"<dd>{statement}</dd>" in details
     assert "3 repeats" in markdown
     assert "N=" not in markdown and "N=" not in visible
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "100%"):
@@ -320,7 +320,7 @@ def test_disagreeing_repeats_never_say_no_trial_failed_and_quote_the_stored_find
     assert block["identical"] is False and "statement" not in block
     html, markdown, table = _actual_lines(report)
     expected = f"The repeats disagreed. {detail}"
-    assert html == [expected]
+    assert html == []
     assert markdown == [expected]
     assert table == [expected]
     for text in (render(report, "html"), render(report, "markdown"), render(report, "table")):
@@ -341,10 +341,7 @@ def test_a_robot_fail_with_disagreeing_repeats_keeps_its_failures_and_says_they_
     report = _report("robot-fail")
     detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
     html, markdown, table = _actual_lines(report)
-    assert html == [
-        f"1 failures; primary failure: hallway-lateral-limit in 1 (trials 2). "
-        f"The repeats disagreed. {detail}"
-    ]
+    assert html == []
     assert (
         markdown
         == table
@@ -358,21 +355,21 @@ def test_a_robot_fail_with_disagreeing_repeats_keeps_its_failures_and_says_they_
 def test_agreeing_single_seeded_and_no_key_actual_lines_are_unchanged():
     no_key = report_from_bundle(load_bundle(HALLWAY / "manifest.json"))
     assert _actual_lines(_report("identical")) == (
-        ["No trial failed."],
+        [],
         ["No trial failed."],
         ["No trial failed."],
     )
     single = "No trial failed: 1 success, 100%."
-    assert _actual_lines(_report("single")) == ([single], [single], [single])
+    assert _actual_lines(_report("single")) == ([], [single], [single])
     seeded = "1 failure, 33%; primary failure: lateral limit exceeded in 1 (seed 5)."
     assert _actual_lines(_report("seeded")) == (
-        ["1 failure, 33%; primary failure: hallway-lateral-limit in 1 (seeds 5)."],
+        [],
         [seeded],
         [seeded],
     )
     key = "2 failures, 67%; primary failure: lateral limit exceeded in 2 (trials 2, 3)."
     assert _actual_lines(no_key) == (
-        ["2 failures, 67%; primary failure: hallway-lateral-limit in 2 (trials 2, 3)."],
+        [],
         [key],
         [key],
     )

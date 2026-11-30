@@ -86,3 +86,14 @@ def test_scenario_panels_are_removed_and_the_run_record_stays_at_run_level(tmp_p
     for text in REST:
         assert page.count(text) == 1, text
         assert page.index(text) > cards_end, text
+
+
+def test_no_undeclared_run_outcome_card_is_rendered(tmp_path):
+    """The reporter never renders a run outcome card that no evaluator declared (#219)."""
+    value, _ = mock_report(tmp_path)
+    page = render(value, "html")
+    assert "<section class='verdict'" not in page
+    assert "<strong>Expected:</strong>" not in page
+    assert "<strong>Actual:</strong>" not in page
+    assert "</article><div class='card'><section id='summary'>" in page
+

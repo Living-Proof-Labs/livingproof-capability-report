@@ -166,7 +166,13 @@ def test_hallway_reports_match_v3_7_0(name):
             "",
         )
     )
-    assert normalized_html == strip_style(golden_html.replace(REMOVED_LABEL, ""))
+    expected_html = re.sub(
+        r"<div class='card'><section class='verdict'[^>]*>.*?</section></div>",
+        "",
+        golden_html.replace(REMOVED_LABEL, ""),
+        flags=re.S,
+    )
+    assert normalized_html == strip_style(expected_html)
     assert REMOVED_LABEL not in html
 
 
