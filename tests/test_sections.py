@@ -109,15 +109,11 @@ def test_g1_header_context_failures_and_grid():
         "<td>hallway-lateral-limit</td><td>highest</td><td>0.6887 m</td><td>12</td><td>11.42 s</td>"
         not in page
     )
-    # Grid: each failed trial once, primary then muted secondary; passes as chips.
+    # Trial list: each failed trial once with its stored status; passes as chips. No
+    # failure wording of the reporter's own (#231).
     assert page.count("<tr><td data-label='Trial' title='stock-seed-") == 8
-    assert (
-        "<span class='cell-value'>drifted 0.58 m &gt; 0.49 m from the centreline "
-        "at 10.56 s<br><span class='muted'>"
-        "then touched the left wall at 10.62 s (0.005 m in); then touched the left wall at "
-        "11.10 s (0.036 m in)</span></span>" in page
-    )
-    assert "then left the hallway through the left wall at 10.44 s" in page  # seed 15
+    assert page.count("<td data-label='Status'>FAIL</td>") == 8
+    assert "drifted 0.58 m" not in page and "then touched the left wall" not in page
     assert page.count("<li class='chip pass'") == 12
     assert "Environment</th>" not in page and "{&quot;id&quot;" not in page
 
@@ -126,8 +122,8 @@ def test_t1_failures_are_shown_in_full():
     page = top(render(report(bundle("t1")), "html"))
     assert "0 successes, 0%; overall FAIL" in page
     assert "<table class='primary'>" not in page  # #229
-    assert page.count("then left the hallway through the right wall") == 20
-    assert "&gt; 0.4795 m from the centreline" in page  # stored limit, unrounded
+    assert page.count("<td data-label='Status'>FAIL</td>") == 20
+    assert "left the hallway through the right wall" not in page  # #231
     assert "half its 0.541 m width" not in page  # No Test context (#232).
     assert "no exit time, 20 failures, 100%" not in page  # The Worst value table went (#230).
     assert "chip pass" not in page
@@ -150,8 +146,8 @@ def test_stored_values_are_shown_not_recomputed():
     data["results"][3]["provenance"]["limits"]["lateral_limit"]["value"] = 0.4
     page = top(render(report(data), "html"))
     assert "<td>99</td>" not in page  # No Primary failure table (#229).
-    # No Worst value table (#230).
-    assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" in page
+    # No Worst value table (#230) and no failure wording of the reporter's own (#231).
+    assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" not in page
     # No Test context (#232), so nothing is said about trials disagreeing on limits.
     assert "may drift up to" not in page and "store different limits" not in page
 
