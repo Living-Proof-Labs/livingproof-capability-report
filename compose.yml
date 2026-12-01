@@ -4,6 +4,14 @@ services:
       context: .
       target: development
     working_dir: /workspace/report
+    environment:
+      - HTTP_PROXY
+      - HTTPS_PROXY
+      - NO_PROXY
+      - http_proxy
+      - https_proxy
+      - no_proxy
     volumes:
       - .:/workspace/report
+      - "${DEV_CA_BUNDLE:-/dev/null}:/run/livingproof/extra-ca.crt:ro"
     init: true

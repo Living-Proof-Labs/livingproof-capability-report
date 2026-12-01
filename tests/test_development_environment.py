@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared tools must still install and test this Reporter's editable checkout."""
+import json
 import os
 from pathlib import Path
 
@@ -24,3 +25,19 @@ def test_shared_development_stage_keeps_reporter_environment():
 def test_development_uses_exact_editable_checkout():
     import livingproof_capability_report
     assert Path(livingproof_capability_report.__file__).resolve().is_relative_to(ROOT / "src")
+
+
+def test_development_reuses_upstream_optional_host_trust():
+    config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
+    assert config["postCreateCommand"] == ". /usr/local/bin/dev-ca-env.sh && task setup"
+    assert config["mounts"] == [
+        "source=${localEnv:DEV_CA_BUNDLE:/dev/null},target=/run/livingproof/extra-ca.crt,type=bind,readonly"
+    ]
+    compose = (ROOT / "compose.yml").read_text()
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"):
+        assert config["containerEnv"][name] == "${localEnv:" + name + "}"
+        assert f"      - {name}\n" in compose
+    assert '"${DEV_CA_BUNDLE:-/dev/null}:/run/livingproof/extra-ca.crt:ro"' in compose
+    assert "entrypoint:" not in compose
+    development = (ROOT / "Dockerfile").read_text().split("FROM python-base AS runtime")[0]
+    assert "ENTRYPOINT" not in development  # inherit upstream CA-aware entrypoint
