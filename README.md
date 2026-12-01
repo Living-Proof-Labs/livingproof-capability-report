@@ -600,3 +600,9 @@ Absent flags keep the previous render, except that a public page no longer shows
 GitHub Actions artifact address. Markdown still lists a stored https url when no
 `path` was supplied, so an existing links file keeps its pull-request text. Rendering
 refuses a per-trial link whose status disagrees with the stored decision for that seed.
+
+The development target (used by Compose and the devcontainer) extends the
+immutable Living Proof development image pinned in `Dockerfile`. `task setup`
+still installs this Reporter checkout and its own `uv.lock` into
+`/tmp/report-venv`; it does not use a preinstalled Reporter. Host packaging,
+Debian, runtime-image and browser verification retain their existing paths.
