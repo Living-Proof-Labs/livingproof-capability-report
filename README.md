@@ -354,6 +354,14 @@ task dev:verify
 task dev:shell
 ```
 
+On a host using a TLS-inspecting proxy, set `DEV_CA_BUNDLE` to the host's PEM
+CA bundle before starting Compose or the devcontainer. It is mounted read-only;
+the released development image's `dev-ca-env.sh` combines it with the container
+trust bundle for development commands. With no override, `/dev/null` is mounted
+and normal container trust remains in effect. Both paths forward the host's
+uppercase and lowercase HTTP/HTTPS proxy and no-proxy variables. No certificate
+or credential belongs in this repository.
+
 The [devcontainer](.devcontainer/devcontainer.json) builds that same target for
 VS Code, Cursor and GitHub Codespaces. Reopen in the container; its creation hook
 runs `task setup`. Inside, use `task check`, `task test` and `task verify` directly.
@@ -600,3 +608,9 @@ Absent flags keep the previous render, except that a public page no longer shows
 GitHub Actions artifact address. Markdown still lists a stored https url when no
 `path` was supplied, so an existing links file keeps its pull-request text. Rendering
 refuses a per-trial link whose status disagrees with the stored decision for that seed.
+
+The development target (used by Compose and the devcontainer) extends the
+immutable Living Proof development image pinned in `Dockerfile`. `task setup`
+still installs this Reporter checkout and its own `uv.lock` into
+`/tmp/report-venv`; it does not use a preinstalled Reporter. Host packaging,
+Debian, runtime-image and browser verification retain their existing paths.
