@@ -1,13 +1,20 @@
 """Fetch exact reviewed common-library release artifacts for packaging only."""
 
 import hashlib
+import tomllib
 from pathlib import Path
 from urllib.request import urlopen
 
-BASE = "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/"
+ROOT = Path(__file__).resolve().parents[1]
+LOCK = tomllib.loads((ROOT / "uv.lock").read_text())
+COMMON, = [package for package in LOCK["package"] if package["name"] == "livingproof-common"]
+WHEEL, = COMMON["wheels"]
+BASE, WHEEL_NAME = WHEEL["url"].rsplit("/", 1)
+BASE += "/"
 FILES = {
-    "livingproof_common-1.0.0-py3-none-any.whl": "8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c",
-    "python3-livingproof-common_1.0.0_all.deb": "2c8902d5a2353917f47f851395dd2cfaf5f4314697ba052acdf8bc56d6fcf0c2",
+    WHEEL_NAME: WHEEL["hash"].removeprefix("sha256:"),
+    f"python3-livingproof-common_{COMMON['version']}_all.deb":
+        "a7ca0210c4e209de4d93dcb2ed9448e6e0a289611e944a3bb13c7b97207f4ba8",
 }
 
 

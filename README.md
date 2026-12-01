@@ -377,7 +377,8 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
-Version policy is supplied by released [livingproof-common v1.0.0](https://github.com/Living-Proof-Labs/livingproof-common/releases/tag/v1.0.0).
+Version policy is supplied by livingproof-common, selected in `pyproject.toml` and resolved in `uv.lock`.
+Source installs use the matching released Common wheel directory with `pip install --find-links=/path/to/release/wheels livingproof_capability_report-<version>.tar.gz`, including for the isolated build.
 The reporter supplies only its own package and repository context; no version
 algorithm is copied here. Build and runtime dependencies pin the same library.
 
