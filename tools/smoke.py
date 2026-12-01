@@ -120,7 +120,7 @@ subprocess.run(
 )
 source = """set -eu
 python -m venv /tmp/from-source
-/tmp/from-source/bin/pip install --find-links=/packages/wheels /packages/livingproof_capability_report-*.tar.gz
+/tmp/from-source/bin/pip install /packages/livingproof_common-*.whl /packages/livingproof_capability_report-*.tar.gz
 cd /tmp
 /tmp/from-source/bin/livingproof-capability-report validate /input/manifest.json
 /tmp/from-source/bin/python /probe.py /results/source.json source-distribution
