@@ -22,7 +22,7 @@ A [demo reports site (demo data)](reports/index.html) is published with this doc
 
 ## Install a release
 
-Download the wheel or Debian package and `SHA256SUMS` from
+In a fresh directory for one release, download the wheel or Debian package and `SHA256SUMS` from
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
 The Debian package is `Architecture: all`: it ships only pure-Python reporter
 files and metadata. Apt installs architecture-appropriate `python3-click`,
@@ -31,7 +31,7 @@ into system Python, private interpreter, native wheel or vendored virtual
 environment is included. The native support matrix is documented below.
 
 ```sh
-sudo apt install ./python3-livingproof-common_1.0.0_all.deb ./livingproof-capability-report_*_all.deb
+sudo apt install ./python3-livingproof-common_*_all.deb ./livingproof-capability-report_*_all.deb
 livingproof-capability-report --help
 ```
 
@@ -39,11 +39,11 @@ Alternatively, use a Python 3.11+ virtual environment (never system-wide pip):
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install ./livingproof_common-1.0.0-py3-none-any.whl ./livingproof_capability_report-*.whl
+.venv/bin/pip install ./livingproof_common-*-py3-none-any.whl ./livingproof_capability_report-*.whl
 .venv/bin/livingproof-capability-report --help
 ```
 
-The common wheel and `python3-livingproof-common_1.0.0_all.deb` are included as
+The common wheel and `python3-livingproof-common_*_all.deb` are included as
 unchanged, checksum-verified upstream release assets. Install the common Debian
 package alongside the reporter `.deb` with apt. No PyPI or apt index is assumed
 for this library. Other wheel dependencies resolve normally; the architecture-specific downloadable wheelhouse targets CPython 3.12 and
@@ -377,7 +377,15 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
-Version policy is supplied by released [livingproof-common v1.0.0](https://github.com/Living-Proof-Labs/livingproof-common/releases/tag/v1.0.0).
+Version policy is supplied by livingproof-common, selected in `pyproject.toml` and resolved in `uv.lock`.
+The isolated source build uses the checksum-pinned Common build requirement,
+which is tested for agreement with the lock. From a fresh directory containing
+only one release, install the source archive and its matching Common wheel:
+
+```sh
+.venv/bin/pip install ./livingproof_common-*-py3-none-any.whl ./livingproof_capability_report-*.tar.gz
+.venv/bin/livingproof-capability-report --help
+```
 The reporter supplies only its own package and repository context; no version
 algorithm is copied here. Build and runtime dependencies pin the same library.
 
