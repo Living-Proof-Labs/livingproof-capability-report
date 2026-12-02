@@ -6,9 +6,10 @@ import platform
 import tarfile
 import re
 import subprocess
+import sys
 from pathlib import Path
 
-from fetch_common import fetch
+from fetch_common import fetch, fetch_wheel
 
 architecture = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
 version = os.environ.get("VERSION", "0.0.0")
@@ -27,10 +28,46 @@ trust = (
 )
 root = Path(__file__).resolve().parents[1]
 dist = root / "dist"
+if sys.argv[1:] == ["--debian"]:
+    fetch(dist)
+    subprocess.run(
+        [
+            "docker",
+            "build",
+            *network,
+            "-f",
+            "tools/Dockerfile.packages",
+            "-t",
+            "livingproof-report-packager",
+            ".",
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "docker",
+            "run",
+            *network,
+            *trust,
+            "--rm",
+            "-e",
+            f"OUTPUT_UID={os.getuid()}",
+            "-e",
+            f"OUTPUT_GID={os.getgid()}",
+            "-v",
+            f"{dist}:/out",
+            "livingproof-report-packager",
+            version,
+        ],
+        check=True,
+    )
+    sys.exit(0)
+if sys.argv[1:]:
+    raise SystemExit("Usage: package.py [--debian]")
 if dist.exists() and list(dist.iterdir()):
     raise SystemExit("Use a fresh checkout or remove prior generated dist files before packaging")
 dist.mkdir(exist_ok=True)
-fetch(dist)
+fetch_wheel(dist)
 env = {**os.environ, "SETUPTOOLS_SCM_PRETEND_VERSION": version}
 subprocess.run(["uv", "build", "--out-dir", str(dist)], env=env, check=True)
 subprocess.run(
@@ -48,36 +85,18 @@ subprocess.run(
     ],
     check=True,
 )
+# Use the same native Python base as the runtime: collecting wheels does not
+# need Ubuntu apt or dpkg. The public archive still filters out Common.
 subprocess.run(
     [
-        "docker",
-        "build",
-        *network,
-        "-f",
-        "tools/Dockerfile.packages",
-        "-t",
-        "livingproof-report-packager",
-        ".",
-    ],
-    check=True,
-)
-subprocess.run(
-    [
-        "docker",
-        "run",
-        *network,
-        *trust,
-        "--rm",
-        "-e",
-        f"OUTPUT_UID={os.getuid()}",
-        "-e",
-        f"OUTPUT_GID={os.getgid()}",
-        "-v",
-        f"{dist}:/out",
-        "-v",
-        f"{dist}/requirements.txt:/requirements.txt:ro",
-        "livingproof-report-packager",
-        version,
+        "docker", "run", *network, *trust, "--rm",
+        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+        "-v", f"{dist}:/out",
+        "python:3.12.12-slim-bookworm",
+        "sh", "-ec",
+        'python -m pip download --only-binary=:all: --dest /out/wheels '
+        '-r /out/requirements.txt /out/livingproof_capability_report-*.whl '
+        '/out/livingproof_common-*.whl',
     ],
     check=True,
 )
@@ -96,11 +115,11 @@ checksums = [
 with tarfile.open(dist / f"wheelhouse-{architecture}.tar.gz", "w:gz") as archive:
     archive.add(dist / "wheels", arcname="wheels")
 assets = [dist / f"image-{architecture}.tar", dist / f"wheelhouse-{architecture}.tar.gz"]
+assets.extend(dist.glob("livingproof_capability_report-*.whl"))
 if architecture == "amd64":
     assets += [
-        *dist.glob("*.whl"),
+        *dist.glob("livingproof_common-*.whl"),
         *dist.glob("livingproof*.tar.gz"),
-        *dist.glob("*.deb"),
         dist / "requirements.txt",
     ]
 with (dist / f"SHA256SUMS-{architecture}").open("w") as stream:

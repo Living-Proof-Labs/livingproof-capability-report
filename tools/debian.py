@@ -14,25 +14,6 @@ common, = out.glob("livingproof_common-*-py3-none-any.whl")
 with zipfile.ZipFile(common) as archive:
     metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
     common_version = Parser().parsestr(archive.read(metadata).decode())["Version"]
-wheels = out / "wheels"
-wheels.mkdir(exist_ok=True)
-# These native wheels are ONLY for the architecture-specific container/offline wheelhouse.
-subprocess.run(
-    [
-        "python3",
-        "-m",
-        "pip",
-        "download",
-        "--only-binary=:all:",
-        "--dest",
-        str(wheels),
-        "-r",
-        "/requirements.txt",
-        str(wheel),
-        str(common),
-    ],
-    check=True,
-)
 root = Path("/tmp/debian-stage")
 packages = root / "usr/lib/python3/dist-packages"
 ofl = ""
