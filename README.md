@@ -385,6 +385,12 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
+Native shared-environment CI tests the candidate with checksum-verified Living
+Proof 2.2.6 and the Common wheel selected by `uv.lock`, including both standalone
+and `livingproof capability report` commands. This replaces the older 1.5.17
+host baseline, whose exact Common 1.0.0 requirement is incompatible with the
+current Common minimum; it does not claim compatibility with that historical pair.
+
 Version policy is supplied by livingproof-common. Runtime and isolated build
 metadata declare the tested compatible minimum rather than an exact runtime pin.
 Renovate's Common-only `pep621` rule bumps this floor; `uv.lock` records the exact
