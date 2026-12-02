@@ -19,7 +19,7 @@ def test_common_selection_and_runtime_contract():
     build, = [r for r in project['build-system']['requires'] if r.startswith('livingproof-common')]
     fetcher = runpy.run_path(str(ROOT / 'tools/fetch_common.py'))
     assert runtime == build == f"livingproof-common>={fetcher['COMMON']['version']}"
-    assert 'livingproof-common' not in project['tool']['uv']['sources']
+    assert 'livingproof-common' not in project.get('tool', {}).get('uv', {}).get('sources', {})
     config = json.loads((ROOT / 'renovate.json').read_text())
     # Common's PyPI metadata has no GitHub source URL to match the internal schedule.
     # Keep the exception specific to this manager and package; inherit repo rate limits.
