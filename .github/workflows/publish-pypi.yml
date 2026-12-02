@@ -52,7 +52,7 @@ jobs:
           PIP_CONFIG_FILE: /dev/null
         run: |
           export RELEASE_VERSION="${RELEASE_TAG#v}"
-          uvx --from twine==6.2.0 twine check --strict pypi-dist/*
+          uvx --with packaging==26.2 --from twine==7.0.0 twine check --strict pypi-dist/*
           uv venv --seed "$RUNNER_TEMP/pypi-wheel"
           uv venv --seed "$RUNNER_TEMP/pypi-source"
           "$RUNNER_TEMP/pypi-wheel/bin/python" -m pip install --index-url https://pypi.org/simple "$GITHUB_WORKSPACE"/pypi-dist/*.whl
