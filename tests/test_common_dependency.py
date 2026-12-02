@@ -1,52 +1,112 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Keep runtime compatibility separate from the tested packaging selection."""
-import runpy
-import tomllib
+"""Keep compatible metadata and exact locked release staging in agreement."""
+import hashlib
+import json
 from pathlib import Path
+import runpy
+import sys
+import tomllib
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
 
 
 def test_common_selection_and_runtime_contract():
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text())
-    assert 'livingproof-common' in project['project']['dependencies']
+    runtime, = [r for r in project['project']['dependencies'] if r.startswith('livingproof-common')]
+    build, = [r for r in project['build-system']['requires'] if r.startswith('livingproof-common')]
     fetcher = runpy.run_path(str(ROOT / 'tools/fetch_common.py'))
-    wheel = fetcher['WHEEL']
-    build_common, = [item for item in project['build-system']['requires']
-                     if item.startswith('livingproof-common')]
-    assert build_common == 'livingproof-common'
+    assert runtime == build == f"livingproof-common>={fetcher['COMMON']['version']}"
     assert 'livingproof-common' not in project['tool']['uv']['sources']
+    config = json.loads((ROOT / 'renovate.json').read_text())
+    assert config['packageRules'] == [{'matchManagers': ['pep621'],
+        'matchPackageNames': ['livingproof-common'], 'rangeStrategy': 'bump'}]
     assert fetcher['COMMON']['source'] == {'registry': 'https://pypi.org/simple'}
-    assert wheel['url'].startswith('https://files.pythonhosted.org/')
-    assert fetcher['DEB_BASE'].endswith(f"/v{fetcher['COMMON']['version']}/")
-    assert wheel['hash'] == 'sha256:' + fetcher['FILES'][fetcher['WHEEL_NAME']]
-    assert f"python3-livingproof-common_{fetcher['COMMON']['version']}_all.deb" in fetcher['FILES']
+    assert fetcher['WHEEL']['url'].startswith('https://files.pythonhosted.org/')
+    assert fetcher['BASE'].endswith(f"/v{fetcher['COMMON']['version']}/")
 
 
-def test_staging_uses_locked_wheel_and_matching_upstream_debian(tmp_path, monkeypatch):
-    import hashlib
-    import io
-    import pytest
-
+@pytest.fixture(params=[None, "9.9.9"])
+def upstream(monkeypatch, request):
     fetcher = runpy.run_path(str(ROOT / 'tools/fetch_common.py'))
     namespace = fetcher['fetch'].__globals__
-    wheel_name = fetcher['WHEEL_NAME']
-    deb_name, = [name for name in fetcher['FILES'] if name.endswith('.deb')]
-    contents = {wheel_name: b'wheel fixture', deb_name: b'deb fixture'}
-    monkeypatch.setitem(namespace, 'FILES', {
-        name: hashlib.sha256(data).hexdigest() for name, data in contents.items()})
+    if request.param:
+        # Synthetic next lock selection: no independent Debian version/hash input.
+        version = request.param
+        updates = {
+            'COMMON': {**fetcher['COMMON'], 'version': version},
+            'WHEEL_NAME': f'livingproof_common-{version}-py3-none-any.whl',
+            'DEB_NAME': f'python3-livingproof-common_{version}_all.deb',
+            'BASE': f"https://github.com/{fetcher['REPOSITORY']}/releases/download/v{version}/",
+        }
+        updates['WHEEL'] = {**fetcher['WHEEL'],
+            'url': 'https://files.pythonhosted.org/packages/fixture/' + updates['WHEEL_NAME']}
+        for key, value in updates.items():
+            monkeypatch.setitem(namespace, key, value)
+            fetcher[key] = value
+    names = [fetcher['WHEEL_NAME'], fetcher['DEB_NAME']]
+    content = {names[0]: b'wheel fixture', names[1]: b'deb fixture'}
+    hashes = {n: hashlib.sha256(data).hexdigest() for n, data in content.items()}
+    sums = ''.join(f'{h}  {n}\n' for n, h in hashes.items()).encode()
+    content['SHA256SUMS'] = sums
+    record = {'tag_name': f"v{fetcher['COMMON']['version']}", 'immutable': True,
+              'draft': False, 'prerelease': False, 'published_at': '2026-12-02',
+              'assets': [{'name': n, 'state': 'uploaded',
+                          'browser_download_url': fetcher['BASE'] + n,
+                          'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}
+                         for n, data in content.items()]}
+    monkeypatch.setitem(namespace, 'WHEEL', {**fetcher['WHEEL'], 'hash': 'sha256:' + hashes[names[0]]})
     calls = []
 
-    def download(url, timeout):
-        assert timeout == 60
+    def read(url):
         calls.append(url)
-        return io.BytesIO(contents[url.rsplit('/', 1)[1]])
+        if url.startswith('https://api.github.com/'):
+            return json.dumps(record).encode()
+        return content[url.rsplit('/', 1)[1]]
 
-    monkeypatch.setitem(namespace, 'urlopen', download)
+    monkeypatch.setitem(namespace, 'read', read)
+    return fetcher, record, content, calls
+
+
+def test_staging_uses_lock_and_authenticated_debian_digest(upstream, tmp_path):
+    fetcher, _, content, calls = upstream
     fetcher['fetch'](tmp_path)
-    assert calls == [fetcher['WHEEL']['url'], fetcher['DEB_BASE'] + deb_name]
+    assert calls[-2:] == [fetcher['WHEEL']['url'], fetcher['BASE'] + fetcher['DEB_NAME']]
+    assert {p.name for p in tmp_path.iterdir()} == {fetcher['WHEEL_NAME'], fetcher['DEB_NAME']}
     fetcher['fetch'](tmp_path)
-    assert len(calls) == 2  # verified cached bytes do not fetch again
-    (tmp_path / wheel_name).write_bytes(b'tampered')
-    with pytest.raises(ValueError, match='checksum mismatch'):
-        fetcher['fetch'](tmp_path)
+    assert len(calls) == 6  # cache rechecks authenticated manifest, not asset bytes
+    for name in [fetcher['WHEEL_NAME'], fetcher['DEB_NAME']]:
+        assert (tmp_path / name).read_bytes() == content[name]
+
+
+@pytest.mark.parametrize('fault', ['mutable', 'draft', 'tag', 'missing', 'duplicate',
+                                  'url', 'manifest', 'wheel', 'deb', 'lock', 'cached'])
+def test_refuses_without_writing_release_inputs(upstream, tmp_path, fault):
+    fetcher, record, content, _ = upstream
+    destination = tmp_path / 'dist'
+    if fault == 'mutable':
+        record['immutable'] = False
+    elif fault == 'draft':
+        record['draft'] = True
+    elif fault == 'tag':
+        record['tag_name'] = 'v0.0.0'
+    elif fault == 'missing':
+        record['assets'].pop(1)
+    elif fault == 'duplicate':
+        record['assets'].append(record['assets'][1])
+    elif fault == 'url':
+        record['assets'][1]['browser_download_url'] = 'https://example.invalid/other.deb'
+    elif fault == 'manifest':
+        content['SHA256SUMS'] += b'bad\n'
+    elif fault in ('wheel', 'deb'):
+        content[fetcher['WHEEL_NAME'] if fault == 'wheel' else fetcher['DEB_NAME']] = b'bad'
+    elif fault == 'lock':
+        fetcher['fetch'].__globals__['WHEEL']['hash'] = 'sha256:' + '0' * 64
+    else:
+        destination.mkdir()
+        (destination / fetcher['WHEEL_NAME']).write_bytes(b'tampered')
+    with pytest.raises(ValueError):
+        fetcher['fetch'](destination)
+    assert not (destination / fetcher['DEB_NAME']).exists()

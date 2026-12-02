@@ -385,17 +385,26 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
-Version policy is supplied by livingproof-common, selected in `pyproject.toml` and resolved in `uv.lock`.
-The isolated source build uses the checksum-pinned Common build requirement,
-which is tested for agreement with the lock. From a fresh directory containing
-only one release, install the source archive and its matching Common wheel:
+Version policy is supplied by livingproof-common. Runtime and isolated build
+metadata declare the tested compatible minimum rather than an exact runtime pin.
+Renovate's Common-only `pep621` rule bumps this floor; `uv.lock` records the exact
+selected public PyPI wheel and SHA-256 for development and release staging.
+
+A normal isolated pip source install resolves the declared build requirements
+from PyPI independently of `uv.lock`; it does not promise the locked build
+version. From a fresh directory containing one Reporter source archive:
 
 ```sh
-.venv/bin/pip install ./livingproof_common-*-py3-none-any.whl ./livingproof_capability_report-*.tar.gz
+.venv/bin/pip install ./livingproof_capability_report-*.tar.gz
 .venv/bin/livingproof-capability-report --help
 ```
-The reporter supplies only its own package and repository context; no version
-algorithm is copied here. Build and runtime dependencies pin the same library.
+
+Release staging verifies the original Common wheel against the lock and its
+immutable upstream checksum manifest. The matching Common Debian asset and
+digest come from that same locked version's immutable GitHub release. Native
+apt compatibility remains exact; no second manually maintained Debian digest
+is needed for a future dependency bump. The reporter supplies only its own
+package and repository context; no version algorithm is copied here.
 
 Run `livingproof-capability-report --version` and include both output lines in a
 problem report. For example:
