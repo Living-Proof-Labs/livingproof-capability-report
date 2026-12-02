@@ -8,7 +8,16 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from tools.browser_tooling import MIRROR, REPOSITORY, UPSTREAM, lock, protected_main, publish
+from tools.browser_tooling import (
+    MIRROR,
+    REPOSITORY,
+    UPSTREAM,
+    lock,
+    main,
+    protected_main,
+    publish,
+    require_redistribution_review,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/browser-tooling.yml"
@@ -151,3 +160,33 @@ def test_publisher_only_follows_protected_main_native_verification():
     assert {row["arch"] for row in verify["strategy"]["matrix"]["include"]} == {"amd64", "arm64"}
     assert "tools/smoke_browser_tooling.sh" in verify["steps"][-1]["run"]
     assert release["steps"][-1]["env"] == {"GH_TOKEN": "${{ github.token }}"}
+
+
+def test_review_evidence_applies_only_to_this_index():
+    data = lock()
+    approved = {
+        "index": data["index"],
+        "evidence": f"https://github.com/{REPOSITORY}/pull/1#pullrequestreview-1",
+    }
+    require_redistribution_review({**data, "redistribution_review": approved})
+    for review in (
+        None,
+        {**approved, "index": "sha256:" + "1" * 64},
+        {**approved, "evidence": f"https://example.invalid/{REPOSITORY}/pull/1#issuecomment-1"},
+    ):
+        with pytest.raises(ValueError, match="requires recorded notice"):
+            require_redistribution_review({**data, "redistribution_review": review})
+
+
+def test_unreviewed_publish_refuses_before_invoking_registry(monkeypatch):
+    monkeypatch.setattr(
+        "tools.browser_tooling.lock", lambda: {**lock(), "redistribution_review": None}
+    )
+    monkeypatch.setattr("sys.argv", ["browser_tooling.py", "publish"])
+    monkeypatch.setenv("GITHUB_REPOSITORY", REPOSITORY)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_REF_PROTECTED", "true")
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="requires recorded notice"):
+        main()

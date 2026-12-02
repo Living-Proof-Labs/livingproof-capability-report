@@ -14,11 +14,11 @@ workflow. It first launches both Chromium binaries on each native architecture
 without network access. It then uses the repository job's temporary GitHub token
 to copy the exact index and layers to
 `ghcr.io/living-proof-labs/livingproof-capability-report/browser-tooling:v1.56.0-noble`.
-It refuses another digest at that tag, an unknown registry response, and changed
-index, platform, config, or layer descriptors. A repeat of the exact successful
-copy checks the destination without republishing. Future mirror updates should
-change the reviewed lock and use a new upstream version tag, never overwrite an
-old tag or add `latest`.
+Producer runs are serialized. The publisher refuses another digest already at
+that tag, an unknown registry response, and changed index, platform, config,
+or layer descriptors. An exact repeat checks without writing. This prevents
+intentional overwrite by this workflow, not by other authorized GHCR writers.
+Use a new upstream version tag for changes and always pin the digest in consumers.
 
 ## Provenance and notices
 
@@ -29,9 +29,28 @@ Apache-2.0; this does not replace the licenses of individual bundled components.
 The exact copy preserves Ubuntu and browser notices and metadata already in the
 image. See Microsoft's [container legal notice](https://github.com/microsoft/containerregistry/blob/eb98065e3b860d9cc87c6ab8613fc13662d07557/legal/Container-Images-Legal-Notice.md)
 and [Linux metadata and corresponding source instructions](https://github.com/microsoft/containerregistry/blob/eb98065e3b860d9cc87c6ab8613fc13662d07557/legal/Linux-Legal-Metadata.md)
-for Ubuntu package versions, copyright files, and source references. Before first
-distribution, check the bundled browser and system-package notice/source
-requirements for both architectures, not just the Playwright project license.
+for Ubuntu package versions, copyright files, and source references.
+
+### Required redistribution review before merge
+
+Status: **pending** for the exact v1.56.0 Noble index and both native children
+in the image lock. Before authorizing a publish-capable merge, record in the
+pull request review:
+
+- For each native child, the Ubuntu package and source-version inventory,
+  where the shipped copyright notices are retained, and where recipients can
+  obtain the corresponding sources for packages that require them.
+- The actual Chromium, Chromium headless shell, Firefox, WebKit and FFmpeg
+  bundle versions, their shipped notice locations and any corresponding-source
+  or license copy required by the exact upstream build.
+- Where recipients will find any required notices or sources not contained in
+  the unchanged layers. Do not repack the raw mirror to add metadata.
+
+Set `redistribution_review` in the image lock to an object with the same
+`index` digest and the Reporter pull request review/comment `evidence` URL
+only after that check is complete. A missing review or changed index blocks
+the publisher before registry authentication. The lock entry points to
+review evidence; it does not itself establish licensing clearance.
 
 ## Before changing a consumer
 

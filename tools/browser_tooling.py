@@ -15,6 +15,10 @@ UPSTREAM = "mcr.microsoft.com/playwright/python"
 MIRROR = "ghcr.io/living-proof-labs/livingproof-capability-report/browser-tooling"
 ARCHITECTURES = {"amd64", "arm64"}
 SHA256 = re.compile(r"sha256:[0-9a-f]{64}")
+EVIDENCE_URL = re.compile(
+    rf"https://github\.com/{REPOSITORY}/pull/[1-9][0-9]*"
+    r"#(?:pullrequestreview|issuecomment)-[1-9][0-9]*"
+)
 IMAGE_TYPES = {
     "application/vnd.docker.distribution.manifest.v2+json",
     "application/vnd.oci.image.manifest.v1+json",
@@ -52,6 +56,17 @@ def lock(path=LOCK):
         len(digests) == 3 and all(SHA256.fullmatch(d) for d in digests), "Expected exact digests"
     )
     return data
+
+
+def require_redistribution_review(data):
+    review = data.get("redistribution_review")
+    require(
+        isinstance(review, dict)
+        and review.get("index") == data["index"]
+        and isinstance(review.get("evidence"), str)
+        and EVIDENCE_URL.fullmatch(review["evidence"]),
+        "Exact index requires recorded notice and corresponding-source review before publication",
+    )
 
 
 def exact_manifest(raw, digest):
@@ -132,6 +147,7 @@ def main():
     require(
         sys.argv[1:] == ["publish"] and protected_main(os.environ), "Protected Reporter main only"
     )
+    require_redistribution_review(data)
     token = os.environ.pop("GH_TOKEN")
     runner_temp = Path(os.environ["RUNNER_TEMP"])
     with TemporaryDirectory(dir=runner_temp, prefix="browser-tooling-") as tmp:

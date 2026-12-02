@@ -3,6 +3,7 @@
   "version": "v1.56.0-noble",
   "index": "sha256:a7f6cf3ae520c9d670ad956572c13747ed5abdbba5123a01526f873ed1662528",
   "chromium_revision": 1194,
+  "redistribution_review": null,
   "linux": {
     "amd64": "sha256:508b37a524219d210a67a7190beb079efda72553e0dcb9ef21d4dae8f8a7686b",
     "arm64": "sha256:fd28764f57b8f93380791886f32558302780d3ddc6ed17959cfccc56d66deb4e"
