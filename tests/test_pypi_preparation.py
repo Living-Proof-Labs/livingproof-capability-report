@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import tarfile
+import tomllib
 import zipfile
 
 import pytest
@@ -18,6 +19,9 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 VERSION = '4.0.21'
 COMMIT = 'a' * 40
+LOCK = tomllib.loads((ROOT / 'uv.lock').read_text())
+COMMON, = [p for p in LOCK['package'] if p['name'] == 'livingproof-common']
+COMMON_REQUIREMENT = f"livingproof-common>={COMMON['version']}"
 
 
 @pytest.fixture
@@ -46,9 +50,9 @@ def release(tmp_path):
     return directory, tmp_path / 'pypi-dist', responses, wheel, source
 
 
-def write_source(path, common='livingproof-common'):
+def write_source(path, common=COMMON_REQUIREMENT):
     content = (f'[build-system]\nrequires = ["{common}"]\n'
-               '[project]\ndependencies = ["livingproof-common"]\n').encode()
+               f'[project]\ndependencies = ["{COMMON_REQUIREMENT}"]\n').encode()
     with tarfile.open(path, 'w:gz') as archive:
         member = tarfile.TarInfo(f'livingproof_capability_report-{VERSION}/pyproject.toml')
         member.size = len(content)
@@ -142,3 +146,33 @@ def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp
     module.main()
     assert (workspace / 'pypi-dist' / wheel.name).read_bytes() == wheel.read_bytes()
     assert (workspace / 'outputs').read_text().startswith('checksums<<CHECKSUMS\n')
+
+
+@pytest.mark.parametrize('requirement', [COMMON_REQUIREMENT, COMMON_REQUIREMENT + f",<{module.Version(COMMON['version']).major + 1}",
+                                        'livingproof_common~=' + COMMON['version']])
+def test_accepts_ordinary_compatible_registry_requirements(requirement):
+    project = {'build-system': {'requires': [requirement]},
+               'project': {'dependencies': [requirement]}}
+    module.check_common_requirements(project, LOCK)
+
+
+@pytest.mark.parametrize('requirement', ['livingproof-common', 'livingproof-common>=0.0.1',
+    'livingproof-common>=999.0.0', 'livingproof-common==' + COMMON['version'],
+    'livingproof-common @ https://example.invalid/common.whl',
+    COMMON_REQUIREMENT + '; python_version >= "3.11"',
+    'livingproof-common[extra]>=' + COMMON['version']])
+@pytest.mark.parametrize('section', ['build-system', 'project'])
+def test_refuses_unsupported_common_requirement(requirement, section):
+    project = {'build-system': {'requires': [COMMON_REQUIREMENT]},
+               'project': {'dependencies': [COMMON_REQUIREMENT]}}
+    project[section]['requires' if section == 'build-system' else 'dependencies'] = [requirement]
+    with pytest.raises(module.CheckError):
+        module.check_common_requirements(project, LOCK)
+
+
+def test_refuses_normalized_source_override():
+    project = {'build-system': {'requires': [COMMON_REQUIREMENT]},
+               'project': {'dependencies': [COMMON_REQUIREMENT]},
+               'tool': {'uv': {'sources': {'livingproof_common': {'git': 'https://example.invalid'}}}}}
+    with pytest.raises(module.CheckError, match='overrides'):
+        module.check_common_requirements(project, LOCK)

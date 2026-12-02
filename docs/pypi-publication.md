@@ -15,8 +15,12 @@ successful-preparation condition on the publication job and update its gate test
 Do not remove the separate environment/OIDC boundary.
 
 Reporter #279 must also integrate and produce an immutable GitHub release first.
-Preparation rejects source distributions without its plain Common registry
-requirements. v4.0.20 is therefore not an eligible first PyPI upload. No existing
+Preparation parses PEP 508 build and runtime Common requirements with the
+standard `packaging` library. Each must declare a compatible registry minimum
+that excludes versions below, and includes, the Common version in the trusted
+caller checkout's `uv.lock`. That lock is the supported-version source; the helper
+does not copy a Common version constant. Direct URLs, normalized source
+overrides, conditional/extra requirements and exact equality pins are refused. v4.0.20 is therefore not an eligible first PyPI upload. No existing
 GitHub release is rebuilt or relabeled.
 
 The manual operator supplies the exact release version and 40-character commit.

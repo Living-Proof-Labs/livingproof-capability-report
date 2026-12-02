@@ -8,10 +8,33 @@ import sys
 import tarfile
 import tomllib
 
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+
 from docs_delivery import released_wheel
 from post_release import CheckError, SHA, check_release, parse_version, read_sums, sha256
 
 REPOSITORY = 'Living-Proof-Labs/livingproof-capability-report'
+
+
+def check_common_requirements(project, lock):
+    common, = [p for p in lock['package'] if p['name'] == 'livingproof-common']
+    supported = Version(common['version'])
+    sources = project.get('tool', {}).get('uv', {}).get('sources', {})
+    if any(canonicalize_name(name) == 'livingproof-common' for name in sources):
+        raise CheckError('Common source overrides are not eligible for PyPI publication')
+    for entries in (project['build-system']['requires'], project['project']['dependencies']):
+        requirements = [Requirement(entry) for entry in entries]
+        matches = [r for r in requirements if canonicalize_name(r.name) == 'livingproof-common']
+        if len(matches) != 1:
+            raise CheckError('Expected one Common registry requirement in build and runtime')
+        requirement = matches[0]
+        floors = [Version(s.version) for s in requirement.specifier if s.operator in ('>=', '~=')]
+        if (requirement.url or requirement.marker or requirement.extras or not floors
+                or max(floors) < supported or supported not in requirement.specifier
+                or any(s.operator in ('==', '===') for s in requirement.specifier)):
+            raise CheckError('Common needs a compatible registry minimum supported by uv.lock')
 
 
 def prepare(directory, output, version, commit, api):
@@ -49,10 +72,8 @@ def prepare(directory, output, version, commit, api):
         if len(members) != 1 or not members[0].isfile() or members[0].size > 1_000_000:
             raise CheckError('Expected one regular source pyproject.toml')
         project = tomllib.loads(archive.extractfile(members[0]).read().decode())
-    if ('livingproof-common' not in project['build-system']['requires']
-            or 'livingproof-common' not in project['project']['dependencies']
-            or 'livingproof-common' in project.get('tool', {}).get('uv', {}).get('sources', {})):
-        raise CheckError('Release must contain the reviewed Common registry migration (#279)')
+    lock = tomllib.loads((Path(__file__).resolve().parents[1] / 'uv.lock').read_text())
+    check_common_requirements(project, lock)
     output.mkdir()
     for path in files:
         shutil.copyfile(path, output / path.name)

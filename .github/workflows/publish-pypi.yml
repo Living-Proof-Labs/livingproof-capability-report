@@ -26,16 +26,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: '0.13.10'
       - name: Verify immutable release, source and exact distribution bytes
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_COMMIT: ${{ inputs.commit }}
-        run: python tools/prepare_pypi.py "$RELEASE_VERSION" "$RELEASE_COMMIT"
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-        with:
-          version: '0.13.10'
+        run: uv run --no-project --with packaging==26.3 python tools/prepare_pypi.py "$RELEASE_VERSION" "$RELEASE_COMMIT"
       - name: Check metadata and clean public-index installs
         env:
           RELEASE_VERSION: ${{ inputs.version }}
