@@ -27,7 +27,7 @@ bot; the workflow dispatch event is the machine transport, not an operator
 step.
 
 The receiver independently authenticates the handoff run and its exact
-successful Verify source run before downloading. It requires the stable,
+successful Verify source run and attempt before downloading. It requires the stable,
 immutable release tag to resolve to that source SHA on main and the release
 publication time to fall within that run's verified publish step. It checks the
 original wheel's embedded provenance, and both distributions against GitHub
@@ -57,9 +57,10 @@ filenames and SHA-256 hashes with the PyPI version's JSON metadata. Don't
 treat a transport or API error as an empty release.
 
 - If PyPI has no files, fix the cause and select **Re-run all jobs** on the
-  **original receiver run**. This rechecks the same source run, tag and
+  **original receiver run**. This rechecks the same source run attempt, tag and
   immutable GitHub files without rebuilding the release or dispatching again.
-  Rerunning all jobs also restores the test artifact if its 14-day retention
+  A later Verify attempt cannot replace the original proof. Rerunning all
+  receiver jobs also restores the test artifact if its 14-day retention
   has elapsed.
 - If both files already match, verify the public installs and record success.
   Do not upload again.

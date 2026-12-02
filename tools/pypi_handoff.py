@@ -13,7 +13,9 @@ VERIFY = '.github/workflows/verify.yml'
 QUEUE = '.github/workflows/queue-pypi.yml'
 UTC_SECOND = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
 RUN_ID = re.compile(r'[1-9][0-9]{0,19}')
-QUEUE_TITLE = re.compile(r'Queue PyPI from Verify ([1-9][0-9]{0,19}) @ ([a-f0-9]{40})')
+QUEUE_TITLE = re.compile(
+    r'Queue PyPI from Verify ([1-9][0-9]{0,19}) attempt ([1-9][0-9]{0,19}) @ ([a-f0-9]{40})',
+)
 PUBLISH_STEP = 'Attach assets, publish draft release, and verify public downloads'
 
 
@@ -50,15 +52,16 @@ def members(response, field):
     return items
 
 
-def source_release_step(api, run_id, commit):
-    if not RUN_ID.fullmatch(run_id) or not SHA.fullmatch(commit):
-        raise CheckError('Expected the exact source run ID and SHA')
-    run = api(f'actions/runs/{run_id}')
+def source_release_step(api, run_id, attempt, commit):
+    if not RUN_ID.fullmatch(run_id) or not RUN_ID.fullmatch(attempt) or not SHA.fullmatch(commit):
+        raise CheckError('Expected the exact source run ID, attempt and SHA')
+    path = f'actions/runs/{run_id}/attempts/{attempt}'
+    run = api(path)
     check_run(run, run_id, VERIFY, 'push')
-    if (run.get('head_sha') != commit or run.get('status') != 'completed'
-            or run.get('conclusion') != 'success'):
-        raise CheckError('The exact source Verify run must already have completed successfully')
-    jobs = members(api(f'actions/runs/{run_id}/jobs?filter=latest&per_page=100'), 'jobs')
+    if (str(run.get('run_attempt')) != attempt or run.get('head_sha') != commit
+            or run.get('status') != 'completed' or run.get('conclusion') != 'success'):
+        raise CheckError('The exact source Verify attempt must already have completed successfully')
+    jobs = members(api(f'{path}/jobs?per_page=100'), 'jobs')
     publishers = [job for job in jobs if job.get('name') == 'publish-release']
     if len(publishers) != 1 or publishers[0].get('status') != 'completed':
         raise CheckError('Expected one terminal GitHub release job in the source run')
@@ -80,9 +83,9 @@ def check_release_time(release, publication_step):
         raise CheckError('GitHub release publication time does not belong to the verified source step')
 
 
-def discover(api, run_id, commit):
+def discover(api, run_id, attempt, commit):
     assert_public_repo(api)
-    if source_release_step(api, run_id, commit) is None:
+    if source_release_step(api, run_id, attempt, commit) is None:
         return ''
     artifacts = members(api(f'actions/runs/{run_id}/artifacts?per_page=100'), 'artifacts')
     names = [a.get('name', '') for a in artifacts if a.get('expired') is False]
@@ -102,17 +105,17 @@ def authorize_receiver(api, handoff_run_id, commit):
     queue = api(f'actions/runs/{handoff_run_id}')
     check_run(queue, handoff_run_id, QUEUE, 'workflow_run')
     match = QUEUE_TITLE.fullmatch(queue.get('display_title', ''))
-    if not match or match[2] != commit:
+    if not match or match[3] != commit:
         raise CheckError('The trusted handoff run does not name this exact Verify source')
-    publication_step = source_release_step(api, match[1], commit)
+    publication_step = source_release_step(api, match[1], match[2], commit)
     if publication_step is None:
         raise CheckError('The exact source Verify run did not publish a GitHub release')
     return publication_step
 
 
 def main():
-    run_id, commit = sys.argv[1:]
-    tag = discover(gh_api, run_id, commit)
+    run_id, attempt, commit = sys.argv[1:]
+    tag = discover(gh_api, run_id, attempt, commit)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
         stream.write(f'tag={tag}\n')
 

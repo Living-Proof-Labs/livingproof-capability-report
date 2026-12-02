@@ -12,6 +12,9 @@ import pypi_handoff as handoff  # noqa: E402
 
 SHA = 'a' * 40
 SOURCE = '123'
+ATTEMPT = '1'
+ATTEMPT_PATH = f'actions/runs/{SOURCE}/attempts/{ATTEMPT}'
+JOBS_PATH = f'{ATTEMPT_PATH}/jobs?per_page=100'
 QUEUE = '456'
 VERSION = '4.0.22'
 REPOSITORY = {
@@ -38,12 +41,13 @@ def responses():
         '': REPOSITORY,
         f'actions/runs/{QUEUE}': run(
             QUEUE, handoff.QUEUE, 'workflow_run', status='in_progress',
-            display_title=f'Queue PyPI from Verify {SOURCE} @ {SHA}',
+            display_title=f'Queue PyPI from Verify {SOURCE} attempt {ATTEMPT} @ {SHA}',
         ),
-        f'actions/runs/{SOURCE}': run(
-            SOURCE, handoff.VERIFY, 'push', status='completed', conclusion='success', head_sha=SHA,
+        ATTEMPT_PATH: run(
+            SOURCE, handoff.VERIFY, 'push', status='completed',
+            conclusion='success', head_sha=SHA, run_attempt=int(ATTEMPT),
         ),
-        f'actions/runs/{SOURCE}/jobs?filter=latest&per_page=100': {
+        JOBS_PATH: {
             'total_count': 1, 'jobs': [release],
         },
         f'actions/runs/{SOURCE}/artifacts?per_page=100': {
@@ -58,7 +62,7 @@ def responses():
 
 
 def test_terminal_verified_run_selects_only_its_original_stable_release(responses):
-    assert handoff.discover(responses.__getitem__, SOURCE, SHA) == f'v{VERSION}'
+    assert handoff.discover(responses.__getitem__, SOURCE, ATTEMPT, SHA) == f'v{VERSION}'
 
 
 def test_receiver_authenticates_exact_source_without_waiting_for_queue_or_artifacts(responses):
@@ -67,21 +71,48 @@ def test_receiver_authenticates_exact_source_without_waiting_for_queue_or_artifa
     assert publication['name'] == handoff.PUBLISH_STEP
 
 
+
+def test_delayed_receiver_rerun_uses_the_original_success_not_latest_failure(responses):
+    later = {**responses[ATTEMPT_PATH], 'run_attempt': 2, 'conclusion': 'failure'}
+    responses[f'actions/runs/{SOURCE}'] = later
+    responses[f'actions/runs/{SOURCE}/attempts/2'] = later
+    del responses[f'actions/runs/{SOURCE}/artifacts?per_page=100']
+    calls = []
+
+    def api(path):
+        calls.append(path)
+        return responses[path]
+
+    handoff.authorize_receiver(api, QUEUE, SHA)
+    assert calls == ['', f'actions/runs/{QUEUE}', ATTEMPT_PATH, JOBS_PATH]
+
+
+def test_later_success_does_not_rescue_an_original_failed_attempt(responses):
+    later = {**responses[ATTEMPT_PATH], 'run_attempt': 2}
+    responses[f'actions/runs/{SOURCE}'] = later
+    responses[f'actions/runs/{SOURCE}/attempts/2'] = later
+    responses[ATTEMPT_PATH]['conclusion'] = 'failure'
+    with pytest.raises(handoff.CheckError, match='exact source Verify attempt'):
+        handoff.authorize_receiver(responses.__getitem__, QUEUE, SHA)
+
+
 @pytest.mark.parametrize('change', [
     {'event': 'pull_request'}, {'path': handoff.QUEUE}, {'head_branch': 'dev'},
-    {'head_sha': 'b' * 40}, {'status': 'in_progress'}, {'conclusion': 'failure'},
+    {'head_sha': 'b' * 40}, {'status': 'in_progress'}, {'conclusion': 'failure'}, {'run_attempt': 2},
     {'head_repository': {'full_name': handoff.REPOSITORY, 'id': 42}},
 ])
 def test_receiver_refuses_source_alternates_and_later_success_cannot_erase_early_start(responses, change):
-    responses[f'actions/runs/{SOURCE}'].update(change)
+    responses[ATTEMPT_PATH].update(change)
     with pytest.raises(handoff.CheckError):
         handoff.authorize_receiver(responses.__getitem__, QUEUE, SHA)
 
 
 @pytest.mark.parametrize('change', [
     {'path': handoff.VERIFY}, {'event': 'workflow_dispatch'}, {'id': 123},
-    {'display_title': 'Queue PyPI from Verify 123 @ ' + 'b' * 40},
-    {'display_title': 'Queue PyPI from Verify +123 @ ' + SHA},
+    {'display_title': 'Queue PyPI from Verify 123 attempt 1 @ ' + 'b' * 40},
+    {'display_title': 'Queue PyPI from Verify +123 attempt 1 @ ' + SHA},
+    {'display_title': 'Queue PyPI from Verify 123 attempt 0 @ ' + SHA},
+    {'display_title': 'Queue PyPI from Verify 123 @ ' + SHA},
     {'head_repository': {'full_name': handoff.REPOSITORY, 'id': 42}},
 ])
 def test_receiver_refuses_untrusted_handoff_run(responses, change):
@@ -91,10 +122,10 @@ def test_receiver_refuses_untrusted_handoff_run(responses, change):
 
 
 def test_verification_without_a_release_does_not_dispatch_and_cannot_authorize(responses):
-    [release] = responses[f'actions/runs/{SOURCE}/jobs?filter=latest&per_page=100']['jobs']
+    [release] = responses[JOBS_PATH]['jobs']
     release['conclusion'] = 'skipped'
     del responses[f'actions/runs/{SOURCE}/artifacts?per_page=100']
-    assert handoff.discover(responses.__getitem__, SOURCE, SHA) == ''
+    assert handoff.discover(responses.__getitem__, SOURCE, ATTEMPT, SHA) == ''
     with pytest.raises(handoff.CheckError, match='did not publish'):
         handoff.authorize_receiver(responses.__getitem__, QUEUE, SHA)
 
@@ -104,10 +135,10 @@ def test_verification_without_a_release_does_not_dispatch_and_cannot_authorize(r
     {'steps': [{'name': handoff.PUBLISH_STEP, 'status': 'completed', 'conclusion': 'failure'}]},
 ])
 def test_requires_successful_release_step_not_only_successful_run(responses, change):
-    [release] = responses[f'actions/runs/{SOURCE}/jobs?filter=latest&per_page=100']['jobs']
+    [release] = responses[JOBS_PATH]['jobs']
     release.update(change)
     with pytest.raises(handoff.CheckError):
-        handoff.discover(responses.__getitem__, SOURCE, SHA)
+        handoff.discover(responses.__getitem__, SOURCE, ATTEMPT, SHA)
 
 
 @pytest.mark.parametrize('change', [
@@ -128,12 +159,12 @@ def test_discovery_refuses_missing_or_invalid_release_metadata(responses, change
     first, *_ = responses[f'actions/runs/{SOURCE}/artifacts?per_page=100']['artifacts']
     first.update(change)
     with pytest.raises(handoff.CheckError):
-        handoff.discover(responses.__getitem__, SOURCE, SHA)
+        handoff.discover(responses.__getitem__, SOURCE, ATTEMPT, SHA)
 
 
 def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monkeypatch, responses):
     output = tmp_path / 'github-output'
-    monkeypatch.setattr(sys, 'argv', ['pypi_handoff.py', SOURCE, SHA])
+    monkeypatch.setattr(sys, 'argv', ['pypi_handoff.py', SOURCE, ATTEMPT, SHA])
     monkeypatch.setenv('GITHUB_OUTPUT', str(output))
 
     def api(args):
@@ -150,8 +181,8 @@ def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monk
 def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job():
     workflow = yaml.safe_load((ROOT / handoff.QUEUE).read_text())
     assert workflow['run-name'] == (
-        'Queue PyPI from Verify ${{ github.event.workflow_run.id }} @ '
-        '${{ github.event.workflow_run.head_sha }}'
+        'Queue PyPI from Verify ${{ github.event.workflow_run.id }} '
+        'attempt ${{ github.event.workflow_run.run_attempt }} @ ${{ github.event.workflow_run.head_sha }}'
     )
     receiver = yaml.safe_load((ROOT / handoff.VERIFY).read_text())
     assert workflow.get('on', workflow.get(True)) == {'workflow_run': {
@@ -166,6 +197,7 @@ def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job():
     assert identify['steps'][0]['with'] == {
         'ref': '${{ github.sha }}', 'persist-credentials': False,
     }
+    assert identify['steps'][1]['env']['SOURCE_ATTEMPT'] == '${{ github.event.workflow_run.run_attempt }}'
     dispatch = workflow['jobs']['queue-pypi']
     assert dispatch['needs'] == 'identify-release'
     assert dispatch['permissions'] == {'actions': 'write', 'contents': 'read'}
