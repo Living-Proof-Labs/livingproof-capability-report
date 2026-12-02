@@ -1,0 +1,121 @@
+"""Authenticate the protected-main Reporter release run before dispatch or upload."""
+import json
+import os
+import re
+import subprocess
+import sys
+
+from post_release import CheckError, SEMVER, SHA
+
+REPOSITORY = 'Living-Proof-Labs/livingproof-capability-report'
+REPOSITORY_ID = 1432626863
+VERIFY = '.github/workflows/verify.yml'
+QUEUE = '.github/workflows/queue-pypi.yml'
+UTC_SECOND = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
+RUN_ID = re.compile(r'[1-9][0-9]{0,19}')
+QUEUE_TITLE = re.compile(r'Queue PyPI from Verify ([1-9][0-9]{0,19}) @ ([a-f0-9]{40})')
+PUBLISH_STEP = 'Attach assets, publish draft release, and verify public downloads'
+
+
+def gh_api(path):
+    root = f'repos/{REPOSITORY}'
+    return json.loads(subprocess.check_output(['gh', 'api', f'{root}/{path}' if path else root]))
+
+
+def own_repository(repository):
+    return repository.get('full_name') == REPOSITORY and repository.get('id') == REPOSITORY_ID
+
+
+def assert_public_repo(api):
+    repository = api('')
+    if (not own_repository(repository) or repository.get('visibility') != 'public'
+            or repository.get('private') is not False or repository.get('fork') is not False
+            or repository.get('default_branch') != 'main'):
+        raise CheckError('Expected the original public Reporter repository on main')
+
+
+def check_run(run, run_id, path, event):
+    if not RUN_ID.fullmatch(run_id):
+        raise CheckError('Expected an exact positive GitHub Actions run ID')
+    if (str(run.get('id')) != run_id or run.get('path') != path or run.get('event') != event
+            or run.get('head_branch') != 'main' or not own_repository(run.get('repository') or {})
+            or not own_repository(run.get('head_repository') or {})):
+        raise CheckError(f'Expected the same-repository main {event} run of {path}')
+
+
+def members(response, field):
+    items = response[field]
+    if response.get('total_count') != len(items) or len(items) > 100:
+        raise CheckError(f'Incomplete GitHub {field} list')
+    return items
+
+
+def source_release_step(api, run_id, commit):
+    if not RUN_ID.fullmatch(run_id) or not SHA.fullmatch(commit):
+        raise CheckError('Expected the exact source run ID and SHA')
+    run = api(f'actions/runs/{run_id}')
+    check_run(run, run_id, VERIFY, 'push')
+    if (run.get('head_sha') != commit or run.get('status') != 'completed'
+            or run.get('conclusion') != 'success'):
+        raise CheckError('The exact source Verify run must already have completed successfully')
+    jobs = members(api(f'actions/runs/{run_id}/jobs?filter=latest&per_page=100'), 'jobs')
+    publishers = [job for job in jobs if job.get('name') == 'publish-release']
+    if len(publishers) != 1 or publishers[0].get('status') != 'completed':
+        raise CheckError('Expected one terminal GitHub release job in the source run')
+    publication = publishers[0]
+    if publication.get('conclusion') == 'skipped':
+        return None  # Successful Verify run, but no release was due.
+    steps = [s for s in publication.get('steps', ()) if s.get('name') == PUBLISH_STEP]
+    if (publication.get('conclusion') != 'success' or len(steps) != 1
+            or steps[0].get('status') != 'completed' or steps[0].get('conclusion') != 'success'):
+        raise CheckError('The source run did not successfully publish and verify a GitHub release')
+    return steps[0]
+
+
+def check_release_time(release, publication_step):
+    times = (publication_step.get('started_at'), release.get('published_at'),
+             publication_step.get('completed_at'))
+    if (not all(isinstance(ts, str) and UTC_SECOND.fullmatch(ts) for ts in times)
+            or not times[0] <= times[1] <= times[2]):
+        raise CheckError('GitHub release publication time does not belong to the verified source step')
+
+
+def discover(api, run_id, commit):
+    assert_public_repo(api)
+    if source_release_step(api, run_id, commit) is None:
+        return ''
+    artifacts = members(api(f'actions/runs/{run_id}/artifacts?per_page=100'), 'artifacts')
+    names = [a.get('name', '') for a in artifacts if a.get('expired') is False]
+    versions = [name.removeprefix('registry-') for name in names if name.startswith('registry-')]
+    if len(versions) != 1 or not SEMVER.fullmatch(versions[0]) or versions[0] == '0.0.0':
+        raise CheckError('Expected exactly one stable release version in the verified run metadata')
+    version = versions[0]
+    if any(names.count(f'release-packages-{version}-{arch}') != 1 for arch in ('amd64', 'arm64')):
+        raise CheckError('Expect both native release package records from the same run')
+    return f'v{version}'
+
+
+def authorize_receiver(api, handoff_run_id, commit):
+    assert_public_repo(api)
+    if not RUN_ID.fullmatch(handoff_run_id) or not SHA.fullmatch(commit):
+        raise CheckError('Expected the exact handoff run ID and SHA')
+    queue = api(f'actions/runs/{handoff_run_id}')
+    check_run(queue, handoff_run_id, QUEUE, 'workflow_run')
+    match = QUEUE_TITLE.fullmatch(queue.get('display_title', ''))
+    if not match or match[2] != commit:
+        raise CheckError('The trusted handoff run does not name this exact Verify source')
+    publication_step = source_release_step(api, match[1], commit)
+    if publication_step is None:
+        raise CheckError('The exact source Verify run did not publish a GitHub release')
+    return publication_step
+
+
+def main():
+    run_id, commit = sys.argv[1:]
+    tag = discover(gh_api, run_id, commit)
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+        stream.write(f'tag={tag}\n')
+
+
+if __name__ == '__main__':
+    main()

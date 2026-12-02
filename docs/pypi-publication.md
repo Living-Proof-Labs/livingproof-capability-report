@@ -1,46 +1,80 @@
-# Reporter PyPI publication preparation
+# Reporter PyPI publication
 
-This draft follows [Guidelines #27](https://github.com/Living-Proof-Labs/collaboration-guidelines/issues/27).
-The caller is `.github/workflows/publish-pypi.yml`, registered for owner
-`Living-Proof-Labs`, repository `livingproof-capability-report`, PyPI project
-`livingproof-capability-report`, and environment `pypi`.
+This follows [Guidelines #27](https://github.com/Living-Proof-Labs/collaboration-guidelines/issues/27).
+The Trusted Publisher remains the repository-local `publish-pypi.yml`:
+owner `Living-Proof-Labs`, repository and project
+`livingproof-capability-report`, environment `pypi` restricted to protected
+`main`. The shared sender and publisher are pinned to immutable Guidelines
+v9.14.0, resolved to `199cab38f274dcfba96252bf6eb0403a1bbcf052`.
+This change does not configure environments or PyPI.
 
-**Publication is disabled and unwired. Do not merge or dispatch yet.** The pinned
-collaboration rules require released cross-repository dependencies. Guidelines
-#186 candidate `02f9cffcd00f05018a1b08da7d9c9859aa3c342a` is the reviewed design,
-not an executable dependency in this draft. After an immutable reviewed shared
-release, replace the final failing placeholder with its pinned composite action,
-passing only `needs.prepare.outputs.checksums`. Restore the protected-main and
-successful-preparation condition on the publication job and update its gate test.
-Do not remove the separate environment/OIDC boundary.
+## Automatic handoff
 
-Reporter #279 must also integrate and produce an immutable GitHub release first.
-Preparation parses PEP 508 build and runtime Common requirements with the
-standard `packaging` library. Each must declare a compatible registry minimum
-that excludes versions below, and includes, the Common version in the trusted
-caller checkout's `uv.lock`. That lock is the supported-version source; the helper
-does not copy a Common version constant. Direct URLs, normalized source
-overrides, conditional/extra requirements and exact equality pins are refused. v4.0.20 is therefore not an eligible first PyPI upload. No existing
-GitHub release is rebuilt or relabeled.
+No approval, runtime flag or manual dispatch is required for normal releases.
+`queue-pypi.yml` runs separately after the same repository's protected-main
+`verify.yml` push reaches terminal success. The read-only job confirms the
+specific release publication and public-download check passed and identifies
+the version from that run's native build and registry artifact **metadata**.
+It does not download or execute source-run artifacts. A successful Verify run
+that did not make a release queues nothing.
 
-The manual operator supplies the exact release version and 40-character commit.
-The read-only job resolves the authenticated GitHub tag, requires ancestry on main,
-and reuses the existing stable immutable release, checksum manifest and clean
-wheel provenance checks. It verifies the source archive's release digest and
-manifest entry too, without extracting or executing it during verification.
-Only the original wheel and sdist are copied into `pypi-dist/`; Common, Debian,
-wheelhouses and report artifacts are not uploaded to PyPI.
+The isolated sender has no checkout or OIDC token. It uses only the
+repository's short-lived token to queue its own `publish-pypi.yml` on main
+for the fixed tag and SHA. It links the receiver run without waiting for it.
+A handoff or PyPI failure cannot change GitHub publication, a required merge
+check or another repository. The upload route accepts only the GitHub Actions
+bot; the workflow dispatch event is the machine transport, not an operator
+step.
 
-Preparation runs Twine plus clean wheel and isolated sdist installs using public
-Python dependencies, `pip check`, CLI help, version and plugin loading. These
-installation checks may build a temporary wheel from the sdist, but publication
-retains the original release files. Same-run artifact transfer carries those exact
-bytes to the OIDC job; the shared component will verify the complete file set and
-hashes immediately before upload. No checkout or package code runs in that job.
+The receiver independently authenticates the handoff run and its exact
+successful Verify source run before downloading. It requires the stable,
+immutable release tag to resolve to that source SHA on main and the release
+publication time to fall within that run's verified publish step. It checks the
+original wheel's embedded provenance, and both distributions against GitHub
+release asset digests and the release checksum manifest. Only the original
+wheel and source archive move to `pypi-dist/`; Common, Debian, wheelhouses
+and report artifacts are not uploaded to PyPI.
 
-Owner confirmation of the pending publisher tuple and protected-main environment
-policy, independent review, immutable dependency adoption and green hosted checks
-remain required. This change configures no environments and publishes nothing.
-After authorized publication, independently install from PyPI and compare wheel
-and source hashes with the verified GitHub release. Renovate adoption/proof is a
-separate consumer step after that public release exists.
+Preparation rejects releases before the Common registry migration in #279:
+the sdist's build and runtime requirements and the wheel's runtime metadata
+must declare a compatible registry minimum supported by the caller's
+`uv.lock`. Direct URLs, source overrides, conditional/extra
+requirements and equality pins are refused. Ineligible releases such as
+v4.0.20 are neither rebuilt nor relabeled. The #283 release-asset work stays
+in the source workflow.
+
+The read-only preparation runs Twine, clean public-index wheel and isolated
+sdist installs, `pip check`, CLI help and installed plugin checks. These
+checks may build a temporary wheel from the sdist; they do not change the
+published files. The separate environment job uses the same run's prepared
+artifact and checksums, with only `id-token: write`. It does not check out
+or execute package code and verifies the hashes immediately before upload.
+
+## Recover the original receiver run
+
+Inspect the receiver URL from the handoff summary. Compare the exact expected
+filenames and SHA-256 hashes with the PyPI version's JSON metadata. Don't
+treat a transport or API error as an empty release.
+
+- If PyPI has no files, fix the cause and select **Re-run all jobs** on the
+  **original receiver run**. This rechecks the same source run, tag and
+  immutable GitHub files without rebuilding the release or dispatching again.
+  Rerunning all jobs also restores the test artifact if its 14-day retention
+  has elapsed.
+- If both files already match, verify the public installs and record success.
+  Do not upload again.
+- If only some files match, do not retry the ordinary full upload. Use a
+  reviewed missing-files-only recovery that authenticates the originals and
+  the files already on PyPI. Stop and investigate any unexpected filename
+  or digest.
+
+[GitHub permits reruns for 30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+from the original receiver run. After that boundary, or if an original
+receiver run was never created, use a separately reviewed recovery path;
+do not make a manual dispatch into the bot-only uploader, rerun release
+builds or retag an immutable release.
+
+After the first authorized publication, independently download and
+clean-install both PyPI files and compare their hashes with the verified
+GitHub release. The public Renovate update and lock-file proof is a
+separate consumer check.

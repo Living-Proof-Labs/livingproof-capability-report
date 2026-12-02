@@ -1,27 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Publish verified Reporter to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Exact immutable GitHub release version, without v (must include Common registry migration).
+      release_tag:
+        description: Exact immutable GitHub release tag, vX.Y.Z.
         required: true
         type: string
-      commit:
+      source_sha:
         description: Exact 40-character source commit of that release.
         required: true
         type: string
-permissions:
-  contents: read
-concurrency:
-  group: reporter-pypi-publication
-  cancel-in-progress: false
+      release_run_id:
+        description: GitHub Actions ID of the protected-main handoff run.
+        required: true
+        type: string
+permissions: {}
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && github.ref_protected
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-capability-report' &&
+      github.actor == 'github-actions[bot]' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
     outputs:
       checksums: ${{ steps.prepare.outputs.checksums }}
+      artifact: verified-pypi-distributions-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -33,18 +42,21 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_COMMIT: ${{ inputs.commit }}
-        run: uv run --no-project --with packaging==26.3 python tools/prepare_pypi.py "$RELEASE_VERSION" "$RELEASE_COMMIT"
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_COMMIT: ${{ inputs.source_sha }}
+          HANDOFF_RUN_ID: ${{ inputs.release_run_id }}
+        run: uv run --no-project --with packaging==26.3 python tools/prepare_pypi.py "$RELEASE_TAG" "$RELEASE_COMMIT" "$HANDOFF_RUN_ID"
       - name: Check metadata and clean public-index installs
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PIP_CONFIG_FILE: /dev/null
         run: |
+          export RELEASE_VERSION="${RELEASE_TAG#v}"
           uvx --from twine==6.2.0 twine check --strict pypi-dist/*
           uv venv --seed "$RUNNER_TEMP/pypi-wheel"
           uv venv --seed "$RUNNER_TEMP/pypi-source"
-          "$RUNNER_TEMP/pypi-wheel/bin/python" -m pip install "$GITHUB_WORKSPACE"/pypi-dist/*.whl
-          "$RUNNER_TEMP/pypi-source/bin/python" -m pip install "$GITHUB_WORKSPACE"/pypi-dist/*.tar.gz
+          "$RUNNER_TEMP/pypi-wheel/bin/python" -m pip install --index-url https://pypi.org/simple "$GITHUB_WORKSPACE"/pypi-dist/*.whl
+          "$RUNNER_TEMP/pypi-source/bin/python" -m pip install --index-url https://pypi.org/simple "$GITHUB_WORKSPACE"/pypi-dist/*.tar.gz
           cd "$RUNNER_TEMP"
           for kind in wheel source; do
             "$RUNNER_TEMP/pypi-$kind/bin/python" -m pip check
@@ -53,22 +65,25 @@ jobs:
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: verified-pypi-distributions
+          name: verified-pypi-distributions-${{ github.run_attempt }}
           path: pypi-dist/
           if-no-files-found: error
           retention-days: 14
   publish:
     needs: prepare
-    # Integration hold: enable only after an immutable shared action release.
-    if: ${{ false }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment: pypi
+    concurrency:
+      group: reporter-pypi-publication-${{ inputs.release_tag }}
+      cancel-in-progress: false
     permissions:
       id-token: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: verified-pypi-distributions
+          name: ${{ needs.prepare.outputs.artifact }}
           path: pypi-dist/
-      - name: Publication remains unwired pending the reviewed shared release
-        run: exit 1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}

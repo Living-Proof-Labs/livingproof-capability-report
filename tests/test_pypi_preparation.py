@@ -1,4 +1,4 @@
-"""First PyPI caller reuses release validation and cannot upload in this draft."""
+"""PyPI preparation authenticates the release run and retains the exact tested bytes."""
 import hashlib
 import importlib.util
 import io
@@ -19,6 +19,9 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 VERSION = '4.0.21'
 COMMIT = 'a' * 40
+PUBLICATION_STEP = {
+    'started_at': '2026-12-01T23:59:59Z', 'completed_at': '2026-12-02T00:00:02Z',
+}
 LOCK = tomllib.loads((ROOT / 'uv.lock').read_text())
 COMMON, = [p for p in LOCK['package'] if p['name'] == 'livingproof-common']
 COMMON_REQUIREMENT = f"livingproof-common>={COMMON['version']}"
@@ -29,11 +32,7 @@ def release(tmp_path):
     directory = tmp_path / 'inputs'
     directory.mkdir()
     wheel = directory / f'livingproof_capability_report-{VERSION}-py3-none-any.whl'
-    with zipfile.ZipFile(wheel, 'w') as archive:
-        archive.writestr('livingproof_capability_report/_build_provenance.json', json.dumps({
-            'distribution': 'livingproof-capability-report', 'package_version': VERSION,
-            'identity': {'commit': COMMIT, 'base_version': VERSION, 'distance': 0,
-                         'state': 'clean', 'history': 'tagged'}}))
+    write_wheel(wheel)
     source = directory / f'livingproof_capability_report-{VERSION}.tar.gz'
     write_source(source)
     files = [wheel, source]
@@ -50,6 +49,17 @@ def release(tmp_path):
     return directory, tmp_path / 'pypi-dist', responses, wheel, source
 
 
+def write_wheel(wheel, common=COMMON_REQUIREMENT):
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        archive.writestr('livingproof_capability_report/_build_provenance.json', json.dumps({
+            'distribution': 'livingproof-capability-report', 'package_version': VERSION,
+            'identity': {'commit': COMMIT, 'base_version': VERSION, 'distance': 0,
+                         'state': 'clean', 'history': 'tagged'}}))
+        archive.writestr(f'livingproof_capability_report-{VERSION}.dist-info/METADATA',
+                         'Metadata-Version: 2.4\nName: livingproof-capability-report\n'
+                         f'Version: {VERSION}\nRequires-Dist: {common}\n')
+
+
 def write_source(path, common=COMMON_REQUIREMENT):
     content = (f'[build-system]\nrequires = ["{common}"]\n'
                f'[project]\ndependencies = ["{COMMON_REQUIREMENT}"]\n').encode()
@@ -61,7 +71,7 @@ def write_source(path, common=COMMON_REQUIREMENT):
 
 def test_exact_preparation_does_not_rebuild(release):
     directory, output, responses, wheel, source = release
-    checksums = module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__)
+    checksums = module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__, PUBLICATION_STEP)
     assert set(p.name for p in output.iterdir()) == {wheel.name, source.name}
     for path in [wheel, source]:
         assert (output / path.name).read_bytes() == path.read_bytes()
@@ -69,7 +79,7 @@ def test_exact_preparation_does_not_rebuild(release):
 
 
 @pytest.mark.parametrize('fault', ['mutable', 'draft', 'tag', 'off-main', 'tamper',
-                                  'missing', 'symlink', 'source-digest', 'old-common'])
+                                  'missing', 'symlink', 'source-digest', 'old-common', 'old-wheel-common', 'alternate-publication'])
 def test_refusal_leaves_no_upload_directory(release, fault):
     directory, output, responses, wheel, source = release
     record = responses[f'releases/tags/v{VERSION}']
@@ -88,36 +98,53 @@ def test_refusal_leaves_no_upload_directory(release, fault):
     elif fault == 'symlink':
         source.unlink()
         source.symlink_to(wheel.name)
+    elif fault == 'alternate-publication':
+        record['published_at'] = '2026-12-02T00:00:03Z'
     elif fault == 'source-digest':
         record['assets'][1]['digest'] = 'sha256:' + '0' * 64
     else:
-        write_source(source, 'livingproof-common @ https://example.invalid/common.whl')
+        url = 'livingproof-common @ https://example.invalid/common.whl'
+        if fault == 'old-wheel-common':
+            write_wheel(wheel, url)
+        else:
+            write_source(source, url)
         sums = directory / 'SHA256SUMS'
         sums.write_text(''.join(f'{module.sha256(p)}  {p.name}\n' for p in [wheel, source]))
+        record['assets'][0]['digest'] = 'sha256:' + module.sha256(wheel)
         record['assets'][1]['digest'] = 'sha256:' + module.sha256(source)
         record['assets'][2]['digest'] = 'sha256:' + module.sha256(sums)
     with pytest.raises((ValueError, module.CheckError, FileNotFoundError)):
-        module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__)
+        module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__, PUBLICATION_STEP)
     assert not output.exists()
 
 
-def test_manual_main_only_readonly_preparation_and_disabled_oidc():
+def test_bot_only_readonly_preparation_and_repository_local_oidc():
     workflow = yaml.safe_load((ROOT / '.github/workflows/publish-pypi.yml').read_text())
-    assert set(workflow.get('on', workflow.get(True))) == {'workflow_dispatch'}
-    assert workflow['permissions'] == {'contents': 'read'}
+    trigger = workflow.get('on', workflow.get(True))
+    assert set(trigger) == {'workflow_dispatch'}
+    assert set(trigger['workflow_dispatch']['inputs']) == {
+        'release_tag', 'source_sha', 'release_run_id',
+    }
+    assert workflow['run-name'] == 'PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}'
+    assert workflow['permissions'] == {}
     prepare = workflow['jobs']['prepare']
     assert "github.ref == 'refs/heads/main'" in prepare['if']
     assert 'github.ref_protected' in prepare['if']
-    assert 'permissions' not in prepare  # inherits read-only scope
+    assert "github.actor == 'github-actions[bot]'" in prepare['if']
+    assert module.REPOSITORY in prepare['if']
+    assert prepare['permissions'] == {'actions': 'read', 'contents': 'read'}
     publish = workflow['jobs']['publish']
-    assert publish['if'] == '${{ false }}'
     assert publish['needs'] == 'prepare'
     assert publish['environment'] == 'pypi'
     assert publish['permissions'] == {'id-token': 'write'}
-    assert publish['steps'][-1]['run'] == 'exit 1'
-    assert not any('checkout' in step.get('uses', '') for step in publish['steps'])
-    assert publish['steps'][0]['with'] == {'name': 'verified-pypi-distributions', 'path': 'pypi-dist/'}
-    assert not any('publish-pypi@' in step.get('uses', '') for step in publish['steps'])
+    assert publish['steps'][0]['with'] == {
+        'name': '${{ needs.prepare.outputs.artifact }}', 'path': 'pypi-dist/',
+    }
+    assert publish['steps'][1] == {
+        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0',
+        'with': {'checksums': '${{ needs.prepare.outputs.checksums }}'},
+    }
+    assert len(publish['steps']) == 2
 
 
 def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp_path):
@@ -128,7 +155,7 @@ def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp
     workspace.mkdir()
     monkeypatch.chdir(workspace)
     monkeypatch.setenv('GITHUB_OUTPUT', str(workspace / 'outputs'))
-    monkeypatch.setattr(sys, 'argv', ['prepare_pypi.py', VERSION, COMMIT])
+    monkeypatch.setattr(sys, 'argv', ['prepare_pypi.py', f'v{VERSION}', COMMIT, '123'])
 
     def download(args, check):
         assert args[:4] == ['gh', 'release', 'download', f'v{VERSION}']
@@ -141,6 +168,12 @@ def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp
         assert args[:2] == ['gh', 'api']
         return json.dumps(responses[args[2].removeprefix(f'repos/{module.REPOSITORY}/')]).encode()
 
+    def authorize(_api, run_id, commit):
+        assert (run_id, commit) == ('123', COMMIT)
+        assert not (workspace / 'artifacts').exists()
+        return PUBLICATION_STEP
+
+    monkeypatch.setattr(module, 'authorize_receiver', authorize)
     monkeypatch.setattr(module.subprocess, 'run', download)
     monkeypatch.setattr(module.subprocess, 'check_output', api)
     module.main()
@@ -176,3 +209,16 @@ def test_refuses_normalized_source_override():
                'tool': {'uv': {'sources': {'livingproof_common': {'git': 'https://example.invalid'}}}}}
     with pytest.raises(module.CheckError, match='overrides'):
         module.check_common_requirements(project, LOCK)
+
+
+def test_cli_refuses_before_downloading_on_bad_source_run(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, 'argv', ['prepare_pypi.py', f'v{VERSION}', COMMIT, '123'])
+
+    def authorize(_api, run_id, commit):
+        raise module.CheckError(f'{run_id} is not a terminal source for {commit}')
+
+    monkeypatch.setattr(module, 'authorize_receiver', authorize)
+    with pytest.raises(module.CheckError, match='not a terminal source'):
+        module.main()
+    assert not list(tmp_path.iterdir())
