@@ -3,6 +3,9 @@
 import os
 import platform
 import subprocess
+import tarfile
+
+from release_assets import stage_wheelhouse
 from pathlib import Path
 
 network = ["--network", os.environ["PACKAGE_NETWORK"]] if "PACKAGE_NETWORK" in os.environ else []
@@ -87,10 +90,16 @@ subprocess.run(
     ],
     check=True,
 )
+# Exercise the actual public wheelhouse plus separately staged canonical Common.
+public_archive = dist / "public-smoke.tar.gz"
+stage_wheelhouse(dist / f"wheelhouse-{architecture}.tar.gz", public_archive)
+with tarfile.open(public_archive) as archive:
+    archive.extractall(dist / "public-smoke", filter="data")
+
 wheel = (
     """set -eu
 python -m venv /tmp/clean
-/tmp/clean/bin/pip install --no-index --find-links=/packages/wheels livingproof-capability-report=="$1"
+/tmp/clean/bin/pip install --no-index --find-links=/packages/public-smoke/wheels /packages/livingproof_common-*.whl livingproof-capability-report=="$1"
 export PATH=/tmp/clean/bin:$PATH
 cd /tmp
 """
