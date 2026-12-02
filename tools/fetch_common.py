@@ -25,12 +25,29 @@ def read(url):
         return response.read()
 
 
-def fetch(destination):
+def validate_locked_wheel():
     if (COMMON['source'] != {'registry': 'https://pypi.org/simple'}
             or not WHEEL['url'].startswith('https://files.pythonhosted.org/')
             or WHEEL['url'].rsplit('/', 1)[1] != WHEEL_NAME
             or not re.fullmatch(r'sha256:[0-9a-f]{64}', WHEEL['hash'])):
         raise ValueError('Expected the locked public Common wheel')
+def fetch_wheel(destination):
+    """Obtain only the lock-selected PyPI wheel, without any GitHub request."""
+    validate_locked_wheel()
+    target = Path(destination) / WHEEL_NAME
+    if target.is_symlink():
+        raise ValueError('Common wheel must not be a symlink')
+    expected = WHEEL['hash'].removeprefix('sha256:')
+    content = target.read_bytes() if target.exists() else read(WHEEL['url'])
+    if hashlib.sha256(content).hexdigest() != expected:
+        raise ValueError('Common wheel does not match the lock hash')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content)
+
+
+def fetch(destination):
+    """Verify the optional Common Debian input against GitHub release metadata."""
+    validate_locked_wheel()
     release = json.loads(read(
         f"https://api.github.com/repos/{REPOSITORY}/releases/tags/v{COMMON['version']}"))
     if (release.get('immutable') is not True or release.get('draft') is not False

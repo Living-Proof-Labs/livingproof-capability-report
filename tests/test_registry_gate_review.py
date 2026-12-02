@@ -31,11 +31,25 @@ def test_publish_release_waits_for_registry_verification_after_the_manifest():
         assert not any(function in condition for function in STATUS_FUNCTIONS), name
 
 
-def test_no_gated_job_or_step_may_continue_on_error():
+def test_only_explicit_optional_debian_steps_may_continue_on_error():
     for name in GATED:
         job = JOBS[name]
         assert "continue-on-error" not in job, name
-        assert all("continue-on-error" not in step for step in job["steps"]), name
+        exceptions = [step for step in job["steps"] if step.get("continue-on-error")]
+        if name == "verify-registry":
+            assert {step["id"] for step in exceptions} == {
+                "debian-input",
+                "debian-render",
+                "debian-proof",
+            }
+        elif name == "publish-release":
+            assert {step["with"]["name"] for step in exceptions} == {
+                "debian-proof-amd64-${{ github.run_attempt }}",
+                "debian-proof-arm64-${{ github.run_attempt }}",
+            }
+            assert all("actions/download-artifact@" in step["uses"] for step in exceptions)
+        else:
+            assert not exceptions
 
 
 def test_the_pull_is_anonymous_and_pinned_to_the_recorded_manifest_digest():

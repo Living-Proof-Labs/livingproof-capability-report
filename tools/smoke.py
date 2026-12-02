@@ -3,6 +3,7 @@
 import os
 import platform
 import subprocess
+import sys
 import tarfile
 
 from release_assets import stage_wheelhouse
@@ -45,6 +46,62 @@ probe = [
     "-e",
     f"COMPATIBILITY_EVIDENCE={evidence}",
 ]
+exercise = """set -eu
+livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
+livingproof-capability-report render /tmp/report.json > /tmp/table.txt
+grep -q "Separate contexts" /tmp/table.txt
+livingproof-capability-report render /tmp/report.json --format html -o /tmp/report.html
+livingproof-capability-report render /tmp/report.json --format csv -o /tmp/report.csv
+python -c 'import json; r=json.load(open("/tmp/report.json")); s=[d["status"] for d in r["decisions"]]; assert (s.count("PASS"), s.count("FAIL"), len(s)) == (12, 8, 20); assert r["summaries"][0]["grade"]=="FAIL"'
+"""
+if sys.argv[1:] == ["--debian"]:
+    debian = """set -eu
+    sh /apt-install.sh /packages/livingproof-capability-report_*_all.deb /packages/python3-livingproof-common_*_all.deb
+    cd /tmp
+    livingproof-capability-report validate /input/manifest.json
+    livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
+    livingproof-capability-report render /tmp/report.json > /tmp/table.txt
+    grep -q "Separate contexts" /tmp/table.txt
+    livingproof-capability-report render /tmp/report.json --format html -o /tmp/report.html
+    /usr/bin/python3 -c 'from livingproof_capability_report import report_from_bundle; print(report_from_bundle.__module__)'
+    test ! -d /opt/livingproof-capability-report
+    /usr/bin/python3 -c 'import click, jsonschema; print(click.__file__, jsonschema.__file__)'
+    dpkg-query -W -f='${Architecture} ${Version}\\n' livingproof-capability-report python3 python3-click python3-jsonschema
+    livingproof-capability-report --version
+    python3 /probe.py /tmp/compatibility.json distribution-managed-deb
+    apt-get remove -y livingproof-capability-report
+    /usr/bin/python3 -c 'import importlib.util; assert importlib.util.find_spec("livingproof_capability_report") is None; import click, jsonschema'
+    cp /tmp/compatibility.json /results/"$1".json
+    """
+    for distribution in ("ubuntu:24.04", "debian:12-slim", "debian:13-slim"):
+        print(f"Clean native {architecture} installation on {distribution}", flush=True)
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                *network,
+                *trust,
+                *probe,
+                "--rm",
+                "-v",
+                f"{dist}:/packages:ro",
+                "-v",
+                f"{bundle}:/input:ro",
+                "-v",
+                f"{root}/tools/apt-install.sh:/apt-install.sh:ro",
+                distribution,
+                "sh",
+                "-c",
+                debian,
+                "smoke",
+                distribution.replace(":", "-"),
+            ],
+            check=True,
+        )
+    sys.exit(0)
+if sys.argv[1:]:
+    raise SystemExit("Usage: smoke.py [--debian]")
+
 # Normal Docker entrypoint receives only subcommands/options.
 subprocess.run(["docker", "run", *network, *trust, *probe, "--rm", image, "--help"], check=True)
 subprocess.run(
@@ -64,14 +121,6 @@ subprocess.run(
     check=True,
 )
 # Job containers may override ENTRYPOINT and invoke a shell; test separately.
-exercise = """set -eu
-livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
-livingproof-capability-report render /tmp/report.json > /tmp/table.txt
-grep -q "Separate contexts" /tmp/table.txt
-livingproof-capability-report render /tmp/report.json --format html -o /tmp/report.html
-livingproof-capability-report render /tmp/report.json --format csv -o /tmp/report.csv
-python -c 'import json; r=json.load(open("/tmp/report.json")); s=[d["status"] for d in r["decisions"]]; assert (s.count("PASS"), s.count("FAIL"), len(s)) == (12, 8, 20); assert r["summaries"][0]["grade"]=="FAIL"'
-"""
 subprocess.run(
     [
         "docker",
@@ -153,46 +202,3 @@ subprocess.run(
     ],
     check=True,
 )
-debian = """set -eu
-sh /apt-install.sh /packages/livingproof-capability-report_*_all.deb /packages/python3-livingproof-common_*_all.deb
-cd /tmp
-livingproof-capability-report validate /input/manifest.json
-livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
-livingproof-capability-report render /tmp/report.json > /tmp/table.txt
-grep -q "Separate contexts" /tmp/table.txt
-livingproof-capability-report render /tmp/report.json --format html -o /tmp/report.html
-/usr/bin/python3 -c 'from livingproof_capability_report import report_from_bundle; print(report_from_bundle.__module__)'
-test ! -d /opt/livingproof-capability-report
-/usr/bin/python3 -c 'import click, jsonschema; print(click.__file__, jsonschema.__file__)'
-dpkg-query -W -f='${Architecture} ${Version}\\n' livingproof-capability-report python3 python3-click python3-jsonschema
-livingproof-capability-report --version
-python3 /probe.py /tmp/compatibility.json distribution-managed-deb
-apt-get remove -y livingproof-capability-report
-/usr/bin/python3 -c 'import importlib.util; assert importlib.util.find_spec("livingproof_capability_report") is None; import click, jsonschema'
-cp /tmp/compatibility.json /results/"$1".json
-"""
-for distribution in ("ubuntu:24.04", "debian:12-slim", "debian:13-slim"):
-    print(f"Clean native {architecture} installation on {distribution}", flush=True)
-    subprocess.run(
-        [
-            "docker",
-            "run",
-            *network,
-            *trust,
-            *probe,
-            "--rm",
-            "-v",
-            f"{dist}:/packages:ro",
-            "-v",
-            f"{bundle}:/input:ro",
-            "-v",
-            f"{root}/tools/apt-install.sh:/apt-install.sh:ro",
-            distribution,
-            "sh",
-            "-c",
-            debian,
-            "smoke",
-            distribution.replace(":", "-"),
-        ],
-        check=True,
-    )

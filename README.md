@@ -24,7 +24,7 @@ A [demo reports site (demo data)](reports/index.html) is published with this doc
 
 In a fresh directory for one release, download the Reporter wheel or Debian package and `SHA256SUMS` from
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
-The Debian package is `Architecture: all`: it ships only pure-Python reporter
+When the release lists a verified Debian package, it is `Architecture: all`: it ships only pure-Python reporter
 files and metadata. Apt installs architecture-appropriate `python3-click`,
 `python3-jsonschema`, and `python3-defusedxml` dependencies. All files are managed by dpkg; no pip writes
 into system Python, private interpreter, native wheel or vendored virtual
@@ -74,8 +74,9 @@ reference for reproducible use. The manifest digest is distinct from Docker's
 local image ID; native release jobs verify both the installed version and that
 the pulled image matches the exact CI-tested image.
 
-Routine releases attach wheels, source archives, Debian packages, offline
-wheelhouses, compatibility reports and their checksums. Image archives remain
+Routine releases attach wheels, source archives, offline wheelhouses, compatibility
+reports and their checksums. Debian is optional: the release notes say whether the
+same Debian candidate passed on both native architectures and was attached. Image archives remain
 short-lived internal CI transfers, retained for 14 days, rather than routine
 public release attachments. Historical saved-image release assets remain intact.
 For an explicit offline image export, first pull the release's digest for the
@@ -269,8 +270,10 @@ Task delegates to locked native tools. `PACKAGE_NETWORK=host` optionally selects
 Docker networking for environments that require it; no daemon configuration changes.
 Packaging uses the official Python build backend, pip, venv and `dpkg-deb`.
 
-CI attaches the wheel, source archive, Debian packages, native dependency wheelhouses,
+CI attaches the wheel, source archive, native dependency wheelhouses,
 compatibility reports and SHA-256 checksums after anonymous registry verification.
+`task package:debian` and `task smoke:debian` are separate optional checks. A build,
+APT, or smoke failure warns rather than blocking the wheel or its required render checks.
 Image archives are 14-day CI artifacts and are not routine release attachments.
 The shared release workflow is pinned to
 [collaboration-guidelines v3.0.0](https://github.com/Living-Proof-Labs/collaboration-guidelines/tree/v3.0.0).
@@ -303,8 +306,10 @@ The jobs use `ubuntu-24.04` and `ubuntu-24.04-arm` hosts, with matching-architec
 clean distribution containers. This is native CPU testing, not QEMU emulation or
 testing on a particular Googlebook. Installation, commands, importable logic and
 removal are checked; distribution-owned dependencies remain after removal.
-Release verification installs the same candidate `all.deb` on both CPUs before
-publication, then checks anonymous downloads against the published checksums.
+When Debian is published, optional release verification installed the same candidate
+`all.deb` on both CPUs first. Without both proofs the release omits the Debian
+asset and reports why. Anonymous downloads of every attached asset are still
+checked against the published checksums.
 
 The older v1.0.0 package really is amd64/Python-3.12-specific: its private environment
 contains `rpds.cpython-312-x86_64-linux-gnu.so`. Do not force its architecture or

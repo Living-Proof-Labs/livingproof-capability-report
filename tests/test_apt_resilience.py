@@ -242,7 +242,7 @@ def test_packager_image_installs_through_the_resilient_script():
 def test_clean_install_smoke_installs_through_the_resilient_script():
     smoke = (ROOT / "tools/smoke.py").read_text()
     assert "tools/apt-install.sh:/apt-install.sh:ro" in smoke
-    assert re.search(r"^sh /apt-install\.sh /packages/", smoke, re.M)
+    assert re.search(r"^[ \t]*sh /apt-install\.sh /packages/", smoke, re.M)
     assert not re.search(r"apt-get\s+(-\S+\s+)*(update|install)", smoke), smoke
 
 

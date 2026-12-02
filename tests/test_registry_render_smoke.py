@@ -1,12 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Issue #261: the registry re-render smoke must fail a pull request or merge group, not only main.
-
-PR 259 passed its pull_request and merge_group runs, then failed push run 46415137582 at
-"Test the same candidate all.deb on native distribution runtimes". That smoke re-renders
-capability-verifier's released report.json with the candidate .deb. Both the pre-merge job
-and verify-registry must run one shared script on the same distributions, and the merge
-queue's required gate must wait for the pre-merge job.
-"""
+"""Keep registry rendering required while Debian proof can fail independently."""
 
 from pathlib import Path
 
@@ -59,7 +52,7 @@ def test_a_pre_merge_job_runs_the_registry_render_smoke():
             "packages-amd64-${{ github.event.pull_request.head.sha || github.sha }}"
             == s["with"]["name"]
             for s in downloads
-        ), f"{name} must test the .deb that verify built for this exact commit"
+        ), f"{name} must test the wheel that verify built for this exact commit"
 
 
 def test_the_merge_queue_gate_waits_for_the_render_smoke():
@@ -72,14 +65,21 @@ def test_the_merge_queue_gate_waits_for_the_render_smoke():
         assert name not in skips, f"{name} may not be skipped by the gate"
 
 
-def test_release_and_pre_merge_run_the_same_smoke_on_the_same_distributions():
+def test_release_and_pre_merge_require_the_same_no_apt_wheel_render():
     jobs = _workflow()["jobs"]
-    release_calls = _smoke_calls(jobs["verify-registry"])
-    assert release_calls, "verify-registry must use the shared script"
+    release = jobs["verify-registry"]
+    assert _smoke_calls(release)[0] == ["--wheel", "native"]
+    assert _smoke_calls(release)[-1] == ["downloaded", *DISTROS]
     for name, job in _pre_merge_smoke_jobs(jobs).items():
-        assert _smoke_calls(job) == release_calls, name
-    for call in release_calls:
-        assert call[1:] == DISTROS
+        assert _smoke_calls(job) == [["--wheel", "downloaded"]], name
+        assert "continue-on-error" not in str(job)
+    assert not next(s for s in release["steps"] if "--wheel" in s.get("run", "")).get(
+        "continue-on-error"
+    )
+    optional = next(s for s in release["steps"] if s.get("id") == "debian-render")
+    assert optional["continue-on-error"] is True
+    assert "grep -Fqx" in optional["run"]
+    assert "debian-proof/SHA256SUMS" in optional["run"]
 
 
 def test_the_shared_script_keeps_the_release_smoke_assertions():

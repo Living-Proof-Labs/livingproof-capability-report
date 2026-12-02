@@ -51,9 +51,10 @@ assets = [
     json_path,
     root / f"compatibility-{architecture}.md",
 ]
+assets.extend(root.glob("livingproof_capability_report-*.whl"))
 if architecture == "amd64":
     assets += [
-        *root.glob("*.whl"),
+        *root.glob("livingproof_common-*.whl"),
         *root.glob("livingproof*.tar.gz"),
         *root.glob("*.deb"),
         root / "requirements.txt",
