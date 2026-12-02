@@ -294,7 +294,10 @@ not manually contributed machine claims. Each run summary and package artifact
 contains `compatibility-amd64.json` / `.md` and `compatibility-arm64.json` / `.md`.
 Published versions attach those same machine-generated reports to
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
-They record actual OS/version details, architecture, Python, installation method,
+The required reports cover wheel, source and image probes. Complete optional
+Debian install records are separate CI evidence; release notes report whether the
+exact Debian asset was published. These records cover actual OS/version details,
+architecture, Python, installation method,
 native versus emulated execution, outcome and the evidence run URL. A missing
 probe is explicitly NOT_COMPLETED, never counted as supported.
 

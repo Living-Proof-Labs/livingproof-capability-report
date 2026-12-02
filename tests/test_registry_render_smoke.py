@@ -69,15 +69,17 @@ def test_release_and_pre_merge_require_the_same_no_apt_wheel_render():
     jobs = _workflow()["jobs"]
     release = jobs["verify-registry"]
     assert _smoke_calls(release)[0] == ["--wheel", "native"]
-    assert _smoke_calls(release)[-1] == ["downloaded", *DISTROS]
+    assert _smoke_calls(jobs["optional-debian-proof"])[-1] == ["dist", *DISTROS]
     for name, job in _pre_merge_smoke_jobs(jobs).items():
         assert _smoke_calls(job) == [["--wheel", "downloaded"]], name
         assert "continue-on-error" not in str(job)
     assert not next(s for s in release["steps"] if "--wheel" in s.get("run", "")).get(
         "continue-on-error"
     )
-    optional = next(s for s in release["steps"] if s.get("id") == "debian-render")
-    assert optional["continue-on-error"] is True
+    assert jobs["optional-debian-proof"]["continue-on-error"] is True
+    optional = next(
+        s for s in jobs["optional-debian-proof"]["steps"] if "grep -Fqx" in s.get("run", "")
+    )
     assert "grep -Fqx" in optional["run"]
     assert "debian-proof/SHA256SUMS" in optional["run"]
 

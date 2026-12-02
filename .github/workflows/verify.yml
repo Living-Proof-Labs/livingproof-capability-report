@@ -47,17 +47,6 @@ jobs:
       - run: task verify
         env:
           LIVINGPROOF_REQUIRE_BROWSER: '1'
-      # Issue #187: real apt in the packager's ubuntu:24.04 base with archive.ubuntu.com
-      # unreachable must still install on amd64; arm64 keeps ports.ubuntu.com.
-      - name: Check native apt behavior (optional)
-        id: apt-smoke
-        continue-on-error: true
-        env:
-          LIVINGPROOF_NETWORK: '1'
-        run: timeout -k 10 150 uv run --locked --no-sync pytest tests/test_apt_resilience_docker.py -v -rs
-      - name: Warn if optional apt checks fail
-        if: steps.apt-smoke.outcome == 'failure'
-        run: echo '::warning title=Optional Debian apt checks::Native apt checks failed; Python verification remains required.'
       - name: Evaluator card browser tests ran (listed by name, none skipped)
         env:
           LIVINGPROOF_REQUIRE_BROWSER: '1'
@@ -127,18 +116,6 @@ jobs:
         env:
           VERSION: 0.0.0
           RUNNER_LABEL: ${{ matrix.runner }}
-      - name: Build and smoke-test optional Debian candidate
-        id: debian
-        continue-on-error: true
-        env:
-          VERSION: 0.0.0
-          RUNNER_LABEL: ${{ matrix.runner }}
-        run: timeout -k 10 270 bash -ec 'task package:debian && task smoke:debian'
-      - name: Warn and discard an unverified Debian candidate
-        if: steps.debian.outcome == 'failure'
-        run: |
-          echo '::warning title=Optional Debian candidate::Debian build or smoke failed; no candidate is retained.'
-          rm -f -- dist/livingproof-capability-report_*_all.deb dist/python3-livingproof-common_*_all.deb
       - name: Generated compatibility evidence
         if: ${{ !cancelled() }}
         run: uv run --locked --no-sync python tools/compatibility_summary.py >> "$GITHUB_STEP_SUMMARY"
@@ -153,6 +130,65 @@ jobs:
         run: |
           echo 'Wheel, source distribution and installed-package Docker image passed required clean installation checks. Optional Debian results are listed separately.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Normal image entrypoint and shell override were tested separately. Packages and SHA256SUMS are in the run artifacts.' >> "$GITHUB_STEP_SUMMARY"
+  optional-debian-verify:
+    name: Optional Debian verification (${{ matrix.architecture }})
+    needs: verify
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      VERSION: 0.0.0
+      RUNNER_LABEL: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.12.16'
+      - uses: astral-sh/setup-uv@v6.8.0
+        with:
+          version: '0.13.10'
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e
+        with:
+          version: '3.54.0'
+      - run: task setup
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: packages-${{ matrix.architecture }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist
+      - name: Check native apt behavior
+        id: apt-smoke
+        env:
+          LIVINGPROOF_NETWORK: '1'
+        run: timeout -k 10 150 uv run --locked --no-sync pytest tests/test_apt_resilience_docker.py -v -rs
+      - name: Build and smoke-test the optional Debian candidate
+        run: |
+          (cd dist && sha256sum -c "SHA256SUMS-${{ matrix.architecture }}")
+          timeout -k 10 270 bash -ec 'task package:debian && task smoke:debian'
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: optional-debian-verification-${{ matrix.architecture }}-${{ github.run_attempt }}
+          path: dist/compatibility-debian/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Warn about unverified optional Debian results
+        if: failure()
+        run: |
+          echo '::warning title=Optional Debian verification::Native apt, Debian build or smoke failed. Python verification is independent.'
+          rm -rf -- dist/compatibility-debian dist/.debian-smoke-*
   # Issue #261: the registry re-render smoke used to run only after a merge to main
   # (verify-registry), so PR 259 passed pull_request and merge_group and then broke push
   # run 46415137582. This job re-renders from the exact Python wheel that verify built for this
@@ -261,17 +297,6 @@ jobs:
       - run: task smoke
         env:
           RUNNER_LABEL: ${{ matrix.runner }}
-      - name: Build and smoke-test optional Debian release candidate
-        id: debian
-        continue-on-error: true
-        env:
-          RUNNER_LABEL: ${{ matrix.runner }}
-        run: timeout -k 10 270 bash -ec 'task package:debian && task smoke:debian'
-      - name: Warn and discard an unverified Debian release candidate
-        if: steps.debian.outcome == 'failure'
-        run: |
-          echo '::warning title=Optional Debian candidate::Debian build or smoke failed; no candidate is retained.'
-          rm -f -- dist/livingproof-capability-report_*_all.deb dist/python3-livingproof-common_*_all.deb
       - name: Generated release compatibility evidence
         if: ${{ !cancelled() }}
         run: uv run --locked --no-sync python tools/compatibility_summary.py >> "$GITHUB_STEP_SUMMARY"
@@ -367,45 +392,109 @@ jobs:
           echo "Native ${{ matrix.architecture }} anonymous immutable consumption passed for $reference; local image ID equals the exact CI-tested image." >> "$GITHUB_STEP_SUMMARY"
       - name: Re-render released verifier reports with this verified native wheelhouse
         run: source/tools/registry_render_smoke.sh --wheel native
+  optional-debian-build:
+    name: Optional Debian release candidate
+    needs: [release, publish]
+    if: needs.release.outputs.draft-created == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4.3.0
-        id: debian-input
-        continue-on-error: true
         with:
           name: release-packages-${{ needs.release.outputs.version }}-amd64
-          path: downloaded
-      - name: Validate the exact optional Debian candidate on native distributions
-        id: debian-render
-        continue-on-error: true
-        if: steps.debian-input.outcome == 'success'
+          path: dist
+      - name: Build the exact optional Debian release candidate
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS-amd64)
+          timeout -k 10 270 python3 tools/package.py --debian
+          mkdir debian-candidate
+          for family in livingproof-capability-report python3-livingproof-common; do
+            set -- dist/"${family}_"*_all.deb
+            test "$#" -eq 1
+            test -f "$1"
+            cp -- "$1" debian-candidate/
+          done
+          (cd debian-candidate && sha256sum -- *_all.deb) > debian-candidate/SHA256SUMS
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: debian-candidate-${{ github.run_attempt }}
+          path: debian-candidate/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Warn when no optional Debian candidate was built
+        if: failure()
+        run: echo '::warning title=Optional Debian candidate::No Debian artifact was retained; required release verification is independent.'
+  optional-debian-proof:
+    name: Optional native Debian release proof (${{ matrix.architecture }})
+    needs: [release, optional-debian-build]
+    if: needs.release.outputs.draft-created == 'true'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      RUNNER_LABEL: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: debian-candidate-${{ github.run_attempt }}
+          path: dist
+      - name: Smoke and render the exact optional Debian candidate
         run: |
           (
-            cd downloaded
+            cd dist
+            test "$(wc -l < SHA256SUMS)" -eq 2
             for family in livingproof-capability-report python3-livingproof-common; do
               set -- "${family}_"*_all.deb
               test "$#" -eq 1
               test -f "$1"
-              grep -Fqx -- "$(sha256sum -- "$1")" SHA256SUMS-amd64
+              grep -Fqx -- "$(sha256sum -- "$1")" SHA256SUMS
             done
-            sha256sum --ignore-missing -c SHA256SUMS-amd64
           )
-          timeout -k 10 210 source/tools/registry_render_smoke.sh downloaded ubuntu:24.04 debian:12-slim debian:13-slim
+          timeout -k 10 270 python3 tools/smoke.py --debian
+          timeout -k 10 210 tools/registry_render_smoke.sh dist ubuntu:24.04 debian:12-slim debian:13-slim
           mkdir debian-proof
-          (cd downloaded && sha256sum livingproof-capability-report_*_all.deb) > debian-proof/SHA256SUMS
+          (cd dist && sha256sum -- livingproof-capability-report_*_all.deb) > debian-proof/SHA256SUMS
+          cp -R dist/compatibility-debian debian-proof/
       - uses: actions/upload-artifact@v4.6.2
-        id: debian-proof
-        continue-on-error: true
-        if: steps.debian-render.outcome == 'success'
         with:
           name: debian-proof-${{ matrix.architecture }}-${{ github.run_attempt }}
-          path: debian-proof/SHA256SUMS
+          path: debian-proof/
           if-no-files-found: error
           retention-days: 14
-      - name: Warn if exact optional Debian proof is missing
-        if: steps.debian-proof.outcome != 'success'
-        run: echo '::warning title=Optional Debian release proof::No verified Debian candidate from this architecture; release will omit Debian unless both native proofs are available.'
+      - name: Warn when exact optional Debian proof is missing
+        if: failure()
+        run: echo '::warning title=Optional Debian release proof::No verified Debian candidate from this architecture.'
   publish-release:
-    needs: [release, verify-registry]
-    if: needs.release.outputs.draft-created == 'true'
+    needs: [release, verify-registry, optional-debian-build, optional-debian-proof]
+    if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.verify-registry.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -429,6 +518,11 @@ jobs:
       - uses: actions/download-artifact@v4.3.0
         continue-on-error: true
         with:
+          name: debian-candidate-${{ github.run_attempt }}
+          path: debian-candidate
+      - uses: actions/download-artifact@v4.3.0
+        continue-on-error: true
+        with:
           name: debian-proof-amd64-${{ github.run_attempt }}
           path: debian-proofs/amd64
       - uses: actions/download-artifact@v4.3.0
@@ -439,6 +533,12 @@ jobs:
       - name: Stage non-image packages and public checksums
         run: |
           cp arm64/wheelhouse-arm64.tar.gz arm64/compatibility-arm64.json arm64/compatibility-arm64.md downloaded/
+          shopt -s nullglob
+          debian=(debian-candidate/livingproof-capability-report_*_all.deb)
+          if (( ${#debian[@]} == 1 )); then
+            cp -- "${debian[0]}" downloaded/ ||
+              echo '::warning title=Optional Debian release asset::Could not read the optional candidate.'
+          fi
           python3 tools/release_assets.py downloaded public --debian-proofs debian-proofs --debian-notes debian-notes.md
       - uses: actions/download-artifact@v4.3.0
         with:

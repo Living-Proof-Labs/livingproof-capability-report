@@ -23,41 +23,47 @@ def step(job, *, step_id=None, command=None):
     )
 
 
-def test_only_debian_commands_can_warn_instead_of_failing_native_builds():
+def test_debian_jobs_have_their_own_budget_and_do_not_gate_python():
+    independent = {"optional-debian-verify", "optional-debian-build", "optional-debian-proof"}
+    assert {name for name, job in JOBS.items() if job.get("continue-on-error")} == independent
+    for name in independent:
+        steps = JOBS[name]["steps"]
+        assert JOBS[name]["permissions"] == {"contents": "read"}
+        assert JOBS[name]["timeout-minutes"] <= 12
+        runs = [item.get("run", "") for item in steps]
+        assert any("timeout -k 10" in run for run in runs)
+        assert any("::warning" in run for run in runs)
     for job in ("verify", "publish"):
         for cmd in ("task package", "task smoke"):
             assert not step(job, command=cmd).get("continue-on-error")
-        optional = step(job, step_id="debian")
-        assert optional["continue-on-error"] is True
-        assert "task package:debian && task smoke:debian" in optional["run"]
-        assert "timeout" in optional["run"]
-        warn = next(
-            s for s in JOBS[job]["steps"] if s.get("if") == "steps.debian.outcome == 'failure'"
-        )
-        assert "::warning" in warn["run"] and "rm -f" in warn["run"]
-    assert step("verify", step_id="apt-smoke")["continue-on-error"] is True
-    assert "tests/test_apt_resilience_docker.py" in step("verify", step_id="apt-smoke")["run"]
-    assert not JOBS["verify"].get("continue-on-error")
-    assert not JOBS["verify-registry"].get("continue-on-error")
-    assert "verify-registry" in JOBS["publish-release"]["needs"]
-    assert "registry-render-smoke" in JOBS["verification-gate"]["needs"]
+        assert "task package:debian" not in str(JOBS[job])
+        assert "test_apt_resilience_docker.py" not in str(JOBS[job])
+    assert (
+        "tests/test_apt_resilience_docker.py"
+        in step("optional-debian-verify", step_id="apt-smoke")["run"]
+    )
+    assert independent.isdisjoint(JOBS["verification-gate"]["needs"])
+    assert independent.isdisjoint(JOBS["verify-registry"]["needs"])
 
 
-def test_exact_native_debian_proof_is_the_only_optional_asset_path():
-    proof = step("verify-registry", step_id="debian-proof")
-    assert proof["if"] == "steps.debian-render.outcome == 'success'"
+def test_release_waits_for_optional_evidence_but_only_requires_green_python():
+    publish = JOBS["publish-release"]
+    assert {"optional-debian-build", "optional-debian-proof"} <= set(publish["needs"])
+    assert "needs.release.result == 'success'" in publish["if"]
+    assert "needs.verify-registry.result == 'success'" in publish["if"]
+    assert "optional-debian" not in publish["if"]
+    proof = next(
+        s for s in JOBS["optional-debian-proof"]["steps"] if "upload-artifact@" in s.get("uses", "")
+    )
     assert (
         proof["with"]["name"] == "debian-proof-${{ matrix.architecture }}-${{ github.run_attempt }}"
     )
-    assert proof["with"]["path"] == "debian-proof/SHA256SUMS"
-    assert any(
-        "--debian-proofs debian-proofs --debian-notes debian-notes.md" in item.get("run", "")
-        for item in JOBS["publish-release"]["steps"]
-    )
-    assert any(
-        "cat debian-notes.md >> registry-notes.md" in item.get("run", "")
-        for item in JOBS["publish-release"]["steps"]
-    )
+    assert proof["with"]["path"] == "debian-proof/"
+    for command in (
+        "--debian-proofs debian-proofs --debian-notes debian-notes.md",
+        "cat debian-notes.md >> registry-notes.md",
+    ):
+        assert any(command in item.get("run", "") for item in publish["steps"])
 
 
 def run_package(tmp_path, monkeypatch, *, debian, fail_common=False):

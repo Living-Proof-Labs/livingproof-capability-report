@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tarfile
 
+from debian_evidence import RUNTIMES, stage_debian_evidence
 from release_assets import stage_wheelhouse
 from pathlib import Path
 
@@ -26,26 +27,29 @@ version = os.environ.get("VERSION", "0.0.0")
 image = f"ghcr.io/living-proof-labs/livingproof-capability-report:{version}-{architecture}"
 dist = root / "dist"
 bundle = root / "examples/bundle"
-records = dist / "compatibility"
-records.mkdir(exist_ok=True)
 evidence = (
     f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/"
     f"{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     if "GITHUB_RUN_ID" in os.environ
     else "local execution"
 )
-probe = [
-    "-v",
-    f"{records}:/results",
-    "-v",
-    f"{root}/tools/record_compatibility.py:/probe.py:ro",
-    "-e",
-    f"COMPATIBILITY_HOST_MACHINE={platform.machine()}",
-    "-e",
-    f"COMPATIBILITY_RUNNER={os.environ.get('RUNNER_LABEL', 'local')}",
-    "-e",
-    f"COMPATIBILITY_EVIDENCE={evidence}",
-]
+
+
+def probe_mounts(records):
+    return [
+        "-v",
+        f"{records}:/results",
+        "-v",
+        f"{root}/tools/record_compatibility.py:/probe.py:ro",
+        "-e",
+        f"COMPATIBILITY_HOST_MACHINE={platform.machine()}",
+        "-e",
+        f"COMPATIBILITY_RUNNER={os.environ.get('RUNNER_LABEL', 'local')}",
+        "-e",
+        f"COMPATIBILITY_EVIDENCE={evidence}",
+    ]
+
+
 exercise = """set -eu
 livingproof-capability-report render /input/manifest.json --format json -o /tmp/report.json
 livingproof-capability-report render /tmp/report.json > /tmp/table.txt
@@ -73,34 +77,41 @@ if sys.argv[1:] == ["--debian"]:
     /usr/bin/python3 -c 'import importlib.util; assert importlib.util.find_spec("livingproof_capability_report") is None; import click, jsonschema'
     cp /tmp/compatibility.json /results/"$1".json
     """
-    for distribution in ("ubuntu:24.04", "debian:12-slim", "debian:13-slim"):
-        print(f"Clean native {architecture} installation on {distribution}", flush=True)
-        subprocess.run(
-            [
-                "docker",
-                "run",
-                *network,
-                *trust,
-                *probe,
-                "--rm",
-                "-v",
-                f"{dist}:/packages:ro",
-                "-v",
-                f"{bundle}:/input:ro",
-                "-v",
-                f"{root}/tools/apt-install.sh:/apt-install.sh:ro",
-                distribution,
-                "sh",
-                "-c",
-                debian,
-                "smoke",
-                distribution.replace(":", "-"),
-            ],
-            check=True,
-        )
+    with stage_debian_evidence(
+        dist, machine=platform.machine(), version=version, evidence=evidence
+    ) as records:
+        for distribution in RUNTIMES:
+            print(f"Clean native {architecture} installation on {distribution}", flush=True)
+            subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    *network,
+                    *trust,
+                    *probe_mounts(records),
+                    "--rm",
+                    "-v",
+                    f"{dist}:/packages:ro",
+                    "-v",
+                    f"{bundle}:/input:ro",
+                    "-v",
+                    f"{root}/tools/apt-install.sh:/apt-install.sh:ro",
+                    distribution,
+                    "sh",
+                    "-c",
+                    debian,
+                    "smoke",
+                    distribution.replace(":", "-"),
+                ],
+                check=True,
+            )
     sys.exit(0)
 if sys.argv[1:]:
     raise SystemExit("Usage: smoke.py [--debian]")
+
+records = dist / "compatibility"
+records.mkdir(exist_ok=True)
+probe = probe_mounts(records)
 
 # Normal Docker entrypoint receives only subcommands/options.
 subprocess.run(["docker", "run", *network, *trust, *probe, "--rm", image, "--help"], check=True)

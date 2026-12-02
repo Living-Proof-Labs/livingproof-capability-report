@@ -50,12 +50,7 @@ def test_only_reporting_and_explicit_optional_checks_may_continue_on_error():
                     retried.append(step["id"])
                 elif path.name == "verify.yml":
                     optional = {
-                        ("verify", "apt-smoke"),
-                        ("verify", "debian"),
-                        ("publish", "debian"),
-                        ("verify-registry", "debian-input"),
-                        ("verify-registry", "debian-render"),
-                        ("verify-registry", "debian-proof"),
+                        ("publish-release", "debian-candidate-${{ github.run_attempt }}"),
                         ("publish-release", "debian-proof-amd64-${{ github.run_attempt }}"),
                         ("publish-release", "debian-proof-arm64-${{ github.run_attempt }}"),
                     }
@@ -71,7 +66,7 @@ def test_only_reporting_and_explicit_optional_checks_may_continue_on_error():
         ("verify.yml", "Individual tests in run summary"),
     ]
     assert retried == ["pages-id-first", "pages-name-first"]
-    assert len(optional_debian) == 8
+    assert len(optional_debian) == 3
     deploy = yaml.safe_load((WORKFLOWS / "documentation-deploy.yml").read_text())["jobs"]["deploy"]
     steps = deploy["steps"]
     assert any(step.get("id") == "pages-id-retry" for step in steps)

@@ -28,7 +28,18 @@ def test_publish_release_waits_for_registry_verification_after_the_manifest():
     assert "manifest" in JOBS["verify-registry"]["needs"]
     for name in GATED:
         condition = str(JOBS[name].get("if", ""))
-        assert not any(function in condition for function in STATUS_FUNCTIONS), name
+        if name == "publish-release":
+            # The optional lanes may fail; required release and registry may not.
+            assert (
+                condition.split()
+                == (
+                    "!cancelled() && needs.release.result == 'success' && "
+                    "needs.release.outputs.draft-created == 'true' && "
+                    "needs.verify-registry.result == 'success'"
+                ).split()
+            )
+        else:
+            assert not any(function in condition for function in STATUS_FUNCTIONS), name
 
 
 def test_only_explicit_optional_debian_steps_may_continue_on_error():
@@ -36,14 +47,9 @@ def test_only_explicit_optional_debian_steps_may_continue_on_error():
         job = JOBS[name]
         assert "continue-on-error" not in job, name
         exceptions = [step for step in job["steps"] if step.get("continue-on-error")]
-        if name == "verify-registry":
-            assert {step["id"] for step in exceptions} == {
-                "debian-input",
-                "debian-render",
-                "debian-proof",
-            }
-        elif name == "publish-release":
+        if name == "publish-release":
             assert {step["with"]["name"] for step in exceptions} == {
+                "debian-candidate-${{ github.run_attempt }}",
                 "debian-proof-amd64-${{ github.run_attempt }}",
                 "debian-proof-arm64-${{ github.run_attempt }}",
             }
