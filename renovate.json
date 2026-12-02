@@ -5,7 +5,9 @@
   "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "npm", "pip-compile", "custom.regex", "renovate-config", "pep621", "devcontainer"],
   "packageRules": [{
     "matchManagers": ["pep621"],
+    "matchDatasources": ["pypi"],
     "matchPackageNames": ["livingproof-common"],
-    "rangeStrategy": "bump"
+    "rangeStrategy": "bump",
+    "schedule": ["at any time"]
   }]
 }

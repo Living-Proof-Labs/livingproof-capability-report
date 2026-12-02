@@ -21,8 +21,15 @@ def test_common_selection_and_runtime_contract():
     assert runtime == build == f"livingproof-common>={fetcher['COMMON']['version']}"
     assert 'livingproof-common' not in project['tool']['uv']['sources']
     config = json.loads((ROOT / 'renovate.json').read_text())
-    assert config['packageRules'] == [{'matchManagers': ['pep621'],
-        'matchPackageNames': ['livingproof-common'], 'rangeStrategy': 'bump'}]
+    # Common's PyPI metadata has no GitHub source URL to match the internal schedule.
+    # Keep the exception specific to this manager and package; inherit repo rate limits.
+    assert config['packageRules'] == [{
+        'matchManagers': ['pep621'],
+        'matchDatasources': ['pypi'],
+        'matchPackageNames': ['livingproof-common'],
+        'rangeStrategy': 'bump',
+        'schedule': ['at any time'],
+    }]
     assert fetcher['COMMON']['source'] == {'registry': 'https://pypi.org/simple'}
     assert fetcher['WHEEL']['url'].startswith('https://files.pythonhosted.org/')
     assert fetcher['BASE'].endswith(f"/v{fetcher['COMMON']['version']}/")
