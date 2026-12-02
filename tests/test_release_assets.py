@@ -3,6 +3,8 @@
 import hashlib
 import importlib.util
 import re
+import io
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -39,7 +41,14 @@ def populate(root):
         "SHA256SUMS-arm64",
     ]:
         (root / name).write_text(name)
-    return names
+    for arch in ("amd64", "arm64"):
+        with tarfile.open(root / f"wheelhouse-{arch}.tar.gz", "w:gz") as archive:
+            for filename in ("livingproof_common-1.0.0.whl", "livingproof_capability_report-1.2.0.whl"):
+                data = filename.encode()
+                entry = tarfile.TarInfo("wheels/" + filename)
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+    return [n for n in names if not n.startswith(("livingproof_common-", "python3-livingproof-common_"))]
 
 
 def test_public_assets_preserve_packages_and_checksums_without_images(tmp_path):
@@ -55,6 +64,12 @@ def test_public_assets_preserve_packages_and_checksums_without_images(tmp_path):
     assert (tmp_path / "image-arm64.tar").exists()
     assert "image-" not in (target / "SHA256SUMS").read_text()
     assert not list(target.glob("image-*"))
+    for arch in ("amd64", "arm64"):
+        with tarfile.open(target / f"wheelhouse-{arch}.tar.gz") as archive:
+            assert archive.getnames() == ["wheels/livingproof_capability_report-1.2.0.whl"]
+        with tarfile.open(tmp_path / f"wheelhouse-{arch}.tar.gz") as archive:
+            assert "wheels/livingproof_common-1.0.0.whl" in archive.getnames()
+    assert (tmp_path / "python3-livingproof-common_1.0.0_all.deb").exists()
     for line in (target / "SHA256SUMS").read_text().splitlines():
         checksum, name = line.split("  ")
         assert checksum == hashlib.sha256((target / name).read_bytes()).hexdigest()
@@ -115,6 +130,7 @@ def assert_workflow_gates_public_assets(text):
     ]
     assert len(publish_steps) == 1
     assert publish_steps[0]["with"]["assets"] == "public/*"
+    assert publish_steps[0]["with"]["asset-policy"] == "strict"
 
 
 def test_workflow_gates_public_assets_on_registry_verification():
@@ -141,6 +157,7 @@ def test_workflow_gate_accepts_guidelines_patch_updates(version):
         ("needs: [release, manifest]", "needs: [release]"),
         ("needs: [release, verify-registry]", "needs: [release]"),
         ("draft-release: true", "draft-release: false"),
+        ("asset-policy: strict", "asset-policy: clobber"),
         ("tools/registry_release.py resolve", "echo resolve"),
         ("docker pull --platform", "echo --platform"),
         ("semantic-release.yml@", "other-release.yml@"),
@@ -179,9 +196,7 @@ def test_readme_describes_verified_public_assets():
     "missing",
     [
         "livingproof_capability_report-1.2.0.whl",
-        "livingproof_common-1.0.0.whl",
         "livingproof-capability-report_1.2.0_all.deb",
-        "python3-livingproof-common_1.0.0_all.deb",
     ],
 )
 def test_missing_shared_package_blocks_staging(tmp_path, missing):
@@ -189,3 +204,20 @@ def test_missing_shared_package_blocks_staging(tmp_path, missing):
     (tmp_path / missing).unlink()
     with pytest.raises(ValueError, match="Missing required release asset"):
         module.stage(tmp_path, tmp_path / "public")
+
+
+@pytest.mark.parametrize("name", ["../escape.whl", "wheels/nested/common.whl", "wheels/not-a-wheel.txt"])
+def test_public_wheelhouse_rejects_unexpected_members(tmp_path, name):
+    populate(tmp_path)
+    with tarfile.open(tmp_path / "wheelhouse-amd64.tar.gz", "w:gz") as archive:
+        entry = tarfile.TarInfo(name)
+        entry.size = 1
+        archive.addfile(entry, io.BytesIO(b"x"))
+    with pytest.raises(ValueError, match="Unexpected wheelhouse"):
+        module.stage(tmp_path, tmp_path / "public")
+
+
+def test_installed_smoke_uses_public_wheelhouse_and_separate_common():
+    smoke = (ROOT / "tools/smoke.py").read_text()
+    assert 'stage_wheelhouse(dist / f"wheelhouse-{architecture}.tar.gz", public_archive)' in smoke
+    assert '--no-index --find-links=/packages/public-smoke/wheels /packages/livingproof_common-*.whl' in smoke

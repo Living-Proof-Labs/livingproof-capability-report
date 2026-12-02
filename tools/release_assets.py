@@ -3,14 +3,35 @@
 import hashlib
 import shutil
 import sys
+import tarfile
 from pathlib import Path
+
+
+def stage_wheelhouse(source: Path, target: Path) -> None:
+    """Write the public offline archive without redistributing Common."""
+    with tarfile.open(source, "r:gz") as incoming, tarfile.open(
+        target, "w:gz"
+    ) as outgoing:
+        seen = set()
+        for entry in incoming:
+            name = Path(entry.name)
+            if entry.isdir() and entry.name == "wheels":
+                continue
+            if (not entry.isfile() or len(name.parts) != 2
+                    or name.parts[0] != "wheels" or name.suffix != ".whl"
+                    or entry.name in seen):
+                raise ValueError("Unexpected wheelhouse member: " + entry.name)
+            seen.add(entry.name)
+            if name.name.startswith("livingproof_common-"):
+                continue
+            outgoing.addfile(entry, incoming.extractfile(entry))
 
 
 def stage(source: Path, target: Path) -> list[Path]:
     patterns = (
-        "*.whl",
-        "livingproof*.tar.gz",
-        "*.deb",
+        "livingproof_capability_report-*.whl",
+        "livingproof_capability_report-*.tar.gz",
+        "livingproof-capability-report_*_all.deb",
         "requirements.txt",
         "wheelhouse-*.tar.gz",
         "compatibility-*.json",
@@ -19,10 +40,8 @@ def stage(source: Path, target: Path) -> list[Path]:
     assets = sorted({path for pattern in patterns for path in source.glob(pattern)})
     for required in (
         "livingproof_capability_report-*.whl",
-        "livingproof_common-*.whl",
         "livingproof_capability_report-*.tar.gz",
         "livingproof-capability-report_*_all.deb",
-        "python3-livingproof-common_*_all.deb",
         "requirements.txt",
         "wheelhouse-amd64.tar.gz",
         "wheelhouse-arm64.tar.gz",
@@ -40,10 +59,15 @@ def stage(source: Path, target: Path) -> list[Path]:
         raise ValueError("Image archives stay in CI artifacts: " + ", ".join(leaked))
     target.mkdir(exist_ok=False)
     for path in assets:
-        shutil.copyfile(path, target / path.name)
+        if path.name.startswith("wheelhouse-"):
+            # Internal wheelhouses remain complete. Public archives require Common
+            # to be acquired independently from its canonical upstream release.
+            stage_wheelhouse(path, target / path.name)
+        else:
+            shutil.copyfile(path, target / path.name)
     checksums = {}
     for path in assets:
-        with path.open("rb") as stream:
+        with (target / path.name).open("rb") as stream:
             checksums[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     for architecture in ("amd64", "arm64"):
         selected = [

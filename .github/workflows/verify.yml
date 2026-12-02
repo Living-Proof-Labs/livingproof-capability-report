@@ -386,6 +386,7 @@ jobs:
           tag: ${{ needs.release.outputs.git-tag }}
           notes-append-file: registry-notes.md
           assets: public/*
+          asset-policy: strict
   build-released-manual:
     needs: [release, publish-release]
     if: >-
