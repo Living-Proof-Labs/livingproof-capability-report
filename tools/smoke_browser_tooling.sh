@@ -16,11 +16,12 @@ docker run --rm -i --network none --platform "linux/$arch" --user pwuser \
   --entrypoint bash "$image" -se -- "$revision" <<'BROWSER'
 set -euo pipefail
 revision="$1"
-mapfile -t chromium < <(find "/ms-playwright/chromium-$revision" -name chrome -type f)
-mapfile -t shell < <(find "/ms-playwright/chromium_headless_shell-$revision" -name chrome-headless-shell -type f)
-[[ ${#chromium[@]} == 1 && ${#shell[@]} == 1 ]]
+# Playwright v1.56.0's registry specifies these Linux executable paths.
+chromium="/ms-playwright/chromium-$revision/chrome-linux/chrome"
+headless="/ms-playwright/chromium_headless_shell-$revision/chrome-linux/headless_shell"
+[[ -x "$chromium" && -x "$headless" ]]
 doc='data:text/html,<title>Browser%20tooling%20smoke</title><p>reporter-browser-tooling-ok</p>'
-for browser in "${chromium[0]}" "${shell[0]}"; do
+for browser in "$chromium" "$headless"; do
   "$browser" --version
   "$browser" --headless --no-sandbox --disable-dev-shm-usage --dump-dom "$doc" |
     grep -F '<p>reporter-browser-tooling-ok</p>'

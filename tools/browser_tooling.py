@@ -1,5 +1,6 @@
 """Validate and copy the pinned browser image without rebuilding or retagging it."""
 
+import base64
 import hashlib
 import json
 import os
@@ -8,6 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 LOCK = Path(__file__).with_name("browser-tooling.json")
 REPOSITORY = "Living-Proof-Labs/livingproof-capability-report"
@@ -110,18 +114,64 @@ def inspect_index(inspect, repository, reference, data):
     return platforms
 
 
-def publish(data, source_inspect, destination_inspect, copy):
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *_args, **_kwargs):
+        return None
+
+
+def missing_tag(error):
+    if error.code != 404 or error.headers.get_content_type() != "application/json":
+        return False
+    try:
+        response = json.loads(error.read(16_384))
+    except (ValueError, OSError):
+        return False
+    errors = response.get("errors") if isinstance(response, dict) else None
+    return (
+        isinstance(errors, list)
+        and len(errors) == 1
+        and isinstance(errors[0], dict)
+        and errors[0].get("code") == "MANIFEST_UNKNOWN"
+    )
+
+
+def lookup_destination_tag(version, actor, github_token):
+    repository = MIRROR.removeprefix("ghcr.io/")
+    opener = build_opener(NoRedirect())
+    basic = base64.b64encode(f"{actor}:{github_token}".encode()).decode()
+    query = urlencode({"service": "ghcr.io", "scope": f"repository:{repository}:pull,push"})
+    request = Request(f"https://ghcr.io/token?{query}", headers={"Authorization": f"Basic {basic}"})
+    with opener.open(request, timeout=20) as response:
+        token = json.load(response)["token"]
+    request = Request(
+        f"https://ghcr.io/v2/{repository}/manifests/{version}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": ", ".join(sorted(INDEX_TYPES | IMAGE_TYPES)),
+        },
+    )
+    try:
+        with opener.open(request, timeout=20) as response:
+            return response.read()
+    except HTTPError as error:
+        if not missing_tag(error):
+            raise
+        return None
+
+
+def publish(data, source_inspect, destination_inspect, copy, lookup_tag):
     source = f"@{data['index']}"
     version = f":{data['version']}"
     destination = f"{MIRROR}{version}"
     expected = inspect_index(source_inspect, UPSTREAM, source, data)
-    existing = destination_inspect(destination)
+    existing = lookup_tag(data["version"])
     if existing is None:
         copy(f"{UPSTREAM}{source}", destination)
     else:
         exact_manifest(existing, data["index"])
         print("Version tag already has the expected digest; no registry write.")
-    actual = inspect_index(destination_inspect, MIRROR, version, data)
+    exact_manifest(destination_inspect(destination), data["index"])
+    actual = inspect_index(destination_inspect, MIRROR, source, data)
     require(actual == expected, "Destination child/config/layer descriptors changed")
     print(json.dumps({"reference": f"{MIRROR}{source}", "linux": actual}, indent=2))
 
@@ -149,6 +199,7 @@ def main():
     )
     require_redistribution_review(data)
     token = os.environ.pop("GH_TOKEN")
+    actor = os.environ["GITHUB_ACTOR"]
     runner_temp = Path(os.environ["RUNNER_TEMP"])
     with TemporaryDirectory(dir=runner_temp, prefix="browser-tooling-") as tmp:
         auth = str(Path(tmp) / "auth.json")
@@ -159,7 +210,7 @@ def main():
                 "--authfile",
                 auth,
                 "--username",
-                os.environ["GITHUB_ACTOR"],
+                actor,
                 "--password-stdin",
                 "ghcr.io",
             ],
@@ -170,16 +221,9 @@ def main():
 
         def inspect(reference, *, ghcr=False):
             options = ["--authfile", auth] if ghcr else []
-            result = subprocess.run(
-                ["skopeo", "inspect", "--raw", *options, f"docker://{reference}"],
-                capture_output=True,
+            return subprocess.check_output(
+                ["skopeo", "inspect", "--raw", *options, f"docker://{reference}"]
             )
-            if result.returncode:
-                # Only a confirmed missing destination tag permits a first write.
-                if ghcr and b"manifest unknown" in result.stderr.lower():
-                    return None
-                raise SystemExit(result.stderr.decode(errors="replace"))
-            return result.stdout
 
         def copy(source, destination):
             subprocess.run(
@@ -196,7 +240,13 @@ def main():
                 check=True,
             )
 
-        publish(data, inspect, lambda ref: inspect(ref, ghcr=True), copy)
+        publish(
+            data,
+            inspect,
+            lambda ref: inspect(ref, ghcr=True),
+            copy,
+            lambda version: lookup_destination_tag(version, actor, token),
+        )
 
 
 if __name__ == "__main__":
