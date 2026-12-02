@@ -1,0 +1,144 @@
+"""First PyPI caller reuses release validation and cannot upload in this draft."""
+import hashlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sys
+import tarfile
+import zipfile
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+spec = importlib.util.spec_from_file_location('pypi_preparation', ROOT / 'tools/prepare_pypi.py')
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+VERSION = '4.0.21'
+COMMIT = 'a' * 40
+
+
+@pytest.fixture
+def release(tmp_path):
+    directory = tmp_path / 'inputs'
+    directory.mkdir()
+    wheel = directory / f'livingproof_capability_report-{VERSION}-py3-none-any.whl'
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        archive.writestr('livingproof_capability_report/_build_provenance.json', json.dumps({
+            'distribution': 'livingproof-capability-report', 'package_version': VERSION,
+            'identity': {'commit': COMMIT, 'base_version': VERSION, 'distance': 0,
+                         'state': 'clean', 'history': 'tagged'}}))
+    source = directory / f'livingproof_capability_report-{VERSION}.tar.gz'
+    write_source(source)
+    files = [wheel, source]
+    sums = directory / 'SHA256SUMS'
+    sums.write_text(''.join(f'{module.sha256(p)}  {p.name}\n' for p in files))
+    record = {'tag_name': f'v{VERSION}', 'immutable': True, 'draft': False,
+              'prerelease': False, 'published_at': '2026-12-02T00:00:00Z',
+              'assets': [{'name': p.name, 'state': 'uploaded',
+                          'digest': 'sha256:' + module.sha256(p)} for p in [*files, sums]]}
+    responses = {f'git/ref/tags/v{VERSION}': {'ref': f'refs/tags/v{VERSION}',
+                 'object': {'type': 'commit', 'sha': COMMIT}},
+                 f'releases/tags/v{VERSION}': record, 'releases/latest': record,
+                 f'compare/{COMMIT}...main': {'status': 'ahead'}}
+    return directory, tmp_path / 'pypi-dist', responses, wheel, source
+
+
+def write_source(path, common='livingproof-common'):
+    content = (f'[build-system]\nrequires = ["{common}"]\n'
+               '[project]\ndependencies = ["livingproof-common"]\n').encode()
+    with tarfile.open(path, 'w:gz') as archive:
+        member = tarfile.TarInfo(f'livingproof_capability_report-{VERSION}/pyproject.toml')
+        member.size = len(content)
+        archive.addfile(member, io.BytesIO(content))
+
+
+def test_exact_preparation_does_not_rebuild(release):
+    directory, output, responses, wheel, source = release
+    checksums = module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__)
+    assert set(p.name for p in output.iterdir()) == {wheel.name, source.name}
+    for path in [wheel, source]:
+        assert (output / path.name).read_bytes() == path.read_bytes()
+        assert f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}' in checksums
+
+
+@pytest.mark.parametrize('fault', ['mutable', 'draft', 'tag', 'off-main', 'tamper',
+                                  'missing', 'symlink', 'source-digest', 'old-common'])
+def test_refusal_leaves_no_upload_directory(release, fault):
+    directory, output, responses, wheel, source = release
+    record = responses[f'releases/tags/v{VERSION}']
+    if fault == 'mutable':
+        record['immutable'] = False
+    elif fault == 'draft':
+        record['draft'] = True
+    elif fault == 'tag':
+        responses[f'git/ref/tags/v{VERSION}']['object']['sha'] = 'b' * 40
+    elif fault == 'off-main':
+        responses[f'compare/{COMMIT}...main']['status'] = 'diverged'
+    elif fault == 'tamper':
+        source.write_bytes(b'bad')
+    elif fault == 'missing':
+        source.unlink()
+    elif fault == 'symlink':
+        source.unlink()
+        source.symlink_to(wheel.name)
+    elif fault == 'source-digest':
+        record['assets'][1]['digest'] = 'sha256:' + '0' * 64
+    else:
+        write_source(source, 'livingproof-common @ https://example.invalid/common.whl')
+        sums = directory / 'SHA256SUMS'
+        sums.write_text(''.join(f'{module.sha256(p)}  {p.name}\n' for p in [wheel, source]))
+        record['assets'][1]['digest'] = 'sha256:' + module.sha256(source)
+        record['assets'][2]['digest'] = 'sha256:' + module.sha256(sums)
+    with pytest.raises((ValueError, module.CheckError, FileNotFoundError)):
+        module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__)
+    assert not output.exists()
+
+
+def test_manual_main_only_readonly_preparation_and_disabled_oidc():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/publish-pypi.yml').read_text())
+    assert set(workflow.get('on', workflow.get(True))) == {'workflow_dispatch'}
+    assert workflow['permissions'] == {'contents': 'read'}
+    prepare = workflow['jobs']['prepare']
+    assert "github.ref == 'refs/heads/main'" in prepare['if']
+    assert 'github.ref_protected' in prepare['if']
+    assert 'permissions' not in prepare  # inherits read-only scope
+    publish = workflow['jobs']['publish']
+    assert publish['if'] == '${{ false }}'
+    assert publish['needs'] == 'prepare'
+    assert publish['environment'] == 'pypi'
+    assert publish['permissions'] == {'id-token': 'write'}
+    assert publish['steps'][-1]['run'] == 'exit 1'
+    assert not any('checkout' in step.get('uses', '') for step in publish['steps'])
+    assert publish['steps'][0]['with'] == {'name': 'verified-pypi-distributions', 'path': 'pypi-dist/'}
+    assert not any('publish-pypi@' in step.get('uses', '') for step in publish['steps'])
+
+
+def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp_path):
+    import shutil
+
+    directory, _, responses, wheel, source = release
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    monkeypatch.chdir(workspace)
+    monkeypatch.setenv('GITHUB_OUTPUT', str(workspace / 'outputs'))
+    monkeypatch.setattr(sys, 'argv', ['prepare_pypi.py', VERSION, COMMIT])
+
+    def download(args, check):
+        assert args[:4] == ['gh', 'release', 'download', f'v{VERSION}']
+        assert args[4:6] == ['--repo', module.REPOSITORY]
+        assert check is True
+        for path in [wheel, source, directory / 'SHA256SUMS']:
+            shutil.copyfile(path, workspace / 'artifacts/pypi-input' / path.name)
+
+    def api(args):
+        assert args[:2] == ['gh', 'api']
+        return json.dumps(responses[args[2].removeprefix(f'repos/{module.REPOSITORY}/')]).encode()
+
+    monkeypatch.setattr(module.subprocess, 'run', download)
+    monkeypatch.setattr(module.subprocess, 'check_output', api)
+    module.main()
+    assert (workspace / 'pypi-dist' / wheel.name).read_bytes() == wheel.read_bytes()
+    assert (workspace / 'outputs').read_text().startswith('checksums<<CHECKSUMS\n')
