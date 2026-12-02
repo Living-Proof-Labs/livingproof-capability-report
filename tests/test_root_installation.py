@@ -12,16 +12,17 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tomllib
 from urllib.request import urlopen
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOT_WHEEL = "livingproof-1.5.17-py3-none-any.whl"
+ROOT_WHEEL = "livingproof-2.2.6-py3-none-any.whl"
 ROOT_URL = (
-    "https://github.com/Living-Proof-Labs/livingproof/releases/download/v1.5.17/" + ROOT_WHEEL
+    "https://github.com/Living-Proof-Labs/livingproof/releases/download/v2.2.6/" + ROOT_WHEEL
 )
-ROOT_SHA256 = "d35abb457504caaab2c28e79e643c866afa8c78d83864bff54bcc846aeb1960e"
+ROOT_SHA256 = "3bc7b2ecc51a5b85be21ec300e16509697bb6cf3cb7f3d8afac3db29e8c5c797"
 
 
 @pytest.mark.skipif(os.environ.get("LIVINGPROOF_NETWORK") != "1", reason="network opt-in")
@@ -50,14 +51,18 @@ def test_root_and_reporter_share_environment(tmp_path):
     environment = tmp_path / "environment"
     run(uv, "venv", "--python", sys.executable, "--no-python-downloads", environment)
     python = environment / "bin" / "python"
-    common = (
-        "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/"
-        "v1.0.0/livingproof_common-1.0.0-py3-none-any.whl"
-        "#sha256=8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c"
-    )
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    (common_package,) = [p for p in lock["package"] if p["name"] == "livingproof-common"]
+    (common_wheel,) = common_package["wheels"]
+    common = common_wheel["url"] + "#" + common_wheel["hash"].replace(":", "=", 1)
     # A single resolver transaction catches conflicting exact requirements.
     run(uv, "pip", "install", "--python", python, root_wheel, reporter_wheel, common)
     run(uv, "pip", "check", "--python", python)
+    installed_common = run(
+        python, "-c",
+        "from importlib.metadata import version; print(version('livingproof-common'))",
+    ).strip()
+    assert installed_common == common_package["version"]
     manifest = ROOT / "examples" / "bundle" / "manifest.json"
     reports = []
     for command in (

@@ -22,7 +22,7 @@ A [demo reports site (demo data)](reports/index.html) is published with this doc
 
 ## Install a release
 
-In a fresh directory for one release, download the wheel or Debian package and `SHA256SUMS` from
+In a fresh directory for one release, download the Reporter wheel or Debian package and `SHA256SUMS` from
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
 The Debian package is `Architecture: all`: it ships only pure-Python reporter
 files and metadata. Apt installs architecture-appropriate `python3-click`,
@@ -43,11 +43,26 @@ python3 -m venv .venv
 .venv/bin/livingproof-capability-report --help
 ```
 
-The common wheel and `python3-livingproof-common_*_all.deb` are included as
-unchanged, checksum-verified upstream release assets. Install the common Debian
-package alongside the reporter `.deb` with apt. No PyPI or apt index is assumed
-for this library. Other wheel dependencies resolve normally; the architecture-specific downloadable wheelhouse targets CPython 3.12 and
-supports offline installation with `--no-index --find-links=./wheels`. The source
+Common is published only by [Living Proof Common](https://github.com/Living-Proof-Labs/livingproof-common/releases).
+Before the commands above, download its wheel or Debian package separately from
+that canonical release and verify its `SHA256SUMS`. Select the Common version
+recorded in `uv.lock` at the exact Reporter release tag; the Reporter Debian
+package also declares that exact version in its `Depends` field. Do not use
+`latest` or an independently selected version for the Debian dependency.
+
+For scripted preparation from an exact Reporter release checkout,
+`python3 tools/fetch_common.py` stages and verifies those canonical bytes in
+`dist/` using the lock selection and reviewed checksums. These remain internal
+build/test inputs, not Reporter release assets. Place the verified Common wheel
+beside the Reporter wheel for the Python command above, or the Common Debian
+package beside the Reporter Debian package for apt.
+
+Other wheel dependencies resolve normally. For offline CPython 3.12 installation,
+extract the matching architecture's Reporter wheelhouse and copy the separately
+verified Common wheel into `wheels/` before disconnecting. Then install with
+`pip install --no-index --find-links=./wheels livingproof-capability-report`.
+The public wheelhouse excludes Common; the internal image/test wheelhouse stays
+complete. Historical immutable releases and their bundled assets are unchanged. The source
 archive is also attached. Release package versions come from the release tag;
 there are no generated version commits. Python 3.11, 3.12 and 3.13 are exercised through the distribution packages below.
 Other Python versions and platforms are not claimed.
@@ -306,8 +321,9 @@ No changes to a user's device or system Python are performed by this project.
 
 Multi-architecture releases publish immutable version-specific `-amd64` and
 `-arm64` images, then one versioned manifest after both native checks pass.
-Published previous tags are unchanged. Check `SHA256SUMS` for the common wheel,
-source archive and `all.deb`, plus architecture-specific images and wheelhouses.
+Published previous tags are unchanged. Check Reporter’s `SHA256SUMS` for its wheel,
+source archive, `all.deb` and architecture-specific wheelhouses. Check the canonical
+Common release’s separate `SHA256SUMS` for Common inputs.
 
 ## Test results in GitHub
 
@@ -385,17 +401,32 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
-Version policy is supplied by livingproof-common, selected in `pyproject.toml` and resolved in `uv.lock`.
-The isolated source build uses the checksum-pinned Common build requirement,
-which is tested for agreement with the lock. From a fresh directory containing
-only one release, install the source archive and its matching Common wheel:
+Native shared-environment CI tests the candidate with checksum-verified Living
+Proof 2.2.6 and the Common wheel selected by `uv.lock`, including both standalone
+and `livingproof capability report` commands. This replaces the older 1.5.17
+host baseline, whose exact Common 1.0.0 requirement is incompatible with the
+current Common minimum; it does not claim compatibility with that historical pair.
+
+Version policy is supplied by livingproof-common. Runtime and isolated build
+metadata declare the tested compatible minimum rather than an exact runtime pin.
+Renovate's Common-only `pep621` rule bumps this floor; `uv.lock` records the exact
+selected public PyPI wheel and SHA-256 for development and release staging.
+
+A normal isolated pip source install resolves the declared build requirements
+from PyPI independently of `uv.lock`; it does not promise the locked build
+version. From a fresh directory containing one Reporter source archive:
 
 ```sh
-.venv/bin/pip install ./livingproof_common-*-py3-none-any.whl ./livingproof_capability_report-*.tar.gz
+.venv/bin/pip install ./livingproof_capability_report-*.tar.gz
 .venv/bin/livingproof-capability-report --help
 ```
-The reporter supplies only its own package and repository context; no version
-algorithm is copied here. Build and runtime dependencies pin the same library.
+
+Release staging verifies the original Common wheel against the lock and its
+immutable upstream checksum manifest. The matching Common Debian asset and
+digest come from that same locked version's immutable GitHub release. Native
+apt compatibility remains exact; no second manually maintained Debian digest
+is needed for a future dependency bump. The reporter supplies only its own
+package and repository context; no version algorithm is copied here.
 
 Run `livingproof-capability-report --version` and include both output lines in a
 problem report. For example:
