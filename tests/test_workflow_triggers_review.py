@@ -5,6 +5,8 @@ request or a main push, its push-gated publish jobs and no-overwrite guard stay,
 and the regular verify / release path keeps its pull_request and main triggers.
 Issue #102 extends the same dispatch-only guard and a non-mutating already-published
 short-circuit to the sibling saved-release recovery workflow.
+PyPI preparation is also intentionally manual-only and restricted to protected main;
+its publication job remains disabled pending the reviewed shared action release.
 """
 
 import os
@@ -215,10 +217,14 @@ def test_regular_ci_and_release_keep_pull_request_and_main_push():
         assert job in jobs
 
 
-def test_only_historical_v120_workflows_are_dispatch_only():
+def test_only_explicit_recovery_and_pypi_workflows_are_dispatch_only():
     dispatch_only = sorted(
         path.name
         for path in WORKFLOWS.glob("*.yml")
         if set(_triggers(yaml.safe_load(path.read_text()))) == {"workflow_dispatch"}
     )
-    assert dispatch_only == ["recover-registry.yml", "verify-saved-release.yml"]
+    assert dispatch_only == [
+        "publish-pypi.yml",
+        "recover-registry.yml",
+        "verify-saved-release.yml",
+    ]
