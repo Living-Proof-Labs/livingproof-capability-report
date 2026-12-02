@@ -29,7 +29,15 @@ def workflow(name):
 def test_only_published_wheel_delivery_depends_on_the_package_finalizer():
     jobs = workflow("verify")["jobs"]
     assert jobs["release"]["needs"] == "verify"
-    assert jobs["publish-release"]["needs"] == ["release", "verify-registry"]
+    assert jobs["publish-release"]["needs"] == [
+        "release",
+        "verify-registry",
+        "optional-debian-build",
+        "optional-debian-proof",
+    ]
+    condition = jobs["publish-release"]["if"]
+    assert "needs.verify-registry.result == 'success'" in condition
+    assert "optional-debian" not in condition
     build = jobs["build-released-manual"]
     assert build["needs"] == ["release", "publish-release"]
     assert "needs.publish-release.result == 'success'" in build["if"]

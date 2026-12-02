@@ -61,8 +61,10 @@ def test_gate_needs_every_verification_job():
     declared = sorted(n.strip() for n in needs.split(","))
     assert declared == sorted(GATE_NEEDS)
     others = {j for j in _jobs(text) if j != "verification-gate"}
-    assert others - set(OUTSIDE_GATE) == set(GATE_NEEDS), (
-        "a new job must join the gate or be listed as post-merge only"
+    optional = {"optional-debian-verify", "optional-debian-build", "optional-debian-proof"}
+    assert optional <= others
+    assert others - set(OUTSIDE_GATE) - optional == set(GATE_NEEDS), (
+        "a new job must join the gate or be explicitly identified as optional Debian or post-merge only"
     )
 
 
