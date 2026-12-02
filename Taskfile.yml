@@ -21,9 +21,17 @@ tasks:
       - task: check
       - task: test
   package:
-    desc: Build installed Python, Ubuntu Debian and Docker deliverables
+    desc: Build installed Python and Docker deliverables
     cmds:
       - uv run --locked --no-sync python tools/package.py
+  package:debian:
+    desc: Build the optional Debian deliverable from the verified Python wheel
+    cmds:
+      - uv run --locked --no-sync python tools/package.py --debian
+  smoke:debian:
+    desc: Check optional Debian installs without mounting a source checkout
+    cmds:
+      - uv run --locked --no-sync python tools/smoke.py --debian
   smoke:
     desc: Check installations without mounting a source checkout
     cmds:

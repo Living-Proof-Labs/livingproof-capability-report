@@ -110,3 +110,16 @@ def test_refuses_without_writing_release_inputs(upstream, tmp_path, fault):
     with pytest.raises(ValueError):
         fetcher['fetch'](destination)
     assert not (destination / fetcher['DEB_NAME']).exists()
+
+
+def test_required_common_wheel_uses_only_pypi_and_lock_hash(upstream, tmp_path):
+    fetcher, _, content, calls = upstream
+    fetcher['fetch_wheel'](tmp_path)
+    assert calls == [fetcher['WHEEL']['url']]
+    name = fetcher['WHEEL_NAME']
+    assert (tmp_path / name).read_bytes() == content[name]
+    (tmp_path / name).write_bytes(b'tampered')
+    with pytest.raises(ValueError, match='lock hash'):
+        fetcher['fetch_wheel'](tmp_path)
+    assert calls == [fetcher['WHEEL']['url']]
+    assert set(p.name for p in tmp_path.iterdir()) == {name}

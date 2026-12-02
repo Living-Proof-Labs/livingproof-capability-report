@@ -4,6 +4,9 @@ import hashlib
 import importlib.util
 import re
 import io
+import os
+import platform
+import subprocess
 import tarfile
 from pathlib import Path
 
@@ -43,18 +46,38 @@ def populate(root):
         (root / name).write_text(name)
     for arch in ("amd64", "arm64"):
         with tarfile.open(root / f"wheelhouse-{arch}.tar.gz", "w:gz") as archive:
-            for filename in ("livingproof_common-1.0.0.whl", "livingproof_capability_report-1.2.0.whl"):
+            for filename in (
+                "livingproof_common-1.0.0.whl",
+                "livingproof_capability_report-1.2.0.whl",
+            ):
                 data = filename.encode()
                 entry = tarfile.TarInfo("wheels/" + filename)
                 entry.size = len(data)
                 archive.addfile(entry, io.BytesIO(data))
-    return [n for n in names if not n.startswith(("livingproof_common-", "python3-livingproof-common_"))]
+    return [
+        n for n in names if not n.startswith(("livingproof_common-", "python3-livingproof-common_"))
+    ]
+
+
+def write_debian_proofs(source):
+    (candidate,) = source.glob("livingproof-capability-report_*_all.deb")
+    proof_dir = source / "proofs"
+    record = f"{hashlib.sha256(candidate.read_bytes()).hexdigest()}  {candidate.name}\n"
+    for arch in ("amd64", "arm64"):
+        path = proof_dir / arch / "SHA256SUMS"
+        path.parent.mkdir(parents=True)
+        path.write_text(record)
+    return candidate, proof_dir
 
 
 def test_public_assets_preserve_packages_and_checksums_without_images(tmp_path):
     names = populate(tmp_path)
     target = tmp_path / "public"
-    module.stage(tmp_path, target)
+    candidate, proofs = write_debian_proofs(tmp_path)
+    notes = tmp_path / "debian-notes.md"
+    module.stage(tmp_path, target, debian_proofs=proofs, debian_notes=notes)
+    assert (target / candidate.name).read_bytes() == candidate.read_bytes()
+    assert candidate.name in notes.read_text() and "passed native" in notes.read_text()
     assert {p.name for p in target.iterdir()} == set(names) | {
         "SHA256SUMS",
         "SHA256SUMS-amd64",
@@ -120,7 +143,7 @@ def assert_workflow_gates_public_assets(text):
     assert 'docker pull --platform "linux/${{ matrix.architecture }}" "$reference"' in smoke
     assert "image-id-${{ matrix.architecture }}.txt" in smoke
     assert "defusedxml" in smoke
-    assert "debian:13-slim" in str(jobs["verify-registry"])
+    assert "debian:13-slim" in str(jobs["optional-debian-proof"])
     publish_steps = [
         step
         for step in jobs["publish-release"]["steps"]
@@ -151,11 +174,14 @@ def test_workflow_gate_accepts_guidelines_patch_updates(version):
     ("before", "after"),
     [
         ("  verify-registry:\n", "  unverified-registry:\n"),
-        ("needs: verify\n", "needs: []\n"),
+        ("  release:\n    needs: verify\n", "  release:\n    needs: []\n"),
         ("needs: release\n", "needs: []\n"),
-        ("needs: [release, publish]", "needs: [release]"),
+        ("  manifest:\n    needs: [release, publish]", "  manifest:\n    needs: [release]"),
         ("needs: [release, manifest]", "needs: [release]"),
-        ("needs: [release, verify-registry]", "needs: [release]"),
+        (
+            "needs: [release, verify-registry, optional-debian-build, optional-debian-proof]",
+            "needs: [release]",
+        ),
         ("draft-release: true", "draft-release: false"),
         ("asset-policy: strict", "asset-policy: clobber"),
         ("tools/registry_release.py resolve", "echo resolve"),
@@ -196,7 +222,7 @@ def test_readme_describes_verified_public_assets():
     "missing",
     [
         "livingproof_capability_report-1.2.0.whl",
-        "livingproof-capability-report_1.2.0_all.deb",
+        "livingproof_capability_report-1.2.0.tar.gz",
     ],
 )
 def test_missing_shared_package_blocks_staging(tmp_path, missing):
@@ -206,7 +232,9 @@ def test_missing_shared_package_blocks_staging(tmp_path, missing):
         module.stage(tmp_path, tmp_path / "public")
 
 
-@pytest.mark.parametrize("name", ["../escape.whl", "wheels/nested/common.whl", "wheels/not-a-wheel.txt"])
+@pytest.mark.parametrize(
+    "name", ["../escape.whl", "wheels/nested/common.whl", "wheels/not-a-wheel.txt"]
+)
 def test_public_wheelhouse_rejects_unexpected_members(tmp_path, name):
     populate(tmp_path)
     with tarfile.open(tmp_path / "wheelhouse-amd64.tar.gz", "w:gz") as archive:
@@ -220,7 +248,10 @@ def test_public_wheelhouse_rejects_unexpected_members(tmp_path, name):
 def test_installed_smoke_uses_public_wheelhouse_and_separate_common():
     smoke = (ROOT / "tools/smoke.py").read_text()
     assert 'stage_wheelhouse(dist / f"wheelhouse-{architecture}.tar.gz", public_archive)' in smoke
-    assert '--no-index --find-links=/packages/public-smoke/wheels /packages/livingproof_common-*.whl' in smoke
+    assert (
+        "--no-index --find-links=/packages/public-smoke/wheels /packages/livingproof_common-*.whl"
+        in smoke
+    )
 
 
 def test_retry_staging_is_byte_identical_at_different_times(tmp_path, monkeypatch):
@@ -269,6 +300,139 @@ def test_public_archive_canonicalizes_order_and_metadata(tmp_path):
     assert one.read_bytes() == two.read_bytes()
     with tarfile.open(one) as archive:
         assert archive.getnames() == ["wheels/a-1.whl", "wheels/z-1.whl"]
-        assert all(m.mtime == 0 and m.uid == m.gid == 0 and m.mode == 0o644
-                   and not m.uname and not m.gname and not m.pax_headers
-                   for m in archive)
+        assert all(
+            m.mtime == 0
+            and m.uid == m.gid == 0
+            and m.mode == 0o644
+            and not m.uname
+            and not m.gname
+            and not m.pax_headers
+            for m in archive
+        )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing-package",
+        "missing-amd64",
+        "missing-arm64",
+        "wrong-name",
+        "wrong-version",
+        "wrong-digest",
+        "different-candidate",
+        "extra-record",
+        "symlink",
+    ],
+)
+def test_optional_debian_is_omitted_when_exact_native_proof_is_missing(tmp_path, capsys, fault):
+    populate(tmp_path)
+    candidate, proofs = write_debian_proofs(tmp_path)
+    if fault == "missing-package":
+        candidate.unlink()
+    if fault.startswith("missing-") and fault != "missing-package":
+        (proofs / fault.removeprefix("missing-") / "SHA256SUMS").unlink()
+    if fault == "wrong-name":
+        proof = proofs / "arm64" / "SHA256SUMS"
+        proof.write_text(
+            proof.read_text().replace("livingproof-capability-report", "python3-livingproof-common")
+        )
+    if fault == "wrong-version":
+        candidate.rename(candidate.with_name(candidate.name.replace("1.2.0", "1.3.0")))
+        for proof in proofs.glob("*/SHA256SUMS"):
+            proof.write_text(proof.read_text().replace("1.2.0", "1.3.0"))
+    if fault == "wrong-digest":
+        proof = proofs / "arm64" / "SHA256SUMS"
+        proof.write_text(proof.read_text().replace(proof.read_text()[:64], "f" * 64))
+    if fault == "different-candidate":
+        candidate.write_text("candidate changed after architectures tested it")
+    if fault == "extra-record":
+        proof = proofs / "arm64" / "SHA256SUMS"
+        proof.write_text(proof.read_text() * 2)
+    if fault == "symlink":
+        proof = proofs / "arm64" / "SHA256SUMS"
+        proof.unlink()
+        proof.symlink_to(proofs / "amd64" / "SHA256SUMS")
+    public = tmp_path / "public"
+    notes = tmp_path / "notes.md"
+    module.stage(tmp_path, public, debian_proofs=proofs, debian_notes=notes)
+    assert not list(public.glob("*.deb"))
+    assert ".deb" not in (public / "SHA256SUMS").read_text()
+    assert list(public.glob("livingproof_capability_report-*.whl"))
+    assert "was not published" in notes.read_text()
+    assert "::warning title=Optional Debian release asset" in capsys.readouterr().err
+
+
+def prepare_render_fixture(source, arch, wheel_fault=None):
+    reporter = "livingproof_capability_report-1.2.0-py3-none-any.whl"
+    (source / reporter).write_bytes(b"exact candidate")
+    archive = source / f"wheelhouse-{arch}.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name, data in [
+            (f"wheels/{reporter}", b"exact candidate" if not wheel_fault else b"different"),
+            ("wheels/livingproof_common-1.0.0-py3-none-any.whl", b"locked Common"),
+        ]:
+            entry = tarfile.TarInfo(name)
+            entry.size = len(data)
+            tar.addfile(entry, io.BytesIO(data))
+    manifest = source / f"SHA256SUMS-{arch}"
+    manifest.write_text(
+        "".join(
+            f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+            for path in (archive, source / reporter)
+        )
+    )
+    return reporter
+
+
+@pytest.mark.parametrize("fault", ["archive", "candidate", "archive-candidate", "manifest"])
+def test_wheel_render_fails_before_extracting_unverified_inputs(tmp_path, fault):
+    arch = "arm64"
+    reporter = prepare_render_fixture(tmp_path, arch, wheel_fault=(fault == "archive-candidate"))
+    if fault != "archive-candidate":
+        target = {
+            "archive": tmp_path / f"wheelhouse-{arch}.tar.gz",
+            "candidate": tmp_path / reporter,
+            "manifest": tmp_path / f"SHA256SUMS-{arch}",
+        }[fault]
+        target.write_bytes(b"tampered")
+    extracted = tmp_path / "wheels"
+    with pytest.raises(ValueError):
+        module.prepare_render_wheelhouse(tmp_path, extracted, arch)
+    assert not extracted.exists()
+
+
+def test_required_wheel_smoke_uses_exact_native_wheel_offline(tmp_path):
+    arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
+    reporter = prepare_render_fixture(tmp_path, arch)
+    binaries = tmp_path / "bin"
+    binaries.mkdir()
+    for name, script in {
+        "curl": "#!/bin/sh\nfor arg do destination=$arg; done\nprintf '{}' > \"$destination\"\n",
+        "docker": """#!/bin/sh
+set -eu
+[ "$1 $2 $3 $4" = "run --rm --network none" ]
+[ "$7" = python:3.12.12-slim-bookworm ]
+mount=${6%:/packages:ro}
+[ -s "$mount/report.json" ]
+[ -f "$mount/wheels/$12" ]
+printf '%s\n' "$*" > "$SMOKE_LOG"
+""".replace("$12", "${12}"),
+    }.items():
+        executable = binaries / name
+        executable.write_text(script)
+        executable.chmod(0o700)
+    log = tmp_path / "smoke.log"
+    result = subprocess.run(
+        [str(ROOT / "tools/registry_render_smoke.sh"), "--wheel", str(tmp_path)],
+        env={**os.environ, "PATH": f"{binaries}:{os.environ['PATH']}", "SMOKE_LOG": str(log)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    command = log.read_text()
+    assert reporter in command
+    assert "pip install --no-index --find-links=" in command
+    assert "Separate contexts" in command and "decisions" in command
+    assert "apt-install" not in command

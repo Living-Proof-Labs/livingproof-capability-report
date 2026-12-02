@@ -27,13 +27,14 @@ def test_every_release_upload_replaces_assets_so_a_rerun_still_publishes():
     assert publish_steps[0]["with"]["assets"] == "public/*"
 
 
-def test_only_test_report_publishing_may_continue_on_error():
-    """A Checks API failure may skip the report. It must not skip the test result."""
+def test_only_reporting_and_explicit_optional_checks_may_continue_on_error():
+    """Keep strict publication and required test results even when adjunct checks warn."""
     reporters = []
     retried = []
+    optional_debian = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
         workflow = yaml.safe_load(path.read_text())
-        for job in workflow["jobs"].values():
+        for job_name, job in workflow["jobs"].items():
             for step in job.get("steps") or []:
                 uses = step.get("uses") or ""
                 if uses.startswith("dorny/test-reporter@"):
@@ -47,6 +48,16 @@ def test_only_test_report_publishing_may_continue_on_error():
                     assert uses.startswith("actions/download-artifact@")
                     assert step.get("continue-on-error") is True
                     retried.append(step["id"])
+                elif path.name == "verify.yml":
+                    optional = {
+                        ("publish-release", "debian-candidate-${{ github.run_attempt }}"),
+                        ("publish-release", "debian-proof-amd64-${{ github.run_attempt }}"),
+                        ("publish-release", "debian-proof-arm64-${{ github.run_attempt }}"),
+                    }
+                    key = (job_name, step.get("id") or step.get("with", {}).get("name"))
+                    assert bool(step.get("continue-on-error")) == (key in optional)
+                    if key in optional:
+                        optional_debian.add(key)
                 else:
                     assert not step.get("continue-on-error"), (path.name, step)
     assert reporters == [
@@ -55,6 +66,7 @@ def test_only_test_report_publishing_may_continue_on_error():
         ("verify.yml", "Individual tests in run summary"),
     ]
     assert retried == ["pages-id-first", "pages-name-first"]
+    assert len(optional_debian) == 3
     deploy = yaml.safe_load((WORKFLOWS / "documentation-deploy.yml").read_text())["jobs"]["deploy"]
     steps = deploy["steps"]
     assert any(step.get("id") == "pages-id-retry" for step in steps)
