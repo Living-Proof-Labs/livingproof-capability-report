@@ -1,0 +1,65 @@
+name: Publish exact Reporter browser tooling
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/browser-tooling.yml
+      - tools/browser-tooling.json
+      - tools/browser_tooling.py
+      - tools/smoke_browser_tooling.sh
+permissions: {}
+concurrency:
+  group: reporter-browser-tooling
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-capability-report' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.ref_protected
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Resolve the pinned upstream image
+        id: lock
+        run: python3 tools/browser_tooling.py describe >> "$GITHUB_OUTPUT"
+      - name: Launch pinned Chromium on native Linux without network
+        env:
+          SOURCE: ${{ steps.lock.outputs.source }}
+          ARCH: ${{ matrix.arch }}
+          CHROMIUM_REVISION: ${{ steps.lock.outputs.chromium_revision }}
+        run: bash tools/smoke_browser_tooling.sh "$SOURCE" "$ARCH" "$CHROMIUM_REVISION"
+  publish:
+    needs: verify
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-capability-report' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.ref_protected
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Publish and verify the versioned multi-arch mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skopeo --version
+          python3 tools/browser_tooling.py publish
