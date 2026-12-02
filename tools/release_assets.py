@@ -1,5 +1,6 @@
 """Stage public packages after registry verification; keep CI image archives internal."""
 
+import gzip
 import hashlib
 import shutil
 import sys
@@ -9,22 +10,26 @@ from pathlib import Path
 
 def stage_wheelhouse(source: Path, target: Path) -> None:
     """Write the public offline archive without redistributing Common."""
-    with tarfile.open(source, "r:gz") as incoming, tarfile.open(
-        target, "w:gz"
-    ) as outgoing:
-        seen = set()
-        for entry in incoming:
-            name = Path(entry.name)
-            if entry.isdir() and entry.name == "wheels":
-                continue
-            if (not entry.isfile() or len(name.parts) != 2
-                    or name.parts[0] != "wheels" or name.suffix != ".whl"
-                    or entry.name in seen):
-                raise ValueError("Unexpected wheelhouse member: " + entry.name)
-            seen.add(entry.name)
-            if name.name.startswith("livingproof_common-"):
-                continue
-            outgoing.addfile(entry, incoming.extractfile(entry))
+    with tarfile.open(source, "r:gz") as incoming, target.open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as outgoing:
+                seen = set()
+                for entry in sorted(incoming.getmembers(), key=lambda member: member.name):
+                    name = Path(entry.name)
+                    if entry.isdir() and entry.name == "wheels":
+                        continue
+                    if (not entry.isfile() or len(name.parts) != 2
+                            or name.parts[0] != "wheels" or name.suffix != ".whl"
+                            or entry.name in seen):
+                        raise ValueError("Unexpected wheelhouse member: " + entry.name)
+                    seen.add(entry.name)
+                    if name.name.startswith("livingproof_common-"):
+                        continue
+                    # Do not inherit build-host timestamps, ownership or PAX headers.
+                    canonical = tarfile.TarInfo(entry.name)
+                    canonical.size = entry.size
+                    canonical.mode = 0o644
+                    outgoing.addfile(canonical, incoming.extractfile(entry))
 
 
 def stage(source: Path, target: Path) -> list[Path]:

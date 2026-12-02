@@ -221,3 +221,54 @@ def test_installed_smoke_uses_public_wheelhouse_and_separate_common():
     smoke = (ROOT / "tools/smoke.py").read_text()
     assert 'stage_wheelhouse(dist / f"wheelhouse-{architecture}.tar.gz", public_archive)' in smoke
     assert '--no-index --find-links=/packages/public-smoke/wheels /packages/livingproof_common-*.whl' in smoke
+
+
+def test_retry_staging_is_byte_identical_at_different_times(tmp_path, monkeypatch):
+    import time
+
+    source = tmp_path / "source"
+    source.mkdir()
+    populate(source)
+    monkeypatch.setattr(time, "time", lambda: 1700000000)
+    first = tmp_path / "first"
+    module.stage(source, first)
+    monkeypatch.setattr(time, "time", lambda: 1800000000)
+    second = tmp_path / "second"
+    module.stage(source, second)
+    assert {p.name: p.read_bytes() for p in first.iterdir()} == {
+        p.name: p.read_bytes() for p in second.iterdir()
+    }
+    for archive in first.glob("wheelhouse-*.tar.gz"):
+        header = archive.read_bytes()[:10]
+        assert header[3] & 8 == 0  # No gzip original filename.
+        assert header[4:8] == b"\0" * 4
+        with tarfile.open(archive) as contents:
+            assert all("livingproof_common" not in m.name for m in contents)
+
+
+def test_public_archive_canonicalizes_order_and_metadata(tmp_path):
+    def write(path, reverse, stamp):
+        with tarfile.open(path, "w:gz") as archive:
+            names = ["wheels/z-1.whl", "wheels/a-1.whl"]
+            for name in reversed(names) if reverse else names:
+                entry = tarfile.TarInfo(name)
+                entry.size = 1
+                entry.mtime = stamp
+                entry.uid = entry.gid = stamp
+                entry.uname = entry.gname = str(stamp)
+                entry.mode = 0o600
+                entry.pax_headers = {"comment": str(stamp)}
+                archive.addfile(entry, io.BytesIO(b"x"))
+
+    first, second = tmp_path / "one.tar.gz", tmp_path / "two.tar.gz"
+    write(first, False, 10)
+    write(second, True, 20)
+    one, two = tmp_path / "output-one.tar.gz", tmp_path / "output-two.tar.gz"
+    module.stage_wheelhouse(first, one)
+    module.stage_wheelhouse(second, two)
+    assert one.read_bytes() == two.read_bytes()
+    with tarfile.open(one) as archive:
+        assert archive.getnames() == ["wheels/a-1.whl", "wheels/z-1.whl"]
+        assert all(m.mtime == 0 and m.uid == m.gid == 0 and m.mode == 0o644
+                   and not m.uname and not m.gname and not m.pax_headers
+                   for m in archive)
