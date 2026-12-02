@@ -141,10 +141,14 @@ def test_bot_only_readonly_preparation_and_repository_local_oidc():
         'name': '${{ needs.prepare.outputs.artifact }}', 'path': 'pypi-dist/',
     }
     assert publish['steps'][1] == {
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0',
+        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@03e25e8967c9c9ba482cc2742040348988081bca',
         'with': {'checksums': '${{ needs.prepare.outputs.checksums }}'},
     }
-    assert len(publish['steps']) == 2
+    assert publish['steps'][2] == {
+        'uses': 'pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086',
+        'with': {'packages-dir': 'pypi-dist/'},
+    }
+    assert len(publish['steps']) == 3
 
 
 def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp_path):

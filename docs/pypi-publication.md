@@ -4,9 +4,11 @@ This follows [Guidelines #27](https://github.com/Living-Proof-Labs/collaboration
 The Trusted Publisher remains the repository-local `publish-pypi.yml`:
 owner `Living-Proof-Labs`, repository and project
 `livingproof-capability-report`, environment `pypi` restricted to protected
-`main`. The shared sender and publisher are pinned to immutable Guidelines
-v9.14.0, resolved to `199cab38f274dcfba96252bf6eb0403a1bbcf052`.
-This change does not configure environments or PyPI.
+`main`. The shared sender is pinned to immutable Guidelines v9.14.0,
+resolved to `199cab38f274dcfba96252bf6eb0403a1bbcf052`. The standalone
+`verify-pypi` byte guard is pinned to immutable Guidelines v9.14.1
+(`03e25e8967c9c9ba482cc2742040348988081bca`). This change does not configure
+environments or PyPI.
 
 ## Automatic handoff
 
@@ -48,7 +50,10 @@ sdist installs, `pip check`, CLI help and installed plugin checks. These
 checks may build a temporary wheel from the sdist; they do not change the
 published files. The separate environment job uses the same run's prepared
 artifact and checksums, with only `id-token: write`. It does not check out
-or execute package code and verifies the hashes immediately before upload.
+or execute package code. The standalone guard verifies the hashes immediately
+before the same repository job invokes the pinned official PyPA publish action
+directly, not through a composite action. This keeps Docker action resolution
+and the Trusted Publisher identity in the calling repository.
 
 ## Recover the original receiver run
 
