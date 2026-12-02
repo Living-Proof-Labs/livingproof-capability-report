@@ -3,7 +3,7 @@ ARG PYTHON_IMAGE=python:3.12.12-slim-bookworm
 FROM ${PYTHON_IMAGE} AS python-base
 
 # Reuse the released native development tools; Reporter keeps its own editable environment.
-FROM ghcr.io/living-proof-labs/livingproof:2.2.8-development@sha256:9692c6c36d424c2477c776a88927d235de4c5acbeea5acb98aa7ed3f27713243 AS development
+FROM ghcr.io/living-proof-labs/livingproof:2.2.11-development@sha256:bd25d534c33018639590d276646a7c6656f4ddbc2ad8f016a424c3d490c022f3 AS development
 ENV UV_PROJECT_ENVIRONMENT=/tmp/report-venv UV_CACHE_DIR=/tmp/report-uv-cache
 ENV PATH="/tmp/report-venv/bin:${PATH}" LIVINGPROOF_REPORTER_DEVELOPMENT=1
 WORKDIR /workspace/report
