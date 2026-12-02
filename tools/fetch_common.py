@@ -9,8 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = tomllib.loads((ROOT / "uv.lock").read_text())
 COMMON, = [package for package in LOCK["package"] if package["name"] == "livingproof-common"]
 WHEEL, = COMMON["wheels"]
-BASE, WHEEL_NAME = WHEEL["url"].rsplit("/", 1)
-BASE += "/"
+WHEEL_NAME = WHEEL["url"].rsplit("/", 1)[1]
+DEB_BASE = ("https://github.com/Living-Proof-Labs/livingproof-common/releases/download/"
+            f"v{COMMON['version']}/")
 FILES = {
     WHEEL_NAME: WHEEL["hash"].removeprefix("sha256:"),
     f"python3-livingproof-common_{COMMON['version']}_all.deb":
@@ -24,7 +25,8 @@ def fetch(destination):
     for filename, expected in FILES.items():
         target = destination / filename
         content = (
-            target.read_bytes() if target.exists() else urlopen(BASE + filename, timeout=60).read()
+            target.read_bytes() if target.exists() else urlopen(WHEEL["url"] if filename == WHEEL_NAME else DEB_BASE + filename,
+                                                  timeout=60).read()
         )
         if hashlib.sha256(content).hexdigest() != expected:
             raise ValueError("Common library release checksum mismatch: " + filename)
