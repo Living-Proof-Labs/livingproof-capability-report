@@ -9,6 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import pypi_handoff as handoff  # noqa: E402
+from guidelines_pin import load_workflow  # noqa: E402
 
 SHA = 'a' * 40
 SOURCE = '123'
@@ -178,8 +179,9 @@ def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monk
     assert output.read_text() == f'tag=v{VERSION}\n'
 
 
-def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job():
-    workflow = yaml.safe_load((ROOT / handoff.QUEUE).read_text())
+@pytest.mark.parametrize('bumped', [False, True])
+def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job(bumped):
+    workflow = load_workflow(ROOT / handoff.QUEUE, bumped)
     assert workflow['run-name'] == (
         'Queue PyPI from Verify ${{ github.event.workflow_run.id }} '
         'attempt ${{ github.event.workflow_run.run_attempt }} @ ${{ github.event.workflow_run.head_sha }}'

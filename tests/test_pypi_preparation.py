@@ -10,13 +10,13 @@ import tomllib
 import zipfile
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 spec = importlib.util.spec_from_file_location('pypi_preparation', ROOT / 'tools/prepare_pypi.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+from guidelines_pin import load_workflow  # noqa: E402
 VERSION = '4.0.21'
 COMMIT = 'a' * 40
 PUBLICATION_STEP = {
@@ -118,8 +118,9 @@ def test_refusal_leaves_no_upload_directory(release, fault):
     assert not output.exists()
 
 
-def test_bot_only_readonly_preparation_and_repository_local_oidc():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/publish-pypi.yml').read_text())
+@pytest.mark.parametrize('bumped', [False, True])
+def test_bot_only_readonly_preparation_and_repository_local_oidc(bumped):
+    workflow = load_workflow(ROOT / '.github/workflows/publish-pypi.yml', bumped)
     trigger = workflow.get('on', workflow.get(True))
     assert set(trigger) == {'workflow_dispatch'}
     assert set(trigger['workflow_dispatch']['inputs']) == {
