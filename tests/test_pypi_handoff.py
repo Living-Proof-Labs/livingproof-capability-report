@@ -9,7 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import pypi_handoff as handoff  # noqa: E402
-from guidelines_pin import load_workflow  # noqa: E402
+from guidelines_pin import load_workflow, without_release  # noqa: E402
 
 SHA = 'a' * 40
 SOURCE = '123'
@@ -203,8 +203,8 @@ def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job(bumped):
     dispatch = workflow['jobs']['queue-pypi']
     assert dispatch['needs'] == 'identify-release'
     assert dispatch['permissions'] == {'actions': 'write', 'contents': 'read'}
-    assert dispatch['steps'] == [{
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@v9.14.0',
+    assert [without_release(step) for step in dispatch['steps']] == [{
+        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi',
         'with': {'tag': '${{ needs.identify-release.outputs.tag }}',
                  'source-sha': '${{ github.event.workflow_run.head_sha }}'},
     }]

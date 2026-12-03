@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 spec = importlib.util.spec_from_file_location('pypi_preparation', ROOT / 'tools/prepare_pypi.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-from guidelines_pin import load_workflow  # noqa: E402
+from guidelines_pin import load_workflow, without_release  # noqa: E402
 VERSION = '4.0.21'
 COMMIT = 'a' * 40
 PUBLICATION_STEP = {
@@ -141,8 +141,8 @@ def test_bot_only_readonly_preparation_and_repository_local_oidc(bumped):
     assert publish['steps'][0]['with'] == {
         'name': '${{ needs.prepare.outputs.artifact }}', 'path': 'pypi-dist/',
     }
-    assert publish['steps'][1] == {
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@03e25e8967c9c9ba482cc2742040348988081bca',
+    assert without_release(publish['steps'][1]) == {
+        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi',
         'with': {'checksums': '${{ needs.prepare.outputs.checksums }}'},
     }
     assert publish['steps'][2] == {
