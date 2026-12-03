@@ -64,17 +64,8 @@ def what(check):
     return spec["what"] if spec else None
 
 
-def limit_keys(check):
-    spec = _spec(check)
-    return spec["limits"] if spec else ()
-
-
 def is_contact(check):
     return kind(check) == "wall"
-
-
-def is_exit(check):
-    return kind(check) == "exit"
 
 
 def is_fall(check):

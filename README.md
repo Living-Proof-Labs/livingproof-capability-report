@@ -209,8 +209,9 @@ Finding rows appear only when a result's descriptor lists them. The ring is the
 stored rate. A finding that is not in the verdict tier does not change it. Opening
 a mark shows only what that result declared: its descriptor (title, version,
 purpose, source, tier, and detail text). A card never holds the run record: the
-test context, trials, evidence, pins and full report follow the summary card at
-run level, and the reporter's own scenario step panels are not shown (#207). A
+trials, evidence, pins and full report follow the summary card at run level, and
+the reporter's own scenario step panels are not shown (#207), nor its own Test
+context section (#232). A
 spec sentence that restates a plan, such as `description.mission.grading`, is not
 shown: a stock sentence can still say "20 runs" on a 3-trial assessment. The
 acceptance line is that required count as a percentage of `n`, for example

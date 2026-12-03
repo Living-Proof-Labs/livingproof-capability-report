@@ -131,13 +131,16 @@ def _in_the_v3_7_0_layout(stored, page, golden):
 
 @pytest.mark.parametrize("name", ["g1", "go1", "t1"])
 def test_hallway_reports_match_v3_7_0(name):
-    """Same steps, labels, limits and grades as v3.7.0, without the removed label."""
+    """Same steps, labels and grades as v3.7.0, without the removed label.
+
+    The goldens no longer hold v3.7.0's Test context section, which carried the
+    removed label, the criteria and the limits: the reporter draws none (#232).
+    """
     stored = report(bundle(name))
     markdown = render(stored, "markdown")
     assert legacy_provenance(markdown) == (GOLDEN / f"{name}.md").read_text(encoding="utf-8")
     golden_html = (GOLDEN / f"{name}.html").read_text(encoding="utf-8")
     html = _in_the_v3_7_0_layout(stored, top(render(stored, "html")), golden_html) + "\n"
-    assert REMOVED_LABEL in golden_html
 
     def strip_style(s):
         return re.sub(r"<style>.*?</style>", "<style>...</style>", s, flags=re.S)

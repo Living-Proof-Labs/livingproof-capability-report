@@ -18,7 +18,7 @@ from test_sections import bundle, report
 
 MOCKS = ("a", "b")
 RUN_RECORD = ("<h2>This run</h2>", "This run's constants", "Steps, by success")
-REST = ("aria-label='Test context'", "Full lossless report")
+REST = ("aria-label='Trials'", "Full lossless report")
 
 
 def mock_report(tmp_path):
