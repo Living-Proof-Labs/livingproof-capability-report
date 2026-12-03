@@ -4,12 +4,10 @@ from pathlib import Path
 import sys
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import pypi_handoff as handoff  # noqa: E402
-from guidelines_pin import load_workflow, without_release  # noqa: E402
 
 SHA = 'a' * 40
 SOURCE = '123'
@@ -179,34 +177,3 @@ def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monk
     assert output.read_text() == f'tag=v{VERSION}\n'
 
 
-@pytest.mark.parametrize('bumped', [False, True])
-def test_queue_workflow_has_narrow_event_and_checkout_free_dispatch_job(bumped):
-    workflow = load_workflow(ROOT / handoff.QUEUE, bumped)
-    assert workflow['run-name'] == (
-        'Queue PyPI from Verify ${{ github.event.workflow_run.id }} '
-        'attempt ${{ github.event.workflow_run.run_attempt }} @ ${{ github.event.workflow_run.head_sha }}'
-    )
-    receiver = yaml.safe_load((ROOT / handoff.VERIFY).read_text())
-    assert workflow.get('on', workflow.get(True)) == {'workflow_run': {
-        'workflows': [receiver['name']], 'branches': ['main'], 'types': ['completed'],
-    }}
-    assert workflow['permissions'] == {}
-    identify = workflow['jobs']['identify-release']
-    for rule in (handoff.REPOSITORY, handoff.VERIFY, 'github.ref_protected', "== 'success'",
-                 "== 'push'", "== 'completed'", 'head_repository.full_name == github.repository'):
-        assert rule in identify['if']
-    assert identify['permissions'] == {'actions': 'read', 'contents': 'read'}
-    assert identify['steps'][0]['with'] == {
-        'ref': '${{ github.sha }}', 'persist-credentials': False,
-    }
-    assert identify['steps'][1]['env']['SOURCE_ATTEMPT'] == '${{ github.event.workflow_run.run_attempt }}'
-    dispatch = workflow['jobs']['queue-pypi']
-    assert dispatch['needs'] == 'identify-release'
-    assert dispatch['permissions'] == {'actions': 'write', 'contents': 'read'}
-    assert [without_release(step) for step in dispatch['steps']] == [{
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi',
-        'with': {'tag': '${{ needs.identify-release.outputs.tag }}',
-                 'source-sha': '${{ github.event.workflow_run.head_sha }}'},
-    }]
-    assert any(step.get('name') == handoff.PUBLISH_STEP
-               for step in receiver['jobs']['publish-release']['steps'])

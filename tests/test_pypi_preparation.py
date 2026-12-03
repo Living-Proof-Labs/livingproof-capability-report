@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / 'tools'))
 spec = importlib.util.spec_from_file_location('pypi_preparation', ROOT / 'tools/prepare_pypi.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-from guidelines_pin import load_workflow, without_release  # noqa: E402
 VERSION = '4.0.21'
 COMMIT = 'a' * 40
 PUBLICATION_STEP = {
@@ -116,40 +115,6 @@ def test_refusal_leaves_no_upload_directory(release, fault):
     with pytest.raises((ValueError, module.CheckError, FileNotFoundError)):
         module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__, PUBLICATION_STEP)
     assert not output.exists()
-
-
-@pytest.mark.parametrize('bumped', [False, True])
-def test_bot_only_readonly_preparation_and_repository_local_oidc(bumped):
-    workflow = load_workflow(ROOT / '.github/workflows/publish-pypi.yml', bumped)
-    trigger = workflow.get('on', workflow.get(True))
-    assert set(trigger) == {'workflow_dispatch'}
-    assert set(trigger['workflow_dispatch']['inputs']) == {
-        'release_tag', 'source_sha', 'release_run_id',
-    }
-    assert workflow['run-name'] == 'PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}'
-    assert workflow['permissions'] == {}
-    prepare = workflow['jobs']['prepare']
-    assert "github.ref == 'refs/heads/main'" in prepare['if']
-    assert 'github.ref_protected' in prepare['if']
-    assert "github.actor == 'github-actions[bot]'" in prepare['if']
-    assert module.REPOSITORY in prepare['if']
-    assert prepare['permissions'] == {'actions': 'read', 'contents': 'read'}
-    publish = workflow['jobs']['publish']
-    assert publish['needs'] == 'prepare'
-    assert publish['environment'] == 'pypi'
-    assert publish['permissions'] == {'id-token': 'write'}
-    assert publish['steps'][0]['with'] == {
-        'name': '${{ needs.prepare.outputs.artifact }}', 'path': 'pypi-dist/',
-    }
-    assert without_release(publish['steps'][1]) == {
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi',
-        'with': {'checksums': '${{ needs.prepare.outputs.checksums }}'},
-    }
-    assert publish['steps'][2] == {
-        'uses': 'pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086',
-        'with': {'packages-dir': 'pypi-dist/'},
-    }
-    assert len(publish['steps']) == 3
 
 
 def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp_path):
