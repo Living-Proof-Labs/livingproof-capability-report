@@ -201,11 +201,32 @@ def test_non_verdict_findings_do_not_change_the_stored_ring():
     assert ring(verdict) != ring(quiet)
 
 
-def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not():
+def test_the_run_card_shows_no_outcome_that_no_evaluator_declared():
+    """No ring, rate, count, stored status or failure line in the run card (#226).
+
+    G1 is stored FAIL with 12 of 20 and no evaluator results. The reporter does not call
+    the run failed on its own; the stored outcome stays in the Summary below the card.
+    """
     failed = _visible(render(report(bundle("g1")), "html"))
-    line = "<p class='assessment-failure'>12 successes, 60%; overall FAIL.</p>"
-    assert line in failed
-    assert failed.index(line) < failed.index(NO_EVALUATION)
+    card = failed[failed.index("<article class='summary-card'") : failed.index("</article>") + 10]
+    assert "walk-hallway" in card  # The stored capability, not the mission title (#250).
+    assert "Time not recorded" in card
+    assert NO_EVALUATION in card
+    for outcome in (
+        "<svg class='success-ring'",
+        "assessment-failure",
+        "60% success",
+        "12 successes, 60%",
+        "Stored overall status",
+        "overall FAIL",
+        "class='pct'",
+        "class='count'",
+    ):
+        assert outcome not in card, outcome
+    # The stored outcome is still on the page, as stored, outside the card.
+    assert "<dt>Overall status</dt><dd>FAIL</dd>" in failed
+    assert "12 successes, 60%" in failed
+    assert "90% required" in failed
     passed = report(bundle("g1"))
     passed["summaries"][0]["grade"] = "PASS"
     passed["summaries"][0]["k"] = passed["summaries"][0]["n"]
@@ -213,21 +234,11 @@ def test_a_failing_assessment_with_no_findings_is_called_out_and_a_pass_is_not()
     assert "<p class='assessment-failure'" not in quiet
     assert "evaluator is satisfied" not in quiet
     assert "evaluators are satisfied" not in quiet
-    visible = failed
-    assert "Scenario evaluator" not in visible
-    assert "20 runs" not in visible
-    assert "seeds 1 to 20" not in visible
-    assert "at least 18 of 20" not in visible
-    # The stored assessment acceptance is still the structured fields.
-    assert "90% required" in visible
-    assert "12 successes, 60%" in visible
-    card = visible[
-        visible.index("<article class='summary-card'") : visible.index("</article>") + 10
-    ]
-    assert "<svg class='success-ring'" in card
-    assert "walk-hallway" in card  # The stored capability, not the mission title (#250).
-    assert line in card
-    assert "<h2>Steps, by success</h2>" not in visible  # Removed from the report (#207).
+    assert "Scenario evaluator" not in failed
+    assert "20 runs" not in failed
+    assert "seeds 1 to 20" not in failed
+    assert "at least 18 of 20" not in failed
+    assert "<h2>Steps, by success</h2>" not in failed  # Removed from the report (#207).
     card_text = re.sub(r"<[^>]+>", " ", card)
     assert not re.search(r"\b\d+ of \d+\b", card_text)
 

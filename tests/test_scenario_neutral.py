@@ -113,10 +113,20 @@ def _in_the_v3_7_0_layout(page, golden):
     run record in a card (#207), and the code that drew the steps is gone (#213).
     v3.7.0's placeholder card markup and its steps are both taken from the golden
     file, so what is compared with v3.7.0 is everything else on the page.
+
+    The run card no longer writes an outcome of its own: no ring, rate, count, stored
+    status or failure line (#226). The card must hold only the stored capability and
+    the run time; v3.7.0's outcome lines are then taken from the golden file too.
     """
     note = f'<p class="no-evaluation" role="status">{NO_EVALUATION}</p></article>'
     assert page.count(note) == 1
     start = page.index(note)
+    hero = "<div class='summary-hero'>"
+    title = re.search(r"<h2 class='run-title'>[^<]*</h2>", golden).group(0)
+    assert page[page.index(hero) : start] == (
+        f"{hero}<div>{title}<p class='run-time is-missing'>Time not recorded</p></div></div>"
+    )
+    outcome = golden[golden.index(hero) : golden.index("<div class='evaluators'>")]
     opener = "<div class='stored-run'>"
     placeholder = golden[golden.index("<div class='evaluators'>") : golden.index(opener)]
     steps = golden[
@@ -124,7 +134,14 @@ def _in_the_v3_7_0_layout(page, golden):
             "<div class='card'>", golden.rindex("<div class='card scenario-steps'>")
         )
     ]
-    return page[:start] + placeholder + opener + steps + page[start + len(note) :]
+    return (
+        page[: page.index(hero)]
+        + outcome
+        + placeholder
+        + opener
+        + steps
+        + page[start + len(note) :]
+    )
 
 
 @pytest.mark.parametrize("name", ["g1", "go1", "t1"])
