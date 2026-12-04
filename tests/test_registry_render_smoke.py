@@ -105,3 +105,17 @@ def test_the_render_smoke_survives_an_ubuntu_archive_outage():
     assert "sh /apt-install.sh /packages/*_all.deb" in text
     assert "apt-get update" not in text
     assert "apt-get install" not in text
+
+
+def test_the_wheel_render_steps_pass_a_github_token():
+    """The remaining report fetch is authenticated (#336)."""
+    jobs = _workflow()["jobs"]
+    found = 0
+    for name, job in jobs.items():
+        for step in job.get("steps", []):
+            if "--wheel" not in step.get("run", ""):
+                continue
+            found += 1
+            token = (step.get("env") or {}).get("GITHUB_TOKEN", "")
+            assert "github.token" in token, name
+    assert found >= 2

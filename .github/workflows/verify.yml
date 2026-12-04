@@ -210,6 +210,8 @@ jobs:
           name: packages-amd64-${{ github.event.pull_request.head.sha || github.sha }}
           path: downloaded
       - name: Re-render released verifier reports with the verified candidate wheel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tools/registry_render_smoke.sh --wheel downloaded
   verification-gate:
     name: Repository verification gate
@@ -391,6 +393,8 @@ jobs:
           docker run --rm --entrypoint /opt/report/bin/python "$reference" -c 'import importlib.metadata as m, sys; assert m.version("livingproof-capability-report") == sys.argv[1]; names=("livingproof-capability-report", "livingproof-common", "click", "jsonschema", "defusedxml"); print({n: m.version(n) for n in names})' "$VERSION"
           echo "Native ${{ matrix.architecture }} anonymous immutable consumption passed for $reference; local image ID equals the exact CI-tested image." >> "$GITHUB_STEP_SUMMARY"
       - name: Re-render released verifier reports with this verified native wheelhouse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: source/tools/registry_render_smoke.sh --wheel native
   optional-debian-build:
     name: Optional Debian release candidate
