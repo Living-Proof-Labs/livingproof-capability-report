@@ -177,3 +177,68 @@ def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monk
     assert output.read_text() == f'tag=v{VERSION}\n'
 
 
+
+
+# v5.0.17 (Verify 47244667605): publish-release succeeded and the publish step
+# succeeded, but identify-release (queue run 47246551036) raised CheckError at
+# source_release_step. The queue started a few seconds after the Verify run
+# completed. Replaying the same lookup later accepts the run; the list-jobs
+# payload is the field that can omit steps at that moment. The job-by-id
+# payload still has the step.
+V5017_JOB_ID = 144748815404
+V5017_JOB_PATH = f'actions/jobs/{V5017_JOB_ID}'
+V5017_PUBLISH_STEPS = [
+    {'name': 'Set up job', 'status': 'completed', 'conclusion': 'success'},
+    {
+        'name': handoff.PUBLISH_STEP, 'status': 'completed', 'conclusion': 'success',
+        'number': 11, 'started_at': '2026-12-04T01:43:43Z',
+        'completed_at': '2026-12-04T01:44:10Z',
+    },
+    {'name': 'Post ' + handoff.PUBLISH_STEP, 'status': 'completed', 'conclusion': 'success'},
+]
+
+
+def _v5017_jobs(responses, steps):
+    responses[JOBS_PATH] = {
+        'total_count': 3,
+        'jobs': [
+            {'name': 'verify (amd64, ubuntu-24.04)', 'status': 'completed', 'conclusion': 'success'},
+            {
+                'id': V5017_JOB_ID, 'name': 'publish-release',
+                'status': 'completed', 'conclusion': 'success', 'steps': steps,
+            },
+            {
+                'name': 'Optional Debian verification (amd64)',
+                'status': 'completed', 'conclusion': 'failure',
+            },
+        ],
+    }
+    responses[V5017_JOB_PATH] = {
+        'id': V5017_JOB_ID, 'name': 'publish-release',
+        'status': 'completed', 'conclusion': 'success', 'steps': V5017_PUBLISH_STEPS,
+    }
+    artifacts = responses[f'actions/runs/{SOURCE}/artifacts?per_page=100']
+    for item in artifacts['artifacts']:
+        item['name'] = item['name'].replace(VERSION, '5.0.17')
+
+
+def test_v5017_list_jobs_without_steps_still_accepts_the_published_release(responses):
+    _v5017_jobs(responses, steps=[])
+    assert handoff.discover(responses.__getitem__, SOURCE, ATTEMPT, SHA) == 'v5.0.17'
+
+
+def test_v5017_omitted_steps_field_still_accepts_the_published_release(responses):
+    _v5017_jobs(responses, steps=[])
+    del responses[JOBS_PATH]['jobs'][1]['steps']
+    step = handoff.source_release_step(responses.__getitem__, SOURCE, ATTEMPT, SHA)
+    assert step['name'] == handoff.PUBLISH_STEP
+    assert step['conclusion'] == 'success'
+
+
+def test_successful_job_still_rejected_when_the_publish_step_failed(responses):
+    _v5017_jobs(responses, steps=[{
+        'name': handoff.PUBLISH_STEP, 'status': 'completed', 'conclusion': 'failure',
+    }])
+    responses[V5017_JOB_PATH]['steps'] = list(responses[JOBS_PATH]['jobs'][1]['steps'])
+    with pytest.raises(handoff.CheckError, match='did not successfully publish'):
+        handoff.source_release_step(responses.__getitem__, SOURCE, ATTEMPT, SHA)

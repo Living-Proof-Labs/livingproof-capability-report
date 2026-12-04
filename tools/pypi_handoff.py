@@ -52,6 +52,17 @@ def members(response, field):
     return items
 
 
+def publish_steps(job):
+    return [step for step in (job.get('steps') or ()) if step.get('name') == PUBLISH_STEP]
+
+
+def successful_publish_step(steps):
+    if (len(steps) == 1 and steps[0].get('status') == 'completed'
+            and steps[0].get('conclusion') == 'success'):
+        return steps[0]
+    return None
+
+
 def source_release_step(api, run_id, attempt, commit):
     if not RUN_ID.fullmatch(run_id) or not RUN_ID.fullmatch(attempt) or not SHA.fullmatch(commit):
         raise CheckError('Expected the exact source run ID, attempt and SHA')
@@ -68,11 +79,19 @@ def source_release_step(api, run_id, attempt, commit):
     publication = publishers[0]
     if publication.get('conclusion') == 'skipped':
         return None  # Successful Verify run, but no release was due.
-    steps = [s for s in publication.get('steps', ()) if s.get('name') == PUBLISH_STEP]
-    if (publication.get('conclusion') != 'success' or len(steps) != 1
-            or steps[0].get('status') != 'completed' or steps[0].get('conclusion') != 'success'):
+    if publication.get('conclusion') != 'success':
         raise CheckError('The source run did not successfully publish and verify a GitHub release')
-    return steps[0]
+    steps = publish_steps(publication)
+    step = successful_publish_step(steps)
+    # List-jobs may omit steps just after the workflow_run trigger. The job
+    # payload includes them. A listed, unsuccessful publish step is final.
+    if step is None and not steps:
+        job_id = publication.get('id')
+        if job_id is not None:
+            step = successful_publish_step(publish_steps(api(f'actions/jobs/{job_id}')))
+    if step is None:
+        raise CheckError('The source run did not successfully publish and verify a GitHub release')
+    return step
 
 
 def check_release_time(release, publication_step):
