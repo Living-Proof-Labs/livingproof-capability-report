@@ -56,7 +56,7 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     run_ids = sorted(path.name for path in (hallway / "runs").iterdir() if path.is_dir())
     assert len(run_ids) >= 5
     history = (hallway / "index.html").read_text(encoding="utf-8")
-    assert "badge-pass" in history and "badge-fail" in history
+    assert "badge" not in history
 
     pages = {
         path.name: (hallway / "runs" / path.name / "index.html").read_text(encoding="utf-8")

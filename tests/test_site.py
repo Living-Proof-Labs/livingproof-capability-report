@@ -252,7 +252,7 @@ def _card_aria_labels(index_html: str) -> list[str]:
 # ---------------------------------------------------------------- index & single-robot layout
 
 
-def test_single_robot_index_orders_failures_first(tmp_path: Path):
+def test_single_robot_index_orders_scenarios_by_title(tmp_path: Path):
     runs_in = tmp_path / "incoming"
     _make_run_folder(
         runs_in,
@@ -312,14 +312,14 @@ def test_single_robot_index_orders_failures_first(tmp_path: Path):
     assert '<details class="robot"' not in index
     assert 'id="robots"' not in index
     assert '<p class="eyebrow">Unitree G1</p>' in index
-    assert "<strong>1 latest result failed.</strong>" in index
+    assert "latest result" not in index
 
-    # Failures first, then insufficient evidence, then pass, then unsupported.
+    # By title, whatever the reporter's stored grade says.
     assert _card_aria_labels(index) == [
-        "Walk the hallway, latest report (FAIL)",
-        "Walk around the corner (right), latest report (Insufficient evidence)",
-        "Walk around the corner (left), latest report (PASS)",
-        "Climb stairs, latest report (Not supported)",
+        "Climb stairs, latest report",
+        "Walk around the corner (left), latest report",
+        "Walk around the corner (right), latest report",
+        "Walk the hallway, latest report",
     ]
 
     assert "livingproof-verification/" not in index
@@ -335,10 +335,9 @@ def test_single_robot_constraint_rejects_mixed_robots(tmp_path: Path):
         site_tool.build(tmp_path / "reports", runs_in, repository=REPO)
 
 
-def test_index_all_pass_and_empty_states(tmp_path: Path):
+def test_index_empty_state_and_scenario_count(tmp_path: Path):
     empty_html = site_tool._index_page_html({})
     assert '<p class="status">No verification reports published yet.</p>' in empty_html
-    assert 'class="all-pass"' not in empty_html
     assert "livingproof-verification/" not in empty_html
     assert "Earlier history" not in empty_html
 
@@ -365,7 +364,8 @@ def test_index_all_pass_and_empty_states(tmp_path: Path):
     reports_dir = tmp_path / "reports"
     site_tool.build(reports_dir, runs_in, repository=REPO)
     index = (reports_dir / "index.html").read_text(encoding="utf-8")
-    assert '<p class="all-pass">All 2 latest results pass.</p>' in index
+    assert "2 scenarios" in index
+    assert "pass" not in index.lower()
     assert "failed" not in index
 
 
