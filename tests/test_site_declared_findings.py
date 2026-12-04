@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import site_fixture
@@ -12,11 +13,19 @@ from test_site import REPO, _make_run_folder
 
 from livingproof_capability_report.site import assemble as site_tool
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import mock_reports  # noqa: E402
+
 FINDING = "The walk was slightly off-centre."
 NOTED = "Mock observation note"
 SCORED = "Score only advisor"
+FOOTFALL = "Demo data: Peak footfall 81 dB at 2.4 s, above the recorded 75 dB band."
 
 _CHIP = re.compile(r'<(?:a|span) class="chip(?:\s[^"]*)?"[^>]*>\s*([^<]+)\s*</(?:a|span)>')
+_ARTICLE = re.compile(r"<article\b[^>]*>.*?</article>", re.S)
 
 
 def _advisory_with_finding() -> dict:
@@ -27,6 +36,17 @@ def _advisory_with_finding() -> dict:
             "title": NOTED,
             "purpose": "Notes what it measured.",
             "findings": [{"summary": FINDING}],
+        },
+    }
+
+
+def _covering_evaluator() -> dict:
+    return {
+        "format": "livingproof-evaluator-result/1.1.0",
+        "evaluator": {"id": "covering-scenario", "display_name": "Covering scenario"},
+        "descriptor": {
+            "title": "Covering scenario",
+            "purpose": "Covers the trial and declares no finding.",
         },
     }
 
@@ -44,8 +64,17 @@ def _chip_titles(html: str) -> list[str]:
     return [title.strip() for title in _CHIP.findall(html)]
 
 
+def _history_row(html: str, run_id: str) -> str:
+    for article in _ARTICLE.findall(html):
+        if f"runs/{run_id}/" in article:
+            return article
+    raise AssertionError(f"no history row for {run_id}")
+
+
 def _lists(tmp_path: Path) -> tuple[str, str, str, dict]:
     runs_in = tmp_path / "incoming"
+    # Demo shape: the finding lives only in assessment.advisory_results, not in
+    # results[].evaluator_results, which only has a covering evaluator.
     _make_run_folder(
         runs_in,
         "hallway",
@@ -55,7 +84,8 @@ def _lists(tmp_path: Path) -> tuple[str, str, str, dict]:
         k=20,
         n=20,
         required_passes=18,
-        evaluator_results=[_advisory_with_finding()],
+        evaluator_results=[_covering_evaluator()],
+        advisory_results={"mock-observation-note": _advisory_with_finding()},
     )
     _make_run_folder(
         runs_in,
@@ -94,3 +124,15 @@ def test_run_lists_show_declared_findings_and_do_not_label_a_score_failing(tmp_p
         item.get("id") != "score-only-advisor" and item.get("title") != SCORED for item in labelled
     )
     assert "failing" not in stairs.lower()
+
+
+def test_demo_hallway_lists_show_the_advisory_finding_and_one_trust_chip(tmp_path: Path):
+    reports = mock_reports.build_docs_reports(tmp_path / "html")
+    history = (reports / "demo-data-hexapod/stock-lorem-corridor/index.html").read_text(
+        encoding="utf-8"
+    )
+    row_003 = _history_row(history, "18100003")
+    assert "Footfall noise" in _chip_titles(row_003)
+    assert FOOTFALL in row_003
+    row_001 = _history_row(history, "18100001")
+    assert row_001.count('class="chip chip-integrity chip-integrity-inconclusive"') == 1
