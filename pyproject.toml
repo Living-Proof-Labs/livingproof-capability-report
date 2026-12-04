@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0", "livingproof-common>=1.0.70"]
+requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0", "livingproof-common>=1.0.71"]
 build-backend = "hatchling.build"
 
 [project]
@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = [
-    "livingproof-common>=1.0.70",
+    "livingproof-common>=1.0.71",
     "click==8.5.1",
     "jsonschema==4.26.0",
     "defusedxml==0.7.1",
