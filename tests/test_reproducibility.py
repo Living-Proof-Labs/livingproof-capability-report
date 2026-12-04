@@ -20,8 +20,10 @@ bundles carry robot-capability-specs ``description.json`` at d677bd9
 
 import json
 import re
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
+
+import pytest
 
 from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.core import load_bundle, render
@@ -117,8 +119,8 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     assert "statement" not in block and block["finding"]["kind"] == "test-system"
     page = render(report, "html")
     face, visible = _face(page), _visible(page)
-    # The reporter writes no outcome line in the card (#226); the stored finding stays
-    # in the lossless report and the Markdown below.
+    # The reporter writes no outcome line in the card (#226); the stored finding is in
+    # the Summary's Observed row, the lossless report and the Markdown.
     assert "<p class='assessment-failure'" not in face and detail not in face
     assert "INSUFFICIENT_EVIDENCE" not in _card(page)
     assert DISCLOSURE not in page
@@ -288,6 +290,22 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     table = render(report, "table")
     assert "overall FAIL." in table
     assert NOT_STORED not in table and "successes," not in table
+
+
+@pytest.mark.parametrize("name", ["disagreeing", "robot-fail"])
+def test_a_stored_reproducibility_finding_stays_in_the_visible_summary(name):
+    """The verifier's stored finding is shown, word for word, outside the collapsed JSON.
+
+    It sits in the Summary's Observed row beside the stored outcome, not in the run
+    card, and the reporter adds no verdict words to it (#226).
+    """
+    report = _report(name)
+    detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
+    page = render(report, "html")
+    shown = page[: page.index(LOSSLESS)]
+    assert f"<dt>Observed</dt><dd>{escape(detail)}</dd>" in shown
+    assert detail in _visible(page)
+    assert detail not in _card(page)
 
 
 def _actual_lines(report):
