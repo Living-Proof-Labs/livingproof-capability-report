@@ -7,6 +7,7 @@ import io
 import os
 import platform
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -402,37 +403,134 @@ def test_wheel_render_fails_before_extracting_unverified_inputs(tmp_path, fault)
     assert not extracted.exists()
 
 
+CURL_STUB = """#!/bin/sh
+set -eu
+: > "$CURL_LOG"
+dest=""
+prev=""
+for arg in "$@"; do
+  printf '%s\\n' "$arg" >> "$CURL_LOG"
+  if [ "$prev" = "-o" ] || [ "$prev" = "--output" ]; then dest=$arg; fi
+  prev=$arg
+done
+[ -n "$dest" ]
+printf '{}' > "$dest"
+"""
+
+DOCKER_STUB = """#!/bin/sh
+printf '%s\\n' "$*" > "$DOCKER_LOG"
+echo "registry render smoke must not call docker" >&2
+exit 99
+"""
+
+VENV_PYTHON_STUB = """import os
+import sys
+
+open(os.environ["SMOKE_LOG"], "a", encoding="utf-8").write(" ".join(sys.argv[1:]) + "\\n")
+if sys.argv[1:3] == ["-m", "pip"]:
+    raise SystemExit(0)
+raise SystemExit("unexpected venv python: " + " ".join(sys.argv[1:]))
+"""
+
+VENV_CLI_STUB = """#!/bin/sh
+set -eu
+printf '%s\\n' "$*" >> "$SMOKE_LOG"
+if [ "$1" = --version ]; then echo 0.0.0; exit 0; fi
+out=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-o" ]; then out=$arg; fi
+  prev=$arg
+done
+if [ -n "$out" ]; then
+  printf '%s\\n' '{"decisions":[1,2,3,4,5,6,7,8]}' > "$out"
+  printf 'decisions\\n' >> "$SMOKE_LOG"
+  exit 0
+fi
+printf 'Separate contexts\\n' >> "$SMOKE_LOG"
+printf 'Separate contexts\\n'
+"""
+
+PYTHON3_WRAPPER = """
+import os
+import pathlib
+import sys
+
+real = os.environ["REAL_PYTHON"]
+if sys.argv[1:3] == ["-m", "venv"]:
+    dest = pathlib.Path(sys.argv[-1]) / "bin"
+    dest.mkdir(parents=True)
+    python = dest / "python"
+    body = pathlib.Path(os.environ["VENV_PYTHON_STUB"]).read_text(encoding="utf-8")
+    if body.startswith("#!"):
+        body = chr(10).join(body.splitlines()[1:])
+    python.write_text("#!" + real + chr(10) + body + chr(10))
+    python.chmod(0o700)
+    cli = dest / "livingproof-capability-report"
+    cli.write_text(pathlib.Path(os.environ["VENV_CLI_STUB"]).read_text(encoding="utf-8"))
+    cli.chmod(0o700)
+    raise SystemExit(0)
+os.execv(real, [real, *sys.argv[1:]])
+"""
+
+
 def test_required_wheel_smoke_uses_exact_native_wheel_offline(tmp_path):
+    """#336: the required wheel smoke must not pull python:*-slim-bookworm from docker.io.
+
+    It uses the job's own Python in a clean venv, and the remaining report fetch is
+    retried, time-bounded, and authenticated.
+    """
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
     reporter = prepare_render_fixture(tmp_path, arch)
     binaries = tmp_path / "bin"
     binaries.mkdir()
-    for name, script in {
-        "curl": "#!/bin/sh\nfor arg do destination=$arg; done\nprintf '{}' > \"$destination\"\n",
-        "docker": """#!/bin/sh
-set -eu
-[ "$1 $2 $3 $4" = "run --rm --network none" ]
-[ "$7" = python:3.12.12-slim-bookworm ]
-mount=${6%:/packages:ro}
-[ -s "$mount/report.json" ]
-[ -f "$mount/wheels/$12" ]
-printf '%s\n' "$*" > "$SMOKE_LOG"
-""".replace("$12", "${12}"),
-    }.items():
-        executable = binaries / name
-        executable.write_text(script)
-        executable.chmod(0o700)
+    curl_log = tmp_path / "curl.log"
+    docker_log = tmp_path / "docker.log"
     log = tmp_path / "smoke.log"
+    real_python = os.path.realpath(sys.executable)
+    venv_python_stub = tmp_path / "venv-python.py"
+    venv_cli_stub = tmp_path / "venv-cli.sh"
+    venv_python_stub.write_text(VENV_PYTHON_STUB)
+    venv_cli_stub.write_text(VENV_CLI_STUB)
+    (binaries / "curl").write_text(CURL_STUB)
+    (binaries / "docker").write_text(DOCKER_STUB)
+    (binaries / "python3").write_text("#!%s\n" % real_python + PYTHON3_WRAPPER)
+    for executable in binaries.iterdir():
+        executable.chmod(0o700)
     result = subprocess.run(
         [str(ROOT / "tools/registry_render_smoke.sh"), "--wheel", str(tmp_path)],
-        env={**os.environ, "PATH": f"{binaries}:{os.environ['PATH']}", "SMOKE_LOG": str(log)},
+        env={
+            **os.environ,
+            "PATH": f"{binaries}:{os.environ['PATH']}",
+            "SMOKE_LOG": str(log),
+            "CURL_LOG": str(curl_log),
+            "DOCKER_LOG": str(docker_log),
+            "REAL_PYTHON": real_python,
+            "VENV_PYTHON_STUB": str(venv_python_stub),
+            "VENV_CLI_STUB": str(venv_cli_stub),
+            "GITHUB_TOKEN": "test-token",
+        },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert not docker_log.exists(), docker_log.read_text() if docker_log.exists() else ""
     command = log.read_text()
     assert reporter in command
-    assert "pip install --no-index --find-links=" in command
+    assert "-m pip install --no-index --find-links=" in command or (
+        "pip install --no-index --find-links=" in command
+    )
     assert "Separate contexts" in command and "decisions" in command
     assert "apt-install" not in command
+    assert "slim-bookworm" not in command and "docker.io" not in command
+    curl_args = [line for line in curl_log.read_text().splitlines() if line]
+
+    def option(name: str) -> str:
+        return curl_args[curl_args.index(name) + 1]
+
+    assert int(option("--retry")) >= 3
+    connect = int(option("--connect-timeout"))
+    maximum = int(option("--max-time"))
+    assert connect > 0 and maximum > 0 and maximum <= 300
+    assert "Authorization: Bearer test-token" in curl_args
