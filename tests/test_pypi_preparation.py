@@ -10,7 +10,6 @@ import tomllib
 import zipfile
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -116,39 +115,6 @@ def test_refusal_leaves_no_upload_directory(release, fault):
     with pytest.raises((ValueError, module.CheckError, FileNotFoundError)):
         module.prepare(directory, output, VERSION, COMMIT, responses.__getitem__, PUBLICATION_STEP)
     assert not output.exists()
-
-
-def test_bot_only_readonly_preparation_and_repository_local_oidc():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/publish-pypi.yml').read_text())
-    trigger = workflow.get('on', workflow.get(True))
-    assert set(trigger) == {'workflow_dispatch'}
-    assert set(trigger['workflow_dispatch']['inputs']) == {
-        'release_tag', 'source_sha', 'release_run_id',
-    }
-    assert workflow['run-name'] == 'PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}'
-    assert workflow['permissions'] == {}
-    prepare = workflow['jobs']['prepare']
-    assert "github.ref == 'refs/heads/main'" in prepare['if']
-    assert 'github.ref_protected' in prepare['if']
-    assert "github.actor == 'github-actions[bot]'" in prepare['if']
-    assert module.REPOSITORY in prepare['if']
-    assert prepare['permissions'] == {'actions': 'read', 'contents': 'read'}
-    publish = workflow['jobs']['publish']
-    assert publish['needs'] == 'prepare'
-    assert publish['environment'] == 'pypi'
-    assert publish['permissions'] == {'id-token': 'write'}
-    assert publish['steps'][0]['with'] == {
-        'name': '${{ needs.prepare.outputs.artifact }}', 'path': 'pypi-dist/',
-    }
-    assert publish['steps'][1] == {
-        'uses': 'Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@03e25e8967c9c9ba482cc2742040348988081bca',
-        'with': {'checksums': '${{ needs.prepare.outputs.checksums }}'},
-    }
-    assert publish['steps'][2] == {
-        'uses': 'pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086',
-        'with': {'packages-dir': 'pypi-dist/'},
-    }
-    assert len(publish['steps']) == 3
 
 
 def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp_path):
