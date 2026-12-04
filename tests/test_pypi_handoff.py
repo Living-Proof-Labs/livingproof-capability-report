@@ -166,7 +166,7 @@ def test_queue_cli_outputs_tag_using_only_same_repo_rest_metadata(tmp_path, monk
     monkeypatch.setattr(sys, 'argv', ['pypi_handoff.py', SOURCE, ATTEMPT, SHA])
     monkeypatch.setenv('GITHUB_OUTPUT', str(output))
 
-    def api(args):
+    def api(args, **_kwargs):
         assert args[:2] == ['gh', 'api']
         assert args[2].startswith(f'repos/{handoff.REPOSITORY}')
         path = args[2].removeprefix(f'repos/{handoff.REPOSITORY}').removeprefix('/')

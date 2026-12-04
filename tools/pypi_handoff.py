@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 from post_release import CheckError, SEMVER, SHA
 
@@ -18,10 +19,68 @@ QUEUE_TITLE = re.compile(
 )
 PUBLISH_STEP = 'Attach assets, publish draft release, and verify public downloads'
 
+# One transient 5xx or connection error from the GitHub API must not drop a release (#324).
+GITHUB_API_ATTEMPTS = 4
+GITHUB_API_BACKOFF = (1, 2, 4)
+HTTP_STATUS = re.compile(r'HTTP[ /]([1-9][0-9]{2})')
+TRANSIENT_STATUS = frozenset({500, 502, 503, 504})
+CONNECTION_ERROR = re.compile(
+    r'connection (reset|refused|aborted|timed out)|broken pipe|i/o timeout|'
+    r'dial tcp|network is unreachable|temporary failure in name resolution|'
+    r'tls handshake timeout|reset by peer|unexpected EOF|no such host|'
+    r'server closed the connection|timeout awaiting response',
+    re.I,
+)
 
-def gh_api(path):
+
+def _process_output(error):
+    parts = []
+    for data in (getattr(error, 'stderr', None), getattr(error, 'stdout', None)):
+        if not data:
+            continue
+        parts.append(data.decode() if isinstance(data, (bytes, bytearray)) else data)
+    return '\n'.join(parts).strip() or str(error)
+
+
+def transient_github_error(error):
+    if isinstance(error, CheckError):
+        return False
+    if isinstance(error, (ConnectionError, TimeoutError, subprocess.TimeoutExpired)):
+        return True
+    if not isinstance(error, subprocess.CalledProcessError):
+        return False
+    text = _process_output(error)
+    statuses = [int(code) for code in HTTP_STATUS.findall(text)]
+    if statuses:
+        return all(code in TRANSIENT_STATUS for code in statuses)
+    return bool(CONNECTION_ERROR.search(text))
+
+
+def gh_api(path, sleep=time.sleep):
     root = f'repos/{REPOSITORY}'
-    return json.loads(subprocess.check_output(['gh', 'api', f'{root}/{path}' if path else root]))
+    request = f'{root}/{path}' if path else root
+    last_error = None
+    for attempt in range(GITHUB_API_ATTEMPTS):
+        try:
+            return json.loads(subprocess.check_output(['gh', 'api', request], stderr=subprocess.PIPE))
+        except (subprocess.CalledProcessError, ConnectionError, TimeoutError,
+                subprocess.TimeoutExpired) as error:
+            last_error = error
+            if not transient_github_error(error) or attempt + 1 == GITHUB_API_ATTEMPTS:
+                break
+            delay = GITHUB_API_BACKOFF[min(attempt, len(GITHUB_API_BACKOFF) - 1)]
+            print(
+                f'pypi_handoff: transient GitHub API error for {path!r}, retrying in {delay}s '
+                f'(attempt {attempt + 2}/{GITHUB_API_ATTEMPTS}): {_process_output(error)}',
+                file=sys.stderr,
+            )
+            sleep(delay)
+    if transient_github_error(last_error):
+        raise RuntimeError(
+            f'GitHub API request failed after {GITHUB_API_ATTEMPTS} attempts: '
+            f'{_process_output(last_error)}'
+        ) from last_error
+    raise last_error
 
 
 def own_repository(repository):
