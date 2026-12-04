@@ -84,7 +84,7 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: pypi-dist/
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@bf6aabcd3831100e1a7ec6120933847e7d16aa33 # v9.18.1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@646c9c8e0fb839567e9fe90a78a9f31ff226eb97 # v9.18.4
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
