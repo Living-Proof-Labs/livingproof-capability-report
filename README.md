@@ -499,7 +499,7 @@ publishes on GitHub Pages. Each folder in `DIR` is one run: `report.html`, `repo
 `report.md`, `report.txt`, `SHA256SUMS` and `run.json`. The command checks every checksum,
 copies the run under `ROBOT/SCENARIO/runs/RUN_ID/`, and writes:
 
-- `index.html`, the latest grade of each scenario, failures first;
+- `index.html`, the latest run of each scenario, in title order;
 - `ROBOT/SCENARIO/index.html`, the scenario's run history, and `latest/`, a redirect to the
   newest run;
 - each run's published page, with the site navigation and spec provenance added and the
