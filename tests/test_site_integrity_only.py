@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from livingproof_capability_report import core
-from livingproof_capability_report.evaluators import documents_for_summary
+from livingproof_capability_report.evaluators import NO_EVALUATION, documents_for_summary
 from livingproof_capability_report.site import assemble as site_tool
 
 from test_site import REPO, _make_run_folder
@@ -118,17 +118,33 @@ def test_a_trial_with_no_evaluator_result_and_no_integrity_result_is_still_refus
     del report["source_bundle"]["assessment"]["integrity_results"]
     with pytest.raises(
         site_tool.SiteError,
-        match=r"stock-seed-01 has no evaluator result\. The report would show a placeholder evaluator",
+        match=r"stock-seed-01 has no evaluator result\. The report would show no evaluator card",
     ):
         site_tool.check_evaluators(report, Path("report.json"))
 
     folder = _make_run_folder(tmp_path / "in", "hallway", evaluator_results=[])
     with pytest.raises(
         site_tool.SiteError,
-        match=r"trial-01 has no evaluator result\. The report would show a placeholder evaluator",
+        match=r"trial-01 has no evaluator result\. The report would show no evaluator card",
     ):
         site_tool.build(tmp_path / "reports", tmp_path / "in", repository=REPO)
     assert folder.is_dir()
+
+
+def test_the_refusal_says_what_the_report_would_show_not_a_placeholder_evaluator():
+    """Since #207 a run with no evaluators shows no cards and the line
+    NO_EVALUATION (tests/test_evaluator_summary.py renders it). The refusal must
+    describe that, using the renderer's own line, and not the retired placeholder (#212)."""
+    report = _smoke_report()
+    del report["source_bundle"]["assessment"]["integrity_results"]
+    with pytest.raises(site_tool.SiteError) as raised:
+        site_tool.check_evaluators(report, Path("report.json"))
+    assert str(raised.value) == (
+        "report.json: stock-seed-01 has no evaluator result. The report would show no "
+        f'evaluator card, only the line "{NO_EVALUATION}" Append the evaluator results '
+        "to the bundle before rendering the report."
+    )
+    assert "placeholder" not in str(raised.value).lower()
 
 
 def test_integrity_results_that_do_not_bind_to_the_trial_are_still_refused():
