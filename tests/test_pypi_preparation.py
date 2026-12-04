@@ -134,7 +134,7 @@ def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp
         for path in [wheel, source, directory / 'SHA256SUMS']:
             shutil.copyfile(path, workspace / 'artifacts/pypi-input' / path.name)
 
-    def api(args):
+    def api(args, **_kwargs):
         assert args[:2] == ['gh', 'api']
         return json.dumps(responses[args[2].removeprefix(f'repos/{module.REPOSITORY}/')]).encode()
 
