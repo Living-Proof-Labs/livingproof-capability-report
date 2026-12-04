@@ -1,10 +1,10 @@
 """Evaluator rows read as a checklist: Passed, Failed, Not checked and Setting (#166).
 
 A row is a state, a short label and one line of detail. A descriptor that sends
-its rows (``facts``) is shown as sent. Until evaluators send them, a Run
-Integrity result is read from the sentences it stores today, and nothing is
-added to those sentences. Failed rows come first, a group with no rows has no
-heading, and the state is always in words as well as shape and colour.
+its rows (``facts``) is shown as sent, and a descriptor that sends none shows
+none: the reporter never reads rows out of sentences (#199). Failed rows come
+first, a group with no rows has no heading, and the state is always in words as
+well as shape and colour.
 """
 
 import copy
@@ -22,7 +22,6 @@ HERE = Path(__file__).parent
 REAL_G1 = (
     HERE / "fixtures/site-real-g1/46122371783/unitree-g1-stock-mujoco-hallway/stock/report.json"
 )
-FAILED = json.loads((HERE / "fixtures/integrity/failed.json").read_text(encoding="utf-8"))
 
 ROWS = [
     {"state": "passed", "label": "Every trial has its data", "detail": "1 of 1 planned trials."},
@@ -93,30 +92,6 @@ def _with_rows(rows):
     return document
 
 
-def _failing_document():
-    """The real result with two checks failed, each with the finding it stored."""
-    document = _real_integrity()
-    document["integrity"]["run"].update(test_system_status="ERROR", success=False, percentage=0.0)
-    found = {
-        "termination": "Trial 1 stopped with simulation-broken, which is never allowed.",
-        "recording": "Trial 1's recording has no messages on the required channel /joint_states.",
-    }
-    for check in document["integrity"]["checks"]:
-        if check["id"] in found:
-            check.update(success=False, percentage=0.0)
-            check["findings"] = [{"summary": found[check["id"]], "trial_id": "trial-01"}]
-    document["descriptor"]["details_copy"] = (
-        "Every planned trial has its observation file. "
-        "Matched the verification lock: runner, world, configuration. "
-        "The plan, the trials and the lock agree on the trial count. "
-        + found["termination"]
-        + " "
-        + found["recording"]
-        + " Not checked: specs, verifier."
-    )
-    return document
-
-
 def _items(panel):
     """``[(state class, sr word, label, tag, detail)]`` for every checklist row."""
     found = re.findall(
@@ -133,36 +108,10 @@ def _headings(panel):
     return re.findall(r"<h5 class='eval-group'>(.*?)</h5>", panel)
 
 
-def test_the_stored_sentences_become_a_checklist_with_the_words_before_each_label():
-    panel = _panel(resolve_one(_real_integrity()))
-    items = _items(panel)
-    assert [i[0] for i in items] == ["passed"] * 5 + ["not-checked"] * 2 + ["setting"] * 2
-    assert [i[1] for i in items] == ["Passed: "] * 5 + ["Not checked: "] * 2 + ["Setting: "] * 2
-    assert items[0][2] == "Every planned trial has its observation file"
-    assert items[5][2:] == ("specs", "Not checked", "Not recorded by the run.")
-    assert items[7][2] == "Stop reasons"
-    assert items[7][4].startswith("The default allowed list, which excludes simulation-broken")
-    assert _headings(panel) == ["Checks", "Not checked", "Settings used"]
-
-
-def test_the_checklist_replaces_the_paragraph_and_adds_no_words_of_its_own():
-    panel = _panel(resolve_one(_real_integrity()))
-    assert "<p class='more'>Every planned trial" not in panel
-    visible = re.sub(r"<[^>]+>", " ", panel)
-    document = _real_integrity()
-    for sentence in re.split(r"(?<=\.)\s", document["descriptor"]["details_copy"]):
-        if sentence.startswith("Not checked:"):
-            continue
-        assert sentence.rstrip(".").split(":")[0][:30] in visible
-    # The reason is the stored code in words, and nothing else was invented.
-    assert "Not recorded by the run." in panel
-    assert panel.count("Default") == 0
-
-
 def test_it_is_a_real_list_and_the_icons_are_hidden_from_screen_readers():
-    panel = _panel(resolve_one(_real_integrity()))
+    panel = _panel(resolve_one(_with_rows(G1_ROWS)))
     assert panel.count("<ul class='eval-checks'>") == 3
-    assert panel.count("<li class='eval-check ") == 9
+    assert panel.count("<li class='eval-check ") == 10
     for icon in re.findall(r"<span class='eval-check-icon'([^>]*)>", panel):
         assert icon == " aria-hidden='true'"
     # The visible tag repeats the spoken word, so a reader hears it once.
@@ -243,11 +192,8 @@ def test_a_group_with_no_rows_has_no_heading():
     assert _headings(only_checks) == ["Checks"]
     only_settings = _panel(resolve_one(_with_rows(ROWS[1:2])))
     assert _headings(only_settings) == ["Settings used"]
-    none_not_checked = _real_integrity()
-    none_not_checked["descriptor"]["details_copy"] = "Every planned trial has its file."
-    none_not_checked["descriptor"]["success_copy"] = ""
-    panel = _panel(resolve_one(none_not_checked))
-    assert _headings(panel) == ["Checks"]
+    only_not_checked = _panel(resolve_one(_with_rows(ROWS[3:4])))
+    assert _headings(only_not_checked) == ["Not checked"]
 
 
 def test_a_state_the_report_does_not_know_is_a_setting_never_a_pass():
@@ -272,29 +218,6 @@ def test_every_row_value_is_escaped():
     panel = _panel(resolve_one(_with_rows(rows)))
     assert "&lt;b&gt;x&lt;/b&gt;" in panel and "&lt;img src=x onerror=1&gt;" in panel
     assert "<b>" not in panel and "<img" not in panel
-
-
-def test_a_failing_run_lists_its_findings_first_and_never_claims_the_other_sentences_passed():
-    panel = _panel(resolve_one(_failing_document()))
-    items = _items(panel)
-    assert [i[0] for i in items] == ["failed", "failed", "not-checked", "not-checked"]
-    assert items[0][1] == "Failed: " and items[0][3] == "Failed"
-    assert items[0][2].startswith("Trial 1 stopped with simulation-broken")
-    assert "Passed: " not in panel
-    # The sentences it can't attribute stay as the paragraph that was there before.
-    assert "<p class='more'>Every planned trial has its observation file." in panel
-    assert panel.count("Trial 1 stopped with simulation-broken") == 1
-    assert "<span class='eval-check-trial'>Trial 1</span>" in panel
-
-
-def test_a_stored_v1_failure_is_one_failed_row_with_its_trial_and_no_pass():
-    panel = _panel(resolve_one(copy.deepcopy(FAILED)))
-    items = _items(panel)
-    assert [(i[0], i[1], i[2]) for i in items] == [
-        ("failed", "Failed: ", "Planned trial trial-01 has no trial evidence.")
-    ]
-    assert "<span class='eval-check-trial'>Trial 1</span>" in panel
-    assert "Passed: " not in panel
 
 
 def test_an_inconclusive_run_and_a_result_with_no_integrity_keep_the_paragraph():
@@ -338,11 +261,6 @@ def test_the_checklist_style_uses_theme_tokens_and_nothing_that_print_would_dark
 
 
 def _fixture_reports():
-    passing = _real_g1()
-    failing = _real_g1()
-    stored = failing["source_bundle"]["assessment"]["integrity_results"]
-    stored["livingproof-run-integrity"] = _failing_document()
-    failing["source_bundle_sha256"] = core.digest(failing["source_bundle"])
     rows = _real_g1()
     rows["source_bundle"]["assessment"]["integrity_results"]["livingproof-run-integrity"] = (
         _with_rows(G1_ROWS)
@@ -353,7 +271,7 @@ def _fixture_reports():
         _with_rows(ROWS)
     )
     mixed["source_bundle_sha256"] = core.digest(mixed["source_bundle"])
-    return (("pass", passing), ("fail", failing), ("rows", rows), ("mixed", mixed))
+    return (("rows", rows), ("mixed", mixed))
 
 
 _MEASURE = """() => {

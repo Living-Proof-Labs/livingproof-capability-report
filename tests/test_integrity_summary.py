@@ -86,8 +86,8 @@ def test_a_successful_integrity_result_is_shown_next_to_scenario():
     assert "eval-name-full'>Scenario</span>" in front
     assert "eval-name-full'>Run Integrity</span>" in front
     assert "1.0.0" in front
-    # The verdict band says it in words (#163); no bare status or percentage.
-    assert "This run can be trusted." in front
+    # The reporter writes no trust sentence (#199); no bare status or percentage.
+    assert "This run can be trusted." not in front
     assert "Status: COMPLETED" not in front
     assert "<p class='meta'>100%</p>" not in front
     # The capability grade is not replaced by the integrity result; no findings invented.
@@ -106,7 +106,8 @@ def test_a_failed_integrity_result_is_shown_and_does_not_change_the_grade():
 
     front = _visible(summary_front(report))
     assert "eval-name-full'>Run Integrity</span>" in front
-    assert "This run can&#x27;t be trusted." in front
+    assert "This run can&#x27;t be trusted." not in front
+    assert "Treat this run as inconclusive." not in front
     assert "Status: ERROR" not in front
     assert "<p class='meta'>0%</p>" not in front
     assert "Planned trial trial-01 has no trial evidence." in front
