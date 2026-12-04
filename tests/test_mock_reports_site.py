@@ -47,7 +47,7 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Demo Data Hexapod" in index_text
     assert "Walk the lorem hallway demo data" in index_text
     assert "Hold the lorem pose demo data" in index_text
-    assert "History (6)" in index_text
+    assert "History (7)" in index_text
     assert "History (2)" in index_text
     assert "UTC" in index_text
     assert " ago" not in index_text.lower()

@@ -390,6 +390,18 @@ def _advisory_findings(started: str, completed: str) -> dict:
     )
 
 
+def _advisory_only(ident: str, title: str, started: str, completed: str) -> dict:
+    """A card that declares nothing beyond its descriptor, like the evaluator repo's mocks."""
+    return _result(
+        ident=ident,
+        title=title,
+        purpose="Mock: an advisory evaluator with nothing else declared. It does not grade the robot.",
+        started=started,
+        completed=completed,
+        details=f"Demo data from a mock advisory evaluator. {MOCK_NOTE}",
+    )
+
+
 def _long_label(started: str, completed: str) -> dict:
     label = (
         "The mock hexapod's recorded lorem-centreline deviation across the full "
@@ -708,6 +720,7 @@ def _hallway_run(
     integrity_failing: list[str] | None = None,
     integrity_na: bool = False,
     extra_evaluators: list | None = None,
+    scenario: bool = True,
     advisories: dict | None = None,
     not_run: dict | None = None,
 ) -> tuple[str, dict, dict]:
@@ -723,7 +736,11 @@ def _hallway_run(
         not_applicable=integrity_na,
     )
     evaluators = [
-        _scenario(started, eval_completed, passed=scenario_passed, capability=HALLWAY_CAP),
+        *(
+            [_scenario(started, eval_completed, passed=scenario_passed, capability=HALLWAY_CAP)]
+            if scenario
+            else []
+        ),
         *(extra_evaluators or []),
     ]
     k, n = (1, 1) if grade == "PASS" else (0, 1)
@@ -788,13 +805,14 @@ def _pose_run(
 
 
 def catalog() -> list[tuple[str, dict, dict]]:
-    """The six hallway runs and two pose runs, newest last here, ordered by id."""
+    """The seven hallway runs and two pose runs, newest last here, ordered by id."""
     many_started, many_done = "2026-11-21T13:00:00Z", "2026-11-21T13:00:04Z"
     many_advisories = {
         "mock-pack-temperature": _advisory_facts(many_started, many_done),
         "mock-footfall-noise": _advisory_findings(many_started, many_done),
         "mock-long-centreline": _long_label(many_started, many_done),
     }
+    advisory_started, advisory_done = "2026-11-22T10:00:00Z", "2026-11-22T10:00:04Z"
     return [
         _hallway_run(
             folder="18100001",
@@ -874,6 +892,25 @@ def catalog() -> list[tuple[str, dict, dict]]:
                     "2026-11-24T15:00:00Z", "2026-11-24T15:00:09Z"
                 )
             },
+        ),
+        # Every evaluator on this run is advisory: no Scenario evaluator (#218).
+        _hallway_run(
+            folder="18100007",
+            url_id="18100007",
+            created="2026-11-22T10:00:00Z",
+            grade="PASS",
+            started=advisory_started,
+            trial_completed=advisory_done,
+            eval_completed=advisory_done,
+            scenario=False,
+            extra_evaluators=[
+                _advisory_only(
+                    "mock-advisory-a", "Mock evaluator A", advisory_started, advisory_done
+                ),
+                _advisory_only(
+                    "mock-advisory-b", "Mock evaluator B", advisory_started, advisory_done
+                ),
+            ],
         ),
         _pose_run(
             folder="18100011",

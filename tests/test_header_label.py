@@ -89,7 +89,7 @@ def test_header_label_is_escaped_for_html():
 def test_docs_demo_run_pages_carry_the_demo_data_label_in_the_hero(tmp_path):
     reports = mock_reports.build_docs_reports(tmp_path / "html")
     pages = sorted(reports.glob("*/*/runs/*/*.html"))
-    assert len(pages) == 16
+    assert len(pages) == 18
     unlabeled = [
         str(page.relative_to(reports))
         for page in pages
