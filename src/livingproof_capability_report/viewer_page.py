@@ -106,6 +106,11 @@ def compose_viewer_page(page, report, *, trusted_viewers, asset_root, validate_s
     that wording. New renders use the current Source line.
     """
     _checked_shell(page, validate_shell)
+    if any(pin.evaluator_kind == "scenario" for pin in trusted_viewers):
+        # Initial graded composition supports only the exact full native page.
+        if page != render(report, "html"):
+            raise ValueError("Graded composition requires exact native report shell")
+        return render(report, "html", trusted_viewers=trusted_viewers, asset_root=asset_root)
     fragments = _fragments(report, trusted_viewers, asset_root)
     for forms in fragments:
         chosen = _published_pair(
@@ -130,6 +135,12 @@ def validate_viewer_page(page, report, *, trusted_viewers, asset_root, validate_
 
     A page published with the pre-#149 Source line is accepted and left unchanged.
     """
+    if any(pin.evaluator_kind == "scenario" for pin in trusted_viewers):
+        expected = render(report, "html", trusted_viewers=trusted_viewers, asset_root=asset_root)
+        if page != expected:
+            raise ValueError("Graded composition differs from exact native report")
+        _checked_shell(render(report, "html"), validate_shell)
+        return
     fragments = _fragments(report, trusted_viewers, asset_root, restoring=True)
     for forms in fragments:
         chosen = _published_pair(

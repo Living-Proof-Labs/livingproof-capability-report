@@ -90,3 +90,21 @@ scroll with zero frame scroll. The approved old Health asset still has its own
 420px diagnostic cap: Health #44 removes that separately. End-to-end page-only
 scrolling with that new asset requires its independent approval and release; this
 candidate does not authorize it, complete descriptor-only parity, or claim live UX.
+
+## Explicit native graded pages
+
+A caller may explicitly approve `TrustedViewer(evaluator_kind="scenario", ...)`
+for a graded result carrying the existing recording and observation input
+citations described in the API manual. Direct `render` attaches the verified
+frame to that result's existing card; it adds no extra evaluator.
+
+For this initial graded composition scope, `compose_viewer_page` accepts only the
+exact full native `render(report, "html")` output. It refuses a custom site shell,
+including extra navigation, instead of scraping or replacing arbitrary HTML.
+Read-only `validate_viewer_page` likewise requires the exact decorated native
+output and validates the plain native page through the caller callback. This
+scope does not yet activate graded players through an existing Action site shell.
+Advisory fragment composition and legacy restore forms remain unchanged.
+
+No release, asset, evaluator or origin approval is bundled in Reporter. Consumers
+must supply independently reviewed pins and verify complete restored manifests.
