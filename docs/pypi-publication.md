@@ -29,7 +29,9 @@ bot; the workflow dispatch event is the machine transport, not an operator
 step.
 
 The receiver independently authenticates the handoff run and its exact
-successful Verify source run and attempt before downloading. It requires the stable,
+successful Verify source run and attempt before downloading. The prepare job
+checks out that exact source SHA (the tagged commit), never main, so checks
+use the release tag's files. It requires the stable,
 immutable release tag to resolve to that source SHA on main and the release
 publication time to fall within that run's verified publish step. It checks the
 original wheel's embedded provenance, and both distributions against GitHub
@@ -39,7 +41,7 @@ and report artifacts are not uploaded to PyPI.
 
 Preparation rejects releases before the Common registry migration in #279:
 the sdist's build and runtime requirements and the wheel's runtime metadata
-must declare a compatible registry minimum supported by the caller's
+must declare a compatible registry minimum supported by that release tag's
 `uv.lock`. Direct URLs, source overrides, conditional/extra
 requirements and equality pins are refused. Ineligible releases such as
 v4.0.20 are neither rebuilt nor relabeled. The #283 release-asset work stays
