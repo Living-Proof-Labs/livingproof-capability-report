@@ -68,22 +68,26 @@ if dist.exists() and list(dist.iterdir()):
     raise SystemExit("Use a fresh checkout or remove prior generated dist files before packaging")
 dist.mkdir(exist_ok=True)
 fetch_wheel(dist)
-env = {**os.environ, "SETUPTOOLS_SCM_PRETEND_VERSION": version}
-subprocess.run(["uv", "build", "--out-dir", str(dist)], env=env, check=True)
-subprocess.run(
-    [
-        "uv",
-        "export",
-        "--locked",
-        "--no-dev",
-        "--no-emit-project",
-        "--no-hashes",
-        "--no-emit-package",
-        "livingproof-common",
-        "--output-file",
-        str(dist / "requirements.txt"),
-    ],
-    check=True,
+
+
+def in_development_image(*argv):
+    """Run uv in the shared development image, as the caller, against this checkout."""
+    subprocess.run(
+        [
+            "docker", "compose", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+            "-e", f"SETUPTOOLS_SCM_PRETEND_VERSION={version}", "development", *argv,
+        ],
+        cwd=root,
+        check=True,
+    )
+
+
+# The wheel and the source archive are built, and the locked requirements exported, in the
+# shared development image rather than with the runner's Python and uv.
+in_development_image("uv", "build", "--out-dir", "dist")
+in_development_image(
+    "uv", "export", "--locked", "--no-dev", "--no-emit-project", "--no-hashes",
+    "--no-emit-package", "livingproof-common", "--output-file", "dist/requirements.txt",
 )
 # Use the same native Python base as the runtime: collecting wheels does not
 # need Ubuntu apt or dpkg. The public archive still filters out Common.

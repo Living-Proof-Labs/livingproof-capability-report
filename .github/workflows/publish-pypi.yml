@@ -47,23 +47,14 @@ jobs:
           RELEASE_COMMIT: ${{ inputs.source_sha }}
           HANDOFF_RUN_ID: ${{ inputs.release_run_id }}
         run: uv run --no-project --with packaging==26.3 python tools/prepare_pypi.py "$RELEASE_TAG" "$RELEASE_COMMIT" "$HANDOFF_RUN_ID"
-      - name: Check metadata and clean public-index installs
+      - name: Check metadata with the exact tools
+        run: uvx --with packaging==26.2 --from twine==7.0.0 twine check --strict pypi-dist/*
+      # The shared development image (compose service "development"), not the runner's Python:
+      # each original archive gets its own fresh environment there.
+      - name: Clean-install each original distribution from the public index in the shared image
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-          PIP_CONFIG_FILE: /dev/null
-        run: |
-          export RELEASE_VERSION="${RELEASE_TAG#v}"
-          uvx --with packaging==26.2 --from twine==7.0.0 twine check --strict pypi-dist/*
-          uv venv --seed "$RUNNER_TEMP/pypi-wheel"
-          uv venv --seed "$RUNNER_TEMP/pypi-source"
-          "$RUNNER_TEMP/pypi-wheel/bin/python" -m pip install --index-url https://pypi.org/simple "$GITHUB_WORKSPACE"/pypi-dist/*.whl
-          "$RUNNER_TEMP/pypi-source/bin/python" -m pip install --index-url https://pypi.org/simple "$GITHUB_WORKSPACE"/pypi-dist/*.tar.gz
-          cd "$RUNNER_TEMP"
-          for kind in wheel source; do
-            "$RUNNER_TEMP/pypi-$kind/bin/python" -m pip check
-            "$RUNNER_TEMP/pypi-$kind/bin/livingproof-capability-report" --help
-            "$RUNNER_TEMP/pypi-$kind/bin/python" -c 'import importlib.metadata as m, os; d=m.distribution("livingproof-capability-report"); assert d.version == os.environ["RELEASE_VERSION"]; e,=[e for e in d.entry_points if e.group == "livingproof.capability.commands" and e.name == "report"]; assert callable(e.load())'
-          done
+        run: bash tools/run_archive_check.sh pypi-dist "${RELEASE_TAG#v}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verified-pypi-distributions-${{ github.run_attempt }}
