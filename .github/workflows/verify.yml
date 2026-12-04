@@ -43,7 +43,7 @@ jobs:
       # is the one the locked playwright version pins. LIVINGPROOF_REQUIRE_BROWSER makes
       # them fail, not skip, if Playwright or Chromium is missing.
       - name: Install Chromium for the evaluator card browser tests
-        run: uv run --locked --no-sync playwright install --with-deps chromium
+        run: sh tools/apt-install.sh --chromium
       - run: task verify
         env:
           LIVINGPROOF_REQUIRE_BROWSER: '1'
