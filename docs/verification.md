@@ -70,8 +70,8 @@ The parent independent reviewer must exercise the delivered preview before merge
 ## Published manual
 
 Start with the [reporter manual](https://docs.livingprooflabs.com/livingproof-capability-report/).
-Live browser verification on 2026-10-27 confirmed [the then-current source
-revision](https://github.com/Living-Proof-Labs/livingproof-capability-report/tree/fa1a4e708f3d1330667967fe420adcdf18cbb8ef),
+Live browser verification on 2026-10-27 confirmed
+[v1.6.1](https://github.com/Living-Proof-Labs/livingproof-capability-report/tree/fa1a4e708f3d1330667967fe420adcdf18cbb8ef),
 command reference, four passing bounded scenarios, navigation, search for
 `manifest` (19 results), navigation to the `grade` command anchor (that command
 was removed in reporter 3.0.0) and reload, and dark theme. This records that
