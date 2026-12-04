@@ -41,6 +41,7 @@ def test_the_known_apt_jobs_are_found():
         ("verify.yml", "publish"),
         ("verify.yml", "registry-render-smoke"),
         ("verify.yml", "verify-registry"),
+        ("verify-saved-release.yml", "verify-saved"),
     } <= names
 
 
@@ -52,3 +53,24 @@ def test_every_apt_job_has_a_bounded_timeout(workflow, job_name, job):
     timeout = job.get("timeout-minutes")
     assert isinstance(timeout, int), f"{workflow} {job_name} needs timeout-minutes"
     assert 5 <= timeout <= 45, (workflow, job_name, timeout)
+
+
+def test_saved_release_debian_checks_survive_an_ubuntu_archive_outage():
+    """#189: the historical v1.2.0 recovery still ran a plain apt-get update in
+    ubuntu:24.04. verify-registry already uses registry_render_smoke.sh; this job
+    has no default checkout, so it must check out apt-install.sh and mount it."""
+    path = WORKFLOWS / "verify-saved-release.yml"
+    text = path.read_text()
+    assert "source/tools/apt-install.sh:/apt-install.sh:ro" in text
+    assert "sh /apt-install.sh /packages/*_all.deb" in text
+    assert "apt-get update" not in text
+    assert "apt-get install" not in text
+    job = yaml.safe_load(text)["jobs"]["verify-saved"]
+    assert any(
+        str(step.get("uses", "")).startswith("actions/checkout@")
+        and step.get("with", {}).get("path") == "source"
+        and step.get("with", {}).get("persist-credentials") is False
+        for step in job["steps"]
+    ), "verify-saved needs a sparse source checkout of apt-install.sh"
+    # First step stays the historical artifact download so recovery-path tests hold.
+    assert job["steps"][0]["uses"].startswith("actions/download-artifact@")
