@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
-from ..evaluators import _integrity_documents
+from ..evaluators import NO_EVALUATION, _integrity_documents
 from ..trusted_viewer import FRAME_ENDINGS, FRAME_START, expected_viewer_frames
 from ..viewer_page import shell_after_removing_viewer
 from .details import DetailsPathError, cited_details_uris, read_cited_details, safe_relative
@@ -320,9 +320,9 @@ def check_evaluators(report: object, where: Path) -> None:
             )
             if not integrity and not advisory:
                 raise SiteError(
-                    f"{where}: {trial} has no evaluator result. The report would show a "
-                    "placeholder evaluator. Append the evaluator results to the bundle "
-                    "before rendering the report."
+                    f"{where}: {trial} has no evaluator result. The report would show no "
+                    f'evaluator card, only the line "{NO_EVALUATION}" Append the evaluator '
+                    "results to the bundle before rendering the report."
                 )
             evaluated = integrity + advisory
         for item in evaluated:
