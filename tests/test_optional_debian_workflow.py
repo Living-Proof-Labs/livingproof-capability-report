@@ -66,6 +66,14 @@ def test_release_waits_for_optional_evidence_but_only_requires_green_python():
         assert any(command in item.get("run", "") for item in publish["steps"])
 
 
+def is_uv(argv, subcommand):
+    """The Python archives are built in the shared development image, never on the runner."""
+    if argv[:3] != ["docker", "compose", "run"]:
+        return False
+    at = argv.index("development")
+    return argv[at + 1 : at + 3] == ["uv", subcommand]
+
+
 def run_package(tmp_path, monkeypatch, *, debian, fail_common=False):
     tool_dir = tmp_path / "tools"
     tool_dir.mkdir()
@@ -86,15 +94,15 @@ def run_package(tmp_path, monkeypatch, *, debian, fail_common=False):
     def command(argv, **kwargs):
         calls.append(argv)
         dist = tmp_path / "dist"
-        if argv[:2] == ["uv", "build"]:
+        if is_uv(argv, "build"):
             (dist / "livingproof_capability_report-0.0.0-py3-none-any.whl").write_bytes(b"wheel")
             (dist / "livingproof_capability_report-0.0.0.tar.gz").write_bytes(b"source")
         elif argv[:2] == ["docker", "run"] and "python:3.12.12-slim-bookworm" in argv:
             (dist / "wheels").mkdir()
         elif argv[:2] == ["docker", "save"]:
             Path(argv[3]).write_bytes(b"image")
-        elif argv[:2] == ["uv", "export"]:
-            Path(argv[-1]).write_text("click==8.4.1\n")
+        elif is_uv(argv, "export"):
+            (tmp_path / argv[-1]).write_text("click==8.4.1\n")
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setitem(
@@ -124,6 +132,14 @@ def test_required_package_completes_without_common_debian_or_apt(tmp_path, monke
     assert not list(dist.glob("*.deb"))
     (native_sum,) = dist.glob("SHA256SUMS-*")
     assert "livingproof_capability_report-0.0.0-py3-none-any.whl" in native_sum.read_text()
+
+
+def test_python_archives_are_built_in_the_shared_development_image(tmp_path, monkeypatch):
+    calls = [c for c in run_package(tmp_path, monkeypatch, debian=False) if isinstance(c, list)]
+    assert not any(call[0] == "uv" for call in calls)
+    (build,) = [call for call in calls if is_uv(call, "build")]
+    assert "--user" in build and "SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0" in build
+    assert any(is_uv(call, "export") for call in calls)
 
 
 def test_optional_package_fails_before_install_when_common_is_unavailable(tmp_path, monkeypatch):

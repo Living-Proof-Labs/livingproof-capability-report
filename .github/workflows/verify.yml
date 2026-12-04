@@ -116,6 +116,9 @@ jobs:
         env:
           VERSION: 0.0.0
           RUNNER_LABEL: ${{ matrix.runner }}
+      # The PyPI receiver's archive check, natively on each architecture, against these archives.
+      - name: Install each checkout archive separately in the shared development image
+        run: bash tools/run_archive_check.sh dist 0.0.0
       - name: Generated compatibility evidence
         if: ${{ !cancelled() }}
         run: uv run --locked --no-sync python tools/compatibility_summary.py >> "$GITHUB_STEP_SUMMARY"
