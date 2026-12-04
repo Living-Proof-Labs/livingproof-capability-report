@@ -500,7 +500,7 @@ def _bundle(
     started: str,
     trial_completed: str,
     evaluators: list[dict],
-    integrity: dict,
+    integrity: dict | None,
     advisories: dict | None = None,
     not_run: dict | None = None,
     description_title: str,
@@ -571,8 +571,9 @@ def _bundle(
                 "prototype": None,
             }
         ],
-        "integrity_results": {"mock-trust-check": integrity},
     }
+    if integrity is not None:
+        assessment["integrity_results"] = {"mock-trust-check": integrity}
     if advisories:
         assessment["advisory_results"] = advisories
         assessment["advisory_provenance"] = {key: _provenance(key) for key in advisories}
@@ -721,19 +722,24 @@ def _hallway_run(
     integrity_na: bool = False,
     extra_evaluators: list | None = None,
     scenario: bool = True,
+    trust_check: bool = True,
     advisories: dict | None = None,
     not_run: dict | None = None,
 ) -> tuple[str, dict, dict]:
     run_id = f"walk-lorem-mock-hexapod-stock-{created.replace('-', '').replace(':', '')[:-1]}"
-    integrity = _integrity(
-        started,
-        eval_completed,
-        run_id=run_id,
-        status=integrity_status,
-        details=integrity_details,
-        facts=integrity_facts,
-        failing=integrity_failing,
-        not_applicable=integrity_na,
+    integrity = (
+        _integrity(
+            started,
+            eval_completed,
+            run_id=run_id,
+            status=integrity_status,
+            details=integrity_details,
+            facts=integrity_facts,
+            failing=integrity_failing,
+            not_applicable=integrity_na,
+        )
+        if trust_check
+        else None
     )
     evaluators = [
         *(
@@ -893,7 +899,8 @@ def catalog() -> list[tuple[str, dict, dict]]:
                 )
             },
         ),
-        # Every evaluator on this run is advisory: no Scenario evaluator (#218).
+        # Every evaluator on this run is advisory: no Scenario evaluator and no
+        # trust check, like the evaluator repo's two mocks (#218).
         _hallway_run(
             folder="18100007",
             url_id="18100007",
@@ -903,6 +910,7 @@ def catalog() -> list[tuple[str, dict, dict]]:
             trial_completed=advisory_done,
             eval_completed=advisory_done,
             scenario=False,
+            trust_check=False,
             extra_evaluators=[
                 _advisory_only(
                     "mock-advisory-a", "Mock evaluator A", advisory_started, advisory_done
