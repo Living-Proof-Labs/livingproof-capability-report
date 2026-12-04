@@ -676,11 +676,6 @@ INCONCLUSIVE_COPY = "Not graded: no check applied to this run."
 def failing_evaluators(report: object) -> list[dict]:
     if not isinstance(report, dict):
         return []
-    summaries = report.get("summaries")
-    if isinstance(summaries, list) and summaries:
-        grades = [s.get("grade") for s in summaries if isinstance(s, dict)]
-        if grades and all(g in ("PASS", "UNSUPPORTED") for g in grades):
-            return []
     seen: dict[str, dict] = {}
     for doc in _evaluator_documents(report):
         ev = doc.get("evaluator") if isinstance(doc.get("evaluator"), dict) else {}
@@ -692,14 +687,13 @@ def failing_evaluators(report: object) -> list[dict]:
             desc.get("findings") if isinstance(desc.get("findings"), list) else doc.get("findings")
         )
         findings = raw_findings if isinstance(raw_findings, list) else []
-        grade = desc.get("grade") if "grade" in desc else doc.get("grade")
         integrity = doc.get("integrity") if isinstance(doc.get("integrity"), dict) else {}
         run_info = integrity.get("run") if isinstance(integrity.get("run"), dict) else {}
         status = run_info.get("test_system_status")
+        # Integrity status is #247. This function only adds a chip when the evaluator
+        # declared findings, or when that integrity test still applies.
         spoke = (
             bool(findings)
-            or grade == "FAIL"
-            or (isinstance(grade, (int, float)) and not isinstance(grade, bool) and grade < 100)
             or (isinstance(status, str) and status.upper() in {"ERROR", "WARN", "FAIL"})
             or status == "INCONCLUSIVE"
         )

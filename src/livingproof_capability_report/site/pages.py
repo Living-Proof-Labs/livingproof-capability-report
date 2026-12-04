@@ -631,7 +631,7 @@ def _chips_html(
     grade = _record_grade(record)
     evaluators = record.get("failing_evaluators") or []
     items = []
-    if grade not in ("PASS", "UNSUPPORTED") and isinstance(evaluators, list):
+    if isinstance(evaluators, list):
         for ev in evaluators:
             if not isinstance(ev, dict):
                 continue
@@ -721,9 +721,6 @@ def _spec_chip_html(change: str | None) -> str:
 
 
 def _finding_html(record: dict) -> str:
-    grade = _record_grade(record)
-    if grade in ("PASS", "UNSUPPORTED"):
-        return ""
     for ev in record.get("failing_evaluators") or []:
         if isinstance(ev, dict):
             summary = _stored_text(ev.get("summary"))

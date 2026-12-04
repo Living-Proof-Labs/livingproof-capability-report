@@ -16,9 +16,7 @@ FINDING = "The walk was slightly off-centre."
 NOTED = "Mock observation note"
 SCORED = "Score only advisor"
 
-_CHIP = re.compile(
-    r'<(?:a|span) class="chip(?:\s[^"]*)?"[^>]*>\s*([^<]+)\s*</(?:a|span)>'
-)
+_CHIP = re.compile(r'<(?:a|span) class="chip(?:\s[^"]*)?"[^>]*>\s*([^<]+)\s*</(?:a|span)>')
 
 
 def _advisory_with_finding() -> dict:
@@ -92,5 +90,7 @@ def test_run_lists_show_declared_findings_and_do_not_label_a_score_failing(tmp_p
     assert SCORED not in _chip_titles(stairs)
     assert SCORED not in stairs
     labelled = stairs_run.get("failing_evaluators") or []
-    assert all(item.get("id") != "score-only-advisor" and item.get("title") != SCORED for item in labelled)
+    assert all(
+        item.get("id") != "score-only-advisor" and item.get("title") != SCORED for item in labelled
+    )
     assert "failing" not in stairs.lower()
