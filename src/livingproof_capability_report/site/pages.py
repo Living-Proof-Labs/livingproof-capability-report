@@ -26,6 +26,7 @@ from .common import (
     listing_path,
     site_path,
 )
+from .details import advisory_documents, advisory_results_store
 
 ASSETS_DIR = Path(__file__).resolve().with_name("assets")
 DOCS_HOME_URL = "https://docs.livingprooflabs.com/"
@@ -174,6 +175,7 @@ def _evaluator_documents(report: object) -> list[dict]:
                     docs.append(item)
                 elif isinstance(item, list):
                     docs.extend(d for d in item if isinstance(d, dict))
+        docs.extend(advisory_documents(advisory_results_store(report)))
     summaries = report.get("summaries")
     if isinstance(summaries, list):
         for summary in summaries:
@@ -631,6 +633,7 @@ def _chips_html(
     grade = _record_grade(record)
     evaluators = record.get("failing_evaluators") or []
     items = []
+    seen_ids: set[str] = set()
     if isinstance(evaluators, list):
         for ev in evaluators:
             if not isinstance(ev, dict):
@@ -639,6 +642,9 @@ def _chips_html(
             href = _stored_text(ev.get("href"))
             if title is None or href is None:
                 continue
+            ev_id = _stored_text(ev.get("id"))
+            if ev_id is not None:
+                seen_ids.add(ev_id)
             if ev.get("not_graded") is True:
                 items.append(
                     _integrity_chip(
@@ -668,8 +674,10 @@ def _chips_html(
             status = marker.get("status")
             if title is None or status not in MARKED_INTEGRITY_STATUSES:
                 continue
-            if _stored_text(marker.get("id")) is None:
+            marker_id = _stored_text(marker.get("id"))
+            if marker_id is None or marker_id in seen_ids:
                 continue
+            seen_ids.add(marker_id)
             items.append(
                 _integrity_chip(
                     title,
