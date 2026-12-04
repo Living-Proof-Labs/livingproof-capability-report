@@ -107,11 +107,6 @@ GROUP_TITLES = (
     ("not_checked", "Not checked"),
     ("setting", "Settings used"),
 )
-_SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?=[A-Z])")
-# "Stop reasons: the default allowed list ..." is a setting sentence: a short
-# label (at most three words), a colon, then the value.
-_LABELLED = re.compile(r"^([A-Z][A-Za-z-]*(?: [A-Za-z-]+){0,2}): (.+)$")
-_NOT_REASONS = {"not-recorded": "Not recorded by the run.", "not-declared": "Not declared."}
 
 
 def esc(value):
@@ -342,98 +337,6 @@ def not_graded_note(status):
     return NOT_GRADED.get(status, NOT_GRADED_UNKNOWN)
 
 
-def _integrity_counts(checks):
-    """``(applied, failed, not_checked)`` from the stored ``integrity.checks``.
-
-    Only checks that applied are counted. ``not_checked`` lists the subjects a
-    check could not compare, as stored, in order and without repeats.
-    """
-    applied = failed = 0
-    skipped = []
-    reasons = {}
-    failures = []
-    for check in checks if isinstance(checks, list) else []:
-        if not isinstance(check, dict) or check.get("applicable") is False:
-            continue
-        applied += 1
-        if check.get("success") is False:
-            failed += 1
-            for finding in check.get("findings") or []:
-                if not isinstance(finding, dict):
-                    continue
-                summary = _visible(finding.get("summary"))
-                if summary:
-                    failures.append({"text": summary, "trial": _trial(finding.get("trial_id"))})
-        for item in check.get("not_checked") or []:
-            subject = _visible(item.get("subject")) if isinstance(item, dict) else ""
-            if subject and subject not in skipped:
-                skipped.append(subject)
-                reasons[subject] = _visible(item.get("reason"))
-    return {
-        "applied": applied,
-        "failed": failed,
-        "not_checked": skipped,
-        "reasons": reasons,
-        "failures": failures,
-    }
-
-
-def _count(number, one, many):
-    return f"{number} {one if number == 1 else many}"
-
-
-def _not_checked_sentence(skipped):
-    if not skipped:
-        return ""
-    verb = "was" if len(skipped) == 1 else "were"
-    return f"{_count(len(skipped), 'item', 'items')} {verb} not checked: {', '.join(skipped)}."
-
-
-def integrity_verdict(view):
-    """``(trusted, headline, detail)`` for a graded integrity result, else None (#163).
-
-    COMPLETED reads "This run can be trusted." and ERROR "This run can't be
-    trusted."; any other status (INCONCLUSIVE, or one this report does not know)
-    has no verdict and keeps its "Not graded" note. The counts come only from
-    the stored checks that applied. The percentage is never shown.
-    """
-    status = view.get("status")
-    if status not in GRADED_STATUSES:
-        return None
-    counts = view.get("integrity_checks") or {"applied": 0, "failed": 0, "not_checked": []}
-    applied, failed = counts["applied"], counts["failed"]
-    sentences = []
-    if status == "ERROR":
-        if failed and applied:
-            sentences.append(f"{failed} of {_count(applied, 'check', 'checks')} failed.")
-        sentences.append("Treat this run as inconclusive.")
-        sentences.append("This is about the test system, not the robot.")
-    elif applied and not failed:
-        sentences.append("The 1 check passed." if applied == 1 else f"All {applied} checks passed.")
-    elif applied:
-        sentences.append(f"{applied - failed} of {_count(applied, 'check', 'checks')} passed.")
-    skipped = _not_checked_sentence(counts["not_checked"])
-    if skipped:
-        sentences.append(skipped)
-    if status == "ERROR":
-        return False, "This run can't be trusted.", " ".join(sentences)
-    return True, "This run can be trusted.", " ".join(sentences)
-
-
-def _verdict_band(view):
-    verdict = integrity_verdict(view)
-    if verdict is None:
-        return ""
-    trusted, headline, detail = verdict
-    klass, icon = ("is-trusted", _CHECK) if trusted else ("is-untrusted", _CROSS)
-    detail_html = f"<p class='eval-verdict-detail'>{esc(detail)}</p>" if detail else ""
-    return (
-        f"<div class='eval-verdict {klass}'>"
-        f"<span class='eval-verdict-icon' aria-hidden='true'>{icon}</span>"
-        f"<div><p class='eval-verdict-title'>{esc(headline)}</p>{detail_html}</div></div>"
-    )
-
-
 def _apply_integrity(view, document):
     """Surface stored run-level integrity status, percentage and scope when present."""
     integrity = document.get("integrity")
@@ -448,7 +351,6 @@ def _apply_integrity(view, document):
     percentage = _percentage(run.get("percentage"))
     if percentage is not None:
         view["percentage"] = percentage
-    view["integrity_checks"] = _integrity_counts(integrity.get("checks"))
     scope = _visible(run.get("scope")) or _visible(integrity.get("scope"))
     if scope:
         view["scope"] = scope
@@ -480,92 +382,11 @@ def _rows_from_facts(facts):
     return rows or None
 
 
-_TRIAL_ID = re.compile(r"^(?:trial[-_])?0*([1-9][0-9]*|0)$", re.IGNORECASE)
-
-
-def _trial_tag(trial):
-    """Visible trial label: integers and ids such as ``trial-01`` become 'Trial 1'."""
-    if type(trial) is int:
-        return f"Trial {trial}"
-    text = trial.strip() if isinstance(trial, str) else ""
-    if not text:
-        return None
-    match = _TRIAL_ID.fullmatch(text)
-    if match:
-        return f"Trial {int(match.group(1))}"
-    return text
-
-
-def _subject_key(text):
-    """Spaces and hyphens are the same spelling for a not-checked subject (#179)."""
-    return re.sub(r"[\s-]+", "-", text.strip().lower())
-
-
-def _stored_not_checked(counts, subject):
-    """The stored subject and its reason, matching across spaces and hyphens."""
-    reasons = counts.get("reasons") or {}
-    if subject in reasons:
-        return subject, reasons[subject]
-    key = _subject_key(subject)
-    for stored, reason in reasons.items():
-        if _subject_key(stored) == key:
-            return stored, reason
-    return subject, ""
-
-
-def _rows_from_sentences(view):
-    """Checklist rows read from the sentences a Run Integrity result stores today, else None.
-
-    Nothing is added to what the evaluator wrote. A sentence is a pass only when
-    the run was graded COMPLETED and no check failed: otherwise the sentences
-    can't be told apart from the failures, so they stay as one paragraph in
-    ``rest``. Failures come from the stored findings. ``Not checked: a, b.`` and
-    ``Label: value`` sentences become not-checked and setting rows.
-    """
-    counts = view.get("integrity_checks")
-    if view.get("status") not in GRADED_STATUSES or not counts or not view["details"]:
-        return None
-    clean = view["status"] == "COMPLETED" and not counts["failed"]
-    stored = view["findings"] or counts["failures"]
-    failed = [
-        _checklist_row("failed", item["text"], trial=_trial_tag(item["trial"])) for item in stored
-    ]
-    covered = {item["text"].rstrip(".").strip() for item in stored}
-    passed, unchecked, settings, rest = [], [], [], []
-    for sentence in _SENTENCE_BREAK.split(view["details"]):
-        plain = sentence.rstrip(".").strip()
-        if not plain or plain in covered:
-            continue
-        if plain.startswith("Not checked: "):
-            for subject in plain[len("Not checked: ") :].split(", "):
-                subject = subject.strip()
-                if subject:
-                    stored, reason = _stored_not_checked(counts, subject)
-                    detail = _NOT_REASONS.get(reason) or reason.replace("-", " ").capitalize()
-                    unchecked.append(_checklist_row("not_checked", stored, detail))
-            continue
-        labelled = _LABELLED.match(plain)
-        if labelled:
-            value = labelled.group(2)
-            settings.append(
-                _checklist_row("setting", labelled.group(1), value[:1].upper() + value[1:])
-            )
-        elif clean:
-            passed.append(_checklist_row("passed", plain))
-        else:
-            rest.append(sentence)
-    rows = failed + passed + unchecked + settings
-    if not rows:
-        return None
-    view["checklist_rest"] = " ".join(rest)
-    return rows
-
-
 def _apply_checklist(view, descriptor):
-    """Set ``view['checklist']``: the descriptor's own rows, else rows from today's sentences.
+    """Set ``view['checklist']`` to the descriptor's own rows, in the order sent.
 
-    ``checklist_rest`` is the text the checklist did not use. Only a result with
-    ``integrity`` is read from its sentences; other evaluators need rows.
+    ``checklist_rest`` is the text the checklist did not use: the details, unless
+    the descriptor sent rows, which replace them.
     """
     view["checklist"] = []
     view["checklist_rest"] = view["details"]
@@ -573,10 +394,6 @@ def _apply_checklist(view, descriptor):
     if rows:
         # The descriptor sent its own rows, so its paragraph is not shown as well.
         view["checklist"], view["checklist_rest"] = rows, ""
-        return
-    rows = _rows_from_sentences(view)
-    if rows:
-        view["checklist"] = rows
 
 
 def _document_completed_at(document):
@@ -1109,39 +926,9 @@ def _checklist(view):
     return f"<div class='eval-checklist'>{''.join(bits)}</div>"
 
 
-# The Run Integrity jargon is explained in one place: the reading guide (#165).
-_GUIDE_INTEGRITY_URL = (
-    "https://docs.livingprooflabs.com/reading-reports.html#run-integrity-checks-and-terms"
-)
-_GUIDE_INTEGRITY_HEADING = "Run Integrity checks and terms"
-_GLOSSARY_TEXT = "What do these terms mean?"
-_GLOSSARY_HIDDEN = f" {_GUIDE_INTEGRITY_HEADING}, in the reading guide"
-
-
-def _integrity_glossary_link(view):
-    """One link under the details row on the Run Integrity panel only (#165).
-
-    The visible text is the issue wording. A visually hidden suffix names the
-    destination so the words on screen start the accessible name. Other
-    evaluator panels are left unchanged.
-    """
-    if view.get("integrity_checks") is None:
-        return ""
-    href = esc(_GUIDE_INTEGRITY_URL)
-    return (
-        f"<p class='eval-glossary'><a href='{href}'>"
-        f'{esc(_GLOSSARY_TEXT)}<span class="visually-hidden">'
-        f"{esc(_GLOSSARY_HIDDEN)}</span></a></p>"
-    )
-
-
 def _panel(view, *, show_time=True):
     bits = [f"<h4>{esc(view['title'])}</h4>"]
-    # A graded integrity result says its verdict in words under the purpose (#163),
-    # so the bare status and percentage lines are not shown. Other statuses keep
-    # the status line beside their "Not graded" note.
-    band = _verdict_band(view)
-    if view.get("status") and not band:
+    if view.get("status") and view["status"] not in GRADED_STATUSES:
         bits.append(f"<p class='meta'>Status: {esc(view['status'])}</p>")
     if view.get("not_graded"):
         # Neutral: the muted .meta style the status line uses, not a failing chip.
@@ -1150,8 +937,6 @@ def _panel(view, *, show_time=True):
         bits.append(f"<p class='meta'>Scope: {esc(view['scope'])}</p>")
     if view["purpose"]:
         bits.append(f"<p class='purpose'>{esc(view['purpose'])}</p>")
-    if band:
-        bits.append(band)
     if view.get("summary"):
         bits.append(f"<p class='more'>{esc(view['summary'])}</p>")
     checklist = _checklist(view)
@@ -1169,7 +954,6 @@ def _panel(view, *, show_time=True):
     if _no_problems(view):
         bits.append(f"<p class='meta no-problems'>{esc(NO_PROBLEMS)}</p>")
     bits.append(_details_row(view, show_time=show_time))
-    bits.append(_integrity_glossary_link(view))
     return f"<div class='eval-panel'>{''.join(bits)}</div>"
 
 

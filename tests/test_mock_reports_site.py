@@ -87,8 +87,8 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Default" in many_text or "Default" in many
 
     failed = _visible(pages["18100004"])
-    assert "This run can't be trusted." in failed or "This run can&#x27;t be trusted." in failed
-    assert "Failed:" in failed
+    assert "This run can't be trusted." not in failed
+    assert "This run can&#x27;t be trusted." not in failed
 
     facts = _visible(pages["18100006"])
     assert "Passed:" in facts
