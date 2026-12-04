@@ -54,7 +54,7 @@ jobs:
       group: reporter-queue-pypi-${{ needs.identify-release.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@v9.18.4
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@v9.18.5
         with:
           tag: ${{ needs.identify-release.outputs.tag }}
           source-sha: ${{ github.event.workflow_run.head_sha }}
