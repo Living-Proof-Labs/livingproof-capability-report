@@ -5,7 +5,8 @@
 Canonical URL: https://docs.livingprooflabs.com/livingproof-capability-report/.
 No per-project custom domain or CNAME file is needed. Pages uses **GitHub Actions**
 and the `github-pages` environment restricts deployment to `main`.
-Live browser verification of revision `fa1a4e708f3d1330667967fe420adcdf18cbb8ef`
+Live browser verification on 2026-10-27 of
+[v1.6.1](https://github.com/Living-Proof-Labs/livingproof-capability-report/tree/fa1a4e708f3d1330667967fe420adcdf18cbb8ef)
 is recorded in the [verification guide](../docs/verification.md).
 
 Keep these deployment boundaries when maintaining the manual:

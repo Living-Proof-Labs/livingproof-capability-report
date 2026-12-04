@@ -39,6 +39,49 @@ class Page(HTMLParser):
                 self.links.append(attrs[key])
 
 
+COMMIT_SHA = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+HEX = "0123456789abcdef"
+
+
+def visible_commit_prefixes(text, commit):
+    """7–40 character prefixes of commit that are not part of a longer hex run."""
+    lowered = text.lower()
+    commit = commit.lower()
+    hits = []
+    for length in range(40, 6, -1):
+        prefix = commit[:length]
+        for match in re.finditer(re.escape(prefix), lowered):
+            before = lowered[match.start() - 1] if match.start() else ""
+            after = lowered[match.end()] if match.end() < len(lowered) else ""
+            if (not before or before not in HEX) and (not after or after not in HEX):
+                hits.append(prefix)
+                break
+    return hits
+
+
+class VisiblePage(Page):
+    """Page text excluding script and style, so asset hashes are not treated as SHAs."""
+
+    def __init__(self, path):
+        self._skip = 0
+        self.visible = []
+        super().__init__(path)
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag in ("script", "style"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        super().handle_data(data)
+        if not self._skip:
+            self.visible.append(data)
+
+
 def test_all_local_pages_assets_and_fragments():
     pages = {p.resolve(): Page(p) for p in SITE.rglob("*.html")}
     assert len(pages) >= 9
@@ -142,6 +185,38 @@ def test_published_paths_and_heading_bookmarks_survive():
     for name, anchors in inventory["pages"].items():
         page = Page(SITE / name)
         assert set(anchors) <= page.ids, (name, set(anchors) - page.ids)
+
+
+def test_live_pages_do_not_show_commit_shas_as_visible_text():
+    """Commit SHAs may stay in hrefs and metadata, not in visible site text (#200).
+
+    The Version and source page is exempt: recording the build is its purpose.
+    Short prefixes of the 2026-10-27 guide commit are also forbidden. The
+    pre-existing development identity line (Docs: development · <12-char sha>
+    of the current build) is out of scope for this test.
+    """
+    october = "fa1a4e708f3d1330667967fe420adcdf18cbb8ef"
+    found = {}
+    shorts = {}
+    for path in SITE.glob("*.html"):
+        if path.name in {"404.html", "provenance.html"}:
+            continue
+        page = VisiblePage(path)
+        text = "".join(page.visible)
+        shas = COMMIT_SHA.findall(text)
+        if shas:
+            found[path.name] = shas
+        prefixes = visible_commit_prefixes(text, october)
+        if prefixes:
+            shorts[path.name] = prefixes
+    assert not found, found
+    assert not shorts, shorts
+    verification = VisiblePage(SITE / "verification.html")
+    pages = VisiblePage(SITE / "pages.html")
+    assert any(october in link for link in verification.links)
+    assert any(october in link for link in pages.links)
+    assert "v1.6.1" in "".join(verification.visible)
+    assert "v1.6.1" in "".join(pages.visible)
 
 
 def test_common_navigation_and_exact_docs_identity_on_every_page():
