@@ -79,6 +79,7 @@ def _make_run_folder(
     reproducibility: dict | None = None,
     evaluator_results: list[dict] | None = None,
     integrity_results: dict | None = None,
+    advisory_results: dict | None = None,
     evidence_files: dict[str, bytes] | None = None,
     html_override: str | None = None,
     thresholds_bytes: bytes | None = None,
@@ -116,8 +117,13 @@ def _make_run_folder(
         results = [{"id": "trial-01", "evaluator_results": evaluator_results}]
 
     source_bundle: dict = {"results": results}
+    assessment: dict = {}
     if integrity_results is not None:
-        source_bundle["assessment"] = {"integrity_results": integrity_results}
+        assessment["integrity_results"] = integrity_results
+    if advisory_results is not None:
+        assessment["advisory_results"] = advisory_results
+    if assessment:
+        source_bundle["assessment"] = assessment
 
     robot_slug = repository.rsplit("/", 1)[-1].removeprefix("livingproof-").lower()
     summary: dict = {

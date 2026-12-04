@@ -26,6 +26,7 @@ from .common import (
     listing_path,
     site_path,
 )
+from .details import advisory_documents, advisory_results_store
 
 ASSETS_DIR = Path(__file__).resolve().with_name("assets")
 DOCS_HOME_URL = "https://docs.livingprooflabs.com/"
@@ -174,6 +175,7 @@ def _evaluator_documents(report: object) -> list[dict]:
                     docs.append(item)
                 elif isinstance(item, list):
                     docs.extend(d for d in item if isinstance(d, dict))
+        docs.extend(advisory_documents(advisory_results_store(report)))
     summaries = report.get("summaries")
     if isinstance(summaries, list):
         for summary in summaries:
@@ -507,19 +509,6 @@ def _variant_subtitle(record: dict, variant: str) -> str:
     return f"{config} · {sim}" if sim else config
 
 
-def _hides_findings(record: dict) -> bool:
-    """Whether the stored run grades say to hide the evaluators' chips and findings.
-
-    This is the old chip and finding shortcut, kept only so this change shows no outcome of its
-    own. It is not shown anywhere and #255 removes it.
-    """
-    outcomes = record.get("outcome") or []
-    grades = [o.get("grade", "") for o in outcomes if isinstance(o, dict)]
-    if "FAIL" in grades or "INSUFFICIENT_EVIDENCE" in grades:
-        return False
-    return "PASS" in grades or (bool(grades) and all(g == "UNSUPPORTED" for g in grades))
-
-
 def _utc_time_text(created: str) -> str:
     created_dt = _stamp(created)
     return f"{created_dt.day} {created_dt.strftime('%b %Y, %H:%M')} UTC"
@@ -600,10 +589,10 @@ def _integrity_chip(
 def _chips_html(
     record: dict, prefix: str, *, linked: bool = True, extra: str = "", report: object = None
 ) -> str:
-    hidden = _hides_findings(record)
     evaluators = record.get("failing_evaluators") or []
     items = []
-    if not hidden and isinstance(evaluators, list):
+    seen_ids: set[str] = set()
+    if isinstance(evaluators, list):
         for ev in evaluators:
             if not isinstance(ev, dict):
                 continue
@@ -611,6 +600,9 @@ def _chips_html(
             href = _stored_text(ev.get("href"))
             if title is None or href is None:
                 continue
+            ev_id = _stored_text(ev.get("id"))
+            if ev_id is not None:
+                seen_ids.add(ev_id)
             if ev.get("not_graded") is True:
                 items.append(
                     _integrity_chip(
@@ -632,7 +624,7 @@ def _chips_html(
             else:
                 items.append(f'<span class="chip">{html.escape(title)}</span>')
     markers = record.get("integrity_status") or []
-    if hidden and isinstance(markers, list):
+    if isinstance(markers, list):
         for marker in markers:
             if not isinstance(marker, dict):
                 continue
@@ -640,8 +632,10 @@ def _chips_html(
             status = marker.get("status")
             if title is None or status not in MARKED_INTEGRITY_STATUSES:
                 continue
-            if _stored_text(marker.get("id")) is None:
+            marker_id = _stored_text(marker.get("id"))
+            if marker_id is None or marker_id in seen_ids:
                 continue
+            seen_ids.add(marker_id)
             items.append(
                 _integrity_chip(
                     title,
@@ -693,8 +687,6 @@ def _spec_chip_html(change: str | None) -> str:
 
 
 def _finding_html(record: dict) -> str:
-    if _hides_findings(record):
-        return ""
     for ev in record.get("failing_evaluators") or []:
         if isinstance(ev, dict):
             summary = _stored_text(ev.get("summary"))
