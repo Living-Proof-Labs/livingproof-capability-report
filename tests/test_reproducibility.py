@@ -330,11 +330,9 @@ def test_disagreeing_repeats_never_say_no_trial_failed_and_quote_the_stored_find
     block = report["summaries"][0]["reproducibility"]
     detail = block["finding"]["detail"]
     assert block["identical"] is False and "statement" not in block
-    html, markdown, table = _actual_lines(report)
-    expected = f"The repeats disagreed. {detail}"
-    assert html == []
-    assert markdown == [expected]
-    assert table == [expected]
+    # No Actual line of the reporter's own in any format (#233); the stored finding stays.
+    assert _actual_lines(report) == ([], [], [])
+    assert detail in render(report, "markdown") and detail in render(report, "table")
     for text in (render(report, "html"), render(report, "markdown"), render(report, "table")):
         assert "No trial failed" not in text
         assert RATE.search(text) is None
@@ -349,42 +347,21 @@ def test_the_terminal_run_line_carries_the_stored_finding_when_repeats_disagree(
         assert run == f"Run unitree-g1/stock: overall {grade}. {detail}", name
 
 
-def test_a_robot_fail_with_disagreeing_repeats_keeps_its_failures_and_says_they_disagreed():
+def test_a_robot_fail_with_disagreeing_repeats_keeps_the_stored_finding_without_actual_lines():
     report = _report("robot-fail")
     detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
-    html, markdown, table = _actual_lines(report)
-    assert html == []
-    assert (
-        markdown
-        == table
-        == [
-            f"1 failures; primary failure: lateral limit exceeded in 1 (trial 2). "
-            f"The repeats disagreed. {detail}"
-        ]
-    )
+    assert _actual_lines(report) == ([], [], [])
+    for fmt in ("markdown", "table"):
+        text = render(report, fmt)
+        assert detail in text, fmt
+        assert "primary failure" not in text and "The repeats disagreed." not in text, fmt
 
 
-def test_agreeing_single_seeded_and_no_key_actual_lines_are_unchanged():
+def test_agreeing_single_seeded_and_no_key_runs_have_no_actual_lines():
     no_key = report_from_bundle(load_bundle(HALLWAY / "manifest.json"))
-    assert _actual_lines(_report("identical")) == (
-        [],
-        ["No trial failed."],
-        ["No trial failed."],
-    )
-    single = "No trial failed: 1 success, 100%."
-    assert _actual_lines(_report("single")) == ([], [single], [single])
-    seeded = "1 failure, 33%; primary failure: lateral limit exceeded in 1 (seed 5)."
-    assert _actual_lines(_report("seeded")) == (
-        [],
-        [seeded],
-        [seeded],
-    )
-    key = "2 failures, 67%; primary failure: lateral limit exceeded in 2 (trials 2, 3)."
-    assert _actual_lines(no_key) == (
-        [],
-        [key],
-        [key],
-    )
+    for name in ("identical", "single", "seeded"):
+        assert _actual_lines(_report(name)) == ([], [], []), name
+    assert _actual_lines(no_key) == ([], [], [])
     runs = {
         name: next(line for line in render(report, "table").splitlines() if line.startswith("Run "))
         for name, report in (

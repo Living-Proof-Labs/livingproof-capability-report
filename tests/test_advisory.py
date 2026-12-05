@@ -27,9 +27,9 @@ EXAMPLE = HERE.parent / "examples/bundle"
 SCENARIO = json.loads((HERE / "fixtures/integrity/scenario.json").read_text(encoding="utf-8"))
 INTEGRITY = json.loads((HERE / "fixtures/integrity/success.json").read_text(encoding="utf-8"))
 TABLE_SHA256 = {
-    "g1": "63d1fe1a044e8881f6db802dd471f84f61558e11b44a696502757e839185f24a",
-    "go1": "3169528e4ac00e8ad35398cb313762e1c1471f8300d21c6c770554f74e4a9100",
-    "t1": "641e8b33988bf52274b51f0f2f55f1c74c2c943ac922e2f626c825045f45b745",
+    "g1": "593da048c59da32a9c58812f300889051ab76b9bd3de7361dcb8973148af89e3",
+    "go1": "9303fc8106634e527f3822da1244bc47d2344080d25d6bb3a87261a740729f3e",
+    "t1": "384813c394914ef3588ede80da125aaaaea82e8ee300a5e8cf9280132c888e4d",
 }
 VENDORED = {
     "result.json": "b1d66c7c005d471972857c9716377d9303245b1a7ff3394ba2758d509898c3e5",
@@ -38,8 +38,8 @@ VENDORED = {
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
     "html": "62d4c20b91d698074155251ba0dbc393d45ecf523aa4f82cbf9a40aaf23f9ef8",
-    "markdown": "9c8d47bdead72047049cf0f056fb9be97aeeac08c439c741d5e670d8d9286b3a",
-    "table": "307d99d68c2f5bb703fd06b36a5482365cde2849cc03ff7b3da594b8084b8d46",
+    "markdown": "476c6bcfb232bfd3b71ddc94cf9ddeaa3df3e1938c2234696fd6083f016f6b39",
+    "table": "2c51dbaf92acfa4cc7669749168b3e34a994ac66ac49e299cd7bba2b0436ed8b",
 }
 CHECK_PATH = "M3.2 8.2 6.1 11.1 12.8 4.4"
 BATTERY_COMMIT = "a" * 40
