@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0", "livingproof-common>=1.0.79"]
+requires = ["hatchling>=1.33.0", "hatch-vcs>=0.5.0", "livingproof-common>=1.0.79"]
 build-backend = "hatchling.build"
 
 [project]
@@ -11,9 +11,9 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = [
     "livingproof-common>=1.0.79",
-    "click==8.5.1",
-    "jsonschema==4.26.0",
-    "defusedxml==0.7.1",
+    "click>=8.5.1",
+    "jsonschema>=4.26.0",
+    "defusedxml>=0.7.1",
 ]
 
 [project.scripts]
@@ -32,7 +32,7 @@ local_scheme = "no-local-version"
 path = "hatch_build.py"
 
 [dependency-groups]
-dev = ["pytest==8.4.2", "ruff==0.14.2", "build==1.6.1", "zensical==0.0.73", "mkdocs-click==0.9.0", "playwright==1.56.0", "livingproof-evaluator==1.17.4; python_version >= '3.12'"]
+dev = ["pytest>=8.4.2", "ruff>=0.14.2", "build>=1.6.1", "zensical>=0.0.73", "mkdocs-click>=0.9.0", "playwright>=1.56.0", "livingproof-evaluator>=1.17.4; python_version >= '3.12'"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

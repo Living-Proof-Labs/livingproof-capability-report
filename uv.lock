@@ -213,21 +213,21 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = "==8.5.1" },
-    { name = "defusedxml", specifier = "==0.7.1" },
-    { name = "jsonschema", specifier = "==4.26.0" },
+    { name = "click", specifier = ">=8.5.1" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "livingproof-common", specifier = ">=1.0.79" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "build", specifier = "==1.6.1" },
-    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'", specifier = "==1.17.4" },
-    { name = "mkdocs-click", specifier = "==0.9.0" },
-    { name = "playwright", specifier = "==1.56.0" },
-    { name = "pytest", specifier = "==8.4.2" },
-    { name = "ruff", specifier = "==0.14.2" },
-    { name = "zensical", specifier = "==0.0.73" },
+    { name = "build", specifier = ">=1.6.1" },
+    { name = "livingproof-evaluator", marker = "python_full_version >= '3.12'", specifier = ">=1.17.4" },
+    { name = "mkdocs-click", specifier = ">=0.9.0" },
+    { name = "playwright", specifier = ">=1.56.0" },
+    { name = "pytest", specifier = ">=8.4.2" },
+    { name = "ruff", specifier = ">=0.14.2" },
+    { name = "zensical", specifier = ">=0.0.73" },
 ]
 
 [[package]]
