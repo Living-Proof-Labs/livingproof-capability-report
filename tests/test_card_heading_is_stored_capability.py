@@ -26,8 +26,8 @@ def test_rendered_card_heading_is_the_stored_capability():
     assert RUN_TITLE.findall(card) == [CAPABILITY]
 
 
-def test_both_heroes_head_with_the_stored_capability():
+def test_the_hero_heads_with_the_stored_capability():
     stored = {"source_bundle": {"description": {"mission": {"title": MISSION}}}}
     summary = {"capability": CAPABILITY, "k": 1, "n": 2, "grade": "FAIL"}
-    for hero in (evaluators._hero, evaluators._compared_hero):
+    for hero in (evaluators._hero,):
         assert RUN_TITLE.findall(hero(stored, summary)) == [CAPABILITY], hero.__name__

@@ -113,8 +113,8 @@ def test_a_failed_integrity_result_is_shown_and_does_not_change_the_grade():
     assert "Planned trial trial-01 has no trial evidence." in front
     assert "Needs attention" in front
     # The stored capability grade is unchanged; integrity stays a test-system status.
-    assert "Stored overall status: PASS" in front
-    assert "Stored overall status: INCONCLUSIVE" not in front
+    # The run card writes no stored status of its own (#226).
+    assert "Stored overall status" not in front
     assert report["summaries"][0]["grade"] == "PASS"
 
 

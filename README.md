@@ -202,11 +202,12 @@ What changes for callers:
 
 A [demo reports site (demo data)](reports/index.html) is published with this manual and uses the same renderer and `site` assembly as a production reports section.
 
-`--format html` opens with a summary card: the stored success ring, the success
-count and percentage (for example "12 successes, 60%"), the
-mission title when the feature spec has one, and one mark per evaluator result.
-Finding rows appear only when a result's descriptor lists them. The ring is the
-stored rate. A finding that is not in the verdict tier does not change it. Opening
+`--format html` opens with a summary card: the run's stored capability title, the
+run time, and one mark per evaluator result. The card writes no outcome of its own:
+no success ring, rate, success count, stored status or outcome sentence, and it never
+calls a run failed that no evaluator reported (#226). The stored outcome is in the
+Summary after the card. Finding rows appear only when a result's descriptor lists
+them. Opening
 a mark shows only what that result declared: its descriptor (title, version,
 purpose, source, tier, and detail text). A card never holds the run record: the
 trials, evidence, pins and full report follow the summary card at run level, and
@@ -217,7 +218,7 @@ shown: a stock sentence can still say "20 runs" on a 3-trial assessment. The
 acceptance line is that required count as a percentage of `n`, for example
 "90% required". A result without a descriptor uses the fallback name and the
 letter disc and says so. Each mark shows its own declared state, so a mark can show
-a tick on a failed run; the overall run status says FAIL. A quiet non-advisory
+a tick on a failed run; the stored overall status in the Summary says FAIL. A quiet non-advisory
 mark says "No problems reported by this evaluator." in its panel and its
 accessible name. A run with no evaluator results gets no marks: the card says
 "No evaluation was stored for this run." The reporter makes up no placeholder mark.

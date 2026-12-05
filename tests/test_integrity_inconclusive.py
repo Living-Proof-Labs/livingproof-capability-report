@@ -65,8 +65,8 @@ def test_an_inconclusive_run_shows_the_label_and_copy_and_no_percentage():
     assert "is-speaking" not in front
     assert "chip-fail" not in front
     assert "%</p>" not in _panel(front)
-    # The stored capability grade is unchanged and is not shown as a failure.
-    assert "Stored overall status: PASS" in front
+    # The run card writes no outcome of its own (#226), and nothing shows a failure.
+    assert "Stored overall status" not in front
     assert "Needs attention" not in front
     assert "satisfied" not in front
 

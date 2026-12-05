@@ -27,10 +27,10 @@ def test_rendered_report_has_no_mission_title_heading():
     assert not [text for text in headings if MISSION in text], headings
 
 
-def test_neither_hero_reads_the_mission_title():
+def test_the_hero_does_not_read_the_mission_title():
     stored = {"source_bundle": {"description": {"mission": {"title": MISSION}}}}
     summary = {"capability": "walk-hallway", "k": 1, "n": 2, "grade": "FAIL"}
-    for hero in (evaluators._hero, evaluators._compared_hero):
+    for hero in (evaluators._hero,):
         html = hero(stored, summary)
         assert MISSION not in html, hero.__name__
         assert not [text for text in _headings(html) if MISSION in text], hero.__name__

@@ -20,8 +20,10 @@ bundles carry robot-capability-specs ``description.json`` at d677bd9
 
 import json
 import re
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
+
+import pytest
 
 from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.core import load_bundle, render
@@ -53,8 +55,18 @@ def _visible(page):
 
 
 def _face(page):
-    """The summary card. Its bundles have no evaluator results, so it has no cards (#207)."""
+    """The summary card. Its bundles have no evaluator results, so it has no cards (#207).
+
+    It shows the stored capability and the run time only: no outcome of the reporter's
+    own (#226). The stored statement and finding stay in the run record and Markdown.
+    """
     return page[: page.index("</article>")]
+
+
+def _card(page):
+    """The run summary card itself, without the page banner."""
+    start = page.index("<article class='summary-card'")
+    return page[start : page.index("</article>", start)]
 
 
 def _details(page):
@@ -82,9 +94,10 @@ def test_identical_repeats_show_the_statement_and_no_rate():
     page = render(report, "html")
     face, details, visible = _face(page), _details(page), _visible(page)
     markdown = render(report, "markdown")
-    for where in (face, details, markdown):
+    for where in (details, markdown):
         assert statement in where
-    assert "Stored overall status: PASS" in face
+    assert statement not in _card(page)
+    assert "Stored overall status" not in face
     assert "<p class='assessment-failure'" not in face
     assert "<section class='verdict'" not in page
     assert f"<dd>{statement}</dd>" in details
@@ -106,9 +119,10 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     assert "statement" not in block and block["finding"]["kind"] == "test-system"
     page = render(report, "html")
     face, visible = _face(page), _visible(page)
-    callout = f"<p class='assessment-failure'>Overall INSUFFICIENT_EVIDENCE. {detail}</p>"
-    assert callout in face
-    assert face.index(callout) < face.index('<p class="no-evaluation"')
+    # The reporter writes no outcome line in the card (#226); the stored finding is in
+    # the Summary's Observed row, the lossless report and the Markdown.
+    assert "<p class='assessment-failure'" not in face and detail not in face
+    assert "INSUFFICIENT_EVIDENCE" not in _card(page)
     assert DISCLOSURE not in page
     for row in block["differing"]:
         assert row["sha256"] not in page[: page.index(LOSSLESS)]
@@ -158,7 +172,8 @@ def test_a_seeded_run_keeps_k_of_n_as_a_percentage():
     page = render(report, "html")
     visible = _visible(page)
     assert "2 successes, 67%" in visible
-    assert "% success" in visible
+    # The rate is the stored record's, not a ring or phrase in the card (#226).
+    assert "% success" not in _card(page) and RING.search(_card(page)) is None
     shown = f"95% confidence range for the success rate: {_interval(summary['wilson95'])}"
     assert shown not in page
     assert "repeats agree" not in visible
@@ -189,7 +204,7 @@ def test_a_pause_run_uses_the_same_statement_and_names_no_scenario():
     assert report["summaries"][0]["capability"] == "pause"
     page = render(report, "html")
     visible = _visible(page)
-    assert statement in _face(page) and statement in _details(page)
+    assert statement in _details(page) and statement not in _card(page)
     assert "hallway" not in visible.lower()
     assert "hallway" not in render(report, "markdown").lower()
     for banned in (NOT_STORED, RANGE, "successes,", "% success"):
@@ -262,7 +277,8 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     assert [row["index"] for row in summary["reproducibility"]["differing"]] == [1, 2, 3]
     page = render(report, "html")
     face, visible = _face(page), _visible(page)
-    assert f"<p class='assessment-failure'>Overall FAIL. {detail}</p>" in face
+    assert "<p class='assessment-failure'" not in face and detail not in face
+    assert "FAIL" not in _card(page)
     for row in summary["reproducibility"]["differing"]:
         assert row["sha256"] not in face
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "repeats agree"):
@@ -274,6 +290,22 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     table = render(report, "table")
     assert "overall FAIL." in table
     assert NOT_STORED not in table and "successes," not in table
+
+
+@pytest.mark.parametrize("name", ["disagreeing", "robot-fail"])
+def test_a_stored_reproducibility_finding_stays_in_the_visible_summary(name):
+    """The verifier's stored finding is shown, word for word, outside the collapsed JSON.
+
+    It sits in the Summary's Observed row beside the stored outcome, not in the run
+    card, and the reporter adds no verdict words to it (#226).
+    """
+    report = _report(name)
+    detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
+    page = render(report, "html")
+    shown = page[: page.index(LOSSLESS)]
+    assert f"<dt>Observed</dt><dd>{escape(detail)}</dd>" in shown
+    assert detail in _visible(page)
+    assert detail not in _card(page)
 
 
 def _actual_lines(report):

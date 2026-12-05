@@ -18,10 +18,7 @@ from pathlib import Path
 
 from . import html_theme
 from .steps import (
-    compared_block,
     describe_success,
-    repeat_statement,
-    stored_finding_text,
     success_count,
 )
 from .svg_icon import acceptable_icon
@@ -656,45 +653,6 @@ def load_evidence_results(bundle, root):
     return found
 
 
-def _run_failed(summary):
-    grade = summary.get("grade")
-    if isinstance(grade, str) and grade and grade != "PASS":
-        return True
-    k, n = summary.get("k"), summary.get("n")
-    return type(k) is int and type(n) is int and n > 0 and k < n
-
-
-def assessment_failure_line(summary):
-    """One plain callout from the assessment when it failed and no finding was stored.
-
-    Successes and the percentage only. No fraction, and no reason the assessment
-    did not record. A compared run that failed calls out the stored finding text.
-    A pass, including identical repeats that agree, is not called out.
-    """
-    if not _run_failed(summary):
-        return ""
-    block = compared_block(summary)
-    if block is not None:
-        grade = summary.get("grade") if isinstance(summary.get("grade"), str) else ""
-        detail = stored_finding_text(block)
-        if grade and grade != "PASS" and detail:
-            return f"Overall {grade}. {detail}"
-        if detail:
-            return detail
-        if grade and grade != "PASS":
-            return f"Overall {grade}."
-        return ""
-    counted = success_count(summary.get("k"), summary.get("n"))
-    grade = summary.get("grade") if isinstance(summary.get("grade"), str) else ""
-    if counted and grade and grade != "PASS":
-        return f"{counted}; overall {grade}."
-    if counted:
-        return f"{counted}."
-    if grade and grade != "PASS":
-        return f"Overall {grade}."
-    return ""
-
-
 def _run_time_html(run_dt):
     if run_dt is None:
         return "<p class='run-time is-missing'>Time not recorded</p>"
@@ -706,45 +664,17 @@ def _run_time_html(run_dt):
     )
 
 
-def _compared_hero(report, summary, run_dt=None):
-    """The one outcome and the stored statement. No success ring and no rate."""
-    # The heading is the run's stored capability, never the scenario description's
-    # mission title: no evaluator declared that title (#250).
-    headline = _visible(summary.get("capability"))
-    statement = repeat_statement(summary)
-    grade = summary.get("grade") if isinstance(summary.get("grade"), str) else ""
-    title = f"<h2 class='run-title'>{esc(headline)}</h2>" if headline else ""
-    statement_html = f"<p class='pct'>{esc(statement)}</p>" if statement else ""
-    time_html = _run_time_html(run_dt)
-    status = f"<p class='stored-status'>Stored overall status: {esc(grade)}</p>" if grade else ""
-    return f"<div class='summary-hero'><div>{title}{statement_html}{time_html}{status}</div></div>"
-
-
 def _hero(report, summary, run_dt=None):
-    if compared_block(summary) is not None:
-        return _compared_hero(report, summary, run_dt)
+    """The run's stored capability title and its time.
+
+    No outcome: no ring, rate, success count, stored status or outcome sentence. No
+    evaluator declares them, so the reporter does not write them (#226).
+    """
     # The heading is the run's stored capability, never the scenario description's
     # mission title: no evaluator declared that title (#250).
     headline = _visible(summary.get("capability"))
-    shown = describe_success(summary.get("k"), summary.get("n"))
-    if shown is None:
-        phrase, face, complete, fill = "Success rate not stored", "", False, 0
-        count = ""
-    else:
-        phrase = shown["phrase"]
-        face, complete, fill = shown["face"], shown["complete"], shown["fill"]
-        counted = success_count(summary.get("k"), summary.get("n"))
-        count = f"<p class='count'>{esc(counted)}</p>" if counted else ""
-    time_html = _run_time_html(run_dt)
-    grade = summary.get("grade") if isinstance(summary.get("grade"), str) else ""
-    status = f"<p class='stored-status'>Stored overall status: {esc(grade)}</p>" if grade else ""
-    badge = html_theme.success_badge(face, phrase, esc, complete=complete, fill=fill, size=128)
     title = f"<h2 class='run-title'>{esc(headline)}</h2>" if headline else ""
-    return (
-        "<div class='summary-hero'>"
-        f"<div class='badge'>{badge}</div><div>"
-        f"{title}<p class='pct'>{esc(phrase)}</p>{count}{time_html}{status}</div></div>"
-    )
+    return f"<div class='summary-hero'><div>{title}{_run_time_html(run_dt)}</div></div>"
 
 
 def _icon_html(view):
@@ -1208,10 +1138,11 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
         if viewer_panels and view["identity"] in viewer_panels:
             view["trusted_viewer_html"] = viewer_panels[view["identity"]]
         views.append(view)
-    failed = any(_run_failed(summary) for summary in runs)
     if not views and not runs:
         return ""
-    quiet = not failed and not any(view["findings"] for view in views)
+    # Quiet means no evaluator reported a finding. The reporter does not call a run
+    # failed on its own (#226).
+    quiet = not any(view["findings"] for view in views)
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
     latest_run_dt = max(valid_run_times) if valid_run_times else None
@@ -1220,19 +1151,13 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
     heroes = "".join(
         _hero(report, summary, run_dt) for summary, run_dt in zip(runs, run_times, strict=True)
     )
-    failure = ""
-    if not any(view["findings"] for view in views):
-        lines = [assessment_failure_line(summary) for summary in runs]
-        failure = "".join(
-            f"<p class='assessment-failure'>{esc(line)}</p>" for line in lines if line
-        )
     # No evaluator results means no cards: the reporter makes up no placeholder (#207).
     marks = (
         render_marks(views, group="run-evaluators", quiet=quiet, anchors=True)
         if views
         else f'<p class="no-evaluation" role="status">{esc(NO_EVALUATION)}</p>'
     )
-    return f"<article class='summary-card'>{heroes}{failure}{marks}</article>"
+    return f"<article class='summary-card'>{heroes}{marks}</article>"
 
 
 def _collapsed(value):

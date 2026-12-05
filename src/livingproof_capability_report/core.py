@@ -486,7 +486,13 @@ def html_summary(report, bundle, escape):
             if v not in (None, "")
         )
 
-    from .steps import repeat_statement, required_percentage, success_count
+    from .steps import (
+        compared_block,
+        repeat_statement,
+        required_percentage,
+        stored_finding_text,
+        success_count,
+    )
 
     parts = []
     for s in report.get("summaries") or []:
@@ -494,8 +500,13 @@ def html_summary(report, bundle, escape):
             check_grade(s.get("grade"))
         spec = s.get("spec") if isinstance(s.get("spec"), dict) else {}
         statement = repeat_statement(s)
-        if statement:
-            observed = statement
+        # Repeats that disagreed show the verifier's stored finding, word for word,
+        # beside the stored outcome. The run card no longer carries it (#226).
+        block = compared_block(s)
+        finding = stored_finding_text(block) if block and block.get("identical") is False else ""
+        stored = [text for text in (statement, finding) if text]
+        if stored:
+            observed = "; ".join(stored)
         else:
             counted = success_count(s.get("k"), s.get("n"))
             observed = f"{counted}; overall {s['grade']}" if counted and s.get("grade") else counted
