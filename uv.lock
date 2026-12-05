@@ -216,7 +216,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.5.1" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "livingproof-common", specifier = ">=1.0.82" },
+    { name = "livingproof-common", specifier = ">=1.0.79" },
 ]
 
 [package.metadata.requires-dev]
