@@ -66,8 +66,10 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
 
     inconclusive = _visible(pages["18100001"])
     assert "Mock trust check" in inconclusive
-    assert "Not graded" in inconclusive
-    assert "INCONCLUSIVE" in inconclusive
+    # The card shows only declared content: no reporter-built status or not-graded line (#228).
+    assert "Not graded" not in inconclusive
+    assert "Status: INCONCLUSIVE" not in inconclusive
+    assert "aria-label='Mock trust check, not graded'" in pages["18100001"]
 
     late = _visible(pages["18100002"])
     assert "after the run" in late
