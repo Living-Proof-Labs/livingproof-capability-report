@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Keep compatible metadata and exact locked release staging in agreement."""
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import runpy
 import sys
 import tomllib
 
+from packaging.requirements import Requirement
+from packaging.version import Version
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,21 +21,35 @@ def test_common_selection_and_runtime_contract():
     runtime, = [r for r in project['project']['dependencies'] if r.startswith('livingproof-common')]
     build, = [r for r in project['build-system']['requires'] if r.startswith('livingproof-common')]
     fetcher = runpy.run_path(str(ROOT / 'tools/fetch_common.py'))
-    assert runtime == build == f"livingproof-common>={fetcher['COMMON']['version']}"
+    assert runtime == build
+    # The floor is a minimum at or below the lock, not a copy of it (#372).
+    floor, = [Version(s.version) for s in Requirement(runtime).specifier if s.operator == '>=']
+    assert floor <= Version(fetcher['COMMON']['version'])
     assert 'livingproof-common' not in project.get('tool', {}).get('uv', {}).get('sources', {})
     config = json.loads((ROOT / 'renovate.json').read_text())
-    # Common's PyPI metadata has no GitHub source URL to match the internal schedule.
-    # Keep the exception specific to this manager and package; inherit repo rate limits.
-    assert config['packageRules'] == [{
-        'matchManagers': ['pep621'],
-        'matchDatasources': ['pypi'],
-        'matchPackageNames': ['livingproof-common'],
-        'rangeStrategy': 'bump',
-        'schedule': ['at any time'],
-    }]
+    # Renovate moves Common through uv.lock; no local rule bumps the floor (#372).
+    assert not [rule for rule in config.get('packageRules', [])
+                if 'livingproof-common' in rule.get('matchPackageNames', [])]
     assert fetcher['COMMON']['source'] == {'registry': 'https://pypi.org/simple'}
     assert fetcher['WHEEL']['url'].startswith('https://files.pythonhosted.org/')
     assert fetcher['BASE'].endswith(f"/v{fetcher['COMMON']['version']}/")
+
+
+def test_lock_only_common_bump_passes_the_release_gate():
+    spec = importlib.util.spec_from_file_location('common_release_gate', ROOT / 'tools/prepare_pypi.py')
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    project = tomllib.loads((ROOT / 'pyproject.toml').read_text())
+    lock = tomllib.loads((ROOT / 'uv.lock').read_text())
+    common, = [p for p in lock['package'] if p['name'] == 'livingproof-common']
+    locked = Version(common['version'])
+    # Renovate raises only the lock; the pyproject floor stays where it is.
+    common['version'] = f'{locked.major}.{locked.minor}.{locked.micro + 1}'
+    gate.check_common_requirements(project, lock)
+    # A floor above the lock is still refused.
+    common['version'] = '0.0.1'
+    with pytest.raises(gate.CheckError):
+        gate.check_common_requirements(project, lock)
 
 
 @pytest.fixture(params=[None, "9.9.9"])
