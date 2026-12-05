@@ -197,6 +197,13 @@ def test_hallway_reports_match_v3_7_0(name):
         golden_html.replace(REMOVED_LABEL, ""),
         flags=re.S,
     )
+    # v3.7.0's banner grade mark is not drawn: no evaluator declared it (#227).
+    expected_html = re.sub(
+        r"<div class='grades'>(?:<div class='grade'>\n.*?</svg>\n<div class='meta'>.*?</div>\n</div>)+</div>",
+        "",
+        expected_html,
+        flags=re.S,
+    )
     assert normalized_html == strip_style(expected_html)
     assert REMOVED_LABEL not in html
 

@@ -1320,65 +1320,6 @@ CHIP = {
 _CX, _CY, _R = 510.5, 505.75, 381.1
 
 
-def pass_rate(k, n):
-    """Integer percent of stored k/n, only for drawing the existing fraction."""
-    if k is None or n in (None, 0):
-        return None
-    try:
-        return max(0, min(100, int(round(100 * int(k) / int(n)))))
-    except (TypeError, ValueError):
-        return None
-
-
-def grade_badge(k, n, grade, escape):
-    """Inline grade mark for a stored k of n. No animation; 100% shows the check."""
-    pct = pass_rate(k, n)
-    if pct is None:
-        return ""
-    done = pct == 100
-    digits = "100" if done else f"{pct:02d}"
-    from .steps import success_count
-
-    label = success_count(k, n) or ""
-    if grade and label:
-        label = f"{label}; overall {grade}"
-    fill_op = "0" if pct == 0 else "1"
-    fill_off = 100 - pct
-    check_vis = "visible" if done else "hidden"
-    check_off = "0" if done else "100"
-    d0, d1 = ("", "") if done else (digits[0], digits[1])
-    pct_vis = "none" if done else "block"
-    chip = (
-        f"<span class='{CHIP.get(grade, 'chip chip-muted')}'>{escape(grade)}</span>"
-        if grade
-        else ""
-    )
-    return f"""<div class='grade'>
-<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' role='img' aria-label='{escape(label)}' width='104' height='104'>
-<title>{escape(label)}</title>
-<circle cx='{_CX}' cy='{_CY}' r='{_R}' fill='none' stroke='#0B4F4D' stroke-width='42'/>
-<circle cx='{_CX}' cy='{_CY}' r='{_R}' fill='none' stroke='#0E8785' stroke-width='42' stroke-linecap='round' pathLength='100' stroke-dasharray='100 100' stroke-dashoffset='{fill_off}' opacity='{fill_op}' transform='rotate(-90 {_CX} {_CY})'/>
-<path d='M 401 306 L 487.25 392.25 L 635 244.5' fill='none' stroke='#0E8785' stroke-width='47' stroke-linecap='round' stroke-linejoin='round' pathLength='100' stroke-dasharray='100 100' stroke-dashoffset='{check_off}' visibility='{check_vis}'/>
-<g fill='#FFFFFF' font-family='DM Sans, system-ui, sans-serif' font-weight='700' text-anchor='middle' style='display:{pct_vis}' aria-hidden='true'>
-<text x='386.66' y='366' font-size='172'>{d0}</text>
-<text x='510.50' y='366' font-size='172'>{d1}</text>
-<text x='634.34' y='366' font-size='134.16'>%</text>
-</g>
-<g fill='#FFFFFF' stroke='none'>
-<rect x='252' y='509' width='31' height='109' rx='15.5'/>
-<rect x='738' y='509' width='31' height='109' rx='15.5'/>
-</g>
-<rect x='305.625' y='428.25' width='408.75' height='273.25' rx='88.5' fill='none' stroke='#FFFFFF' stroke-width='33'/>
-<g fill='#FFFFFF' stroke='none'>
-<circle cx='427.2' cy='547.9' r='33.2'/>
-<circle cx='591.8' cy='547.9' r='33.2'/>
-<rect x='448' y='620' width='114' height='22' rx='11'/>
-</g>
-</svg>
-<div class='meta'><p class='caption'>{escape(success_count(k, n) or "")}</p>{chip}</div>
-</div>"""
-
-
 def _ring_number(value):
     text = f"{float(value):.4f}".rstrip("0").rstrip(".")
     return text if text not in ("", "-0") else "0"
@@ -1560,7 +1501,6 @@ def page(
     table,
     evidence,
     full,
-    header_badge,
     headers="",
     detail="",
     steps="",
@@ -1592,7 +1532,7 @@ def page(
         f"{label_markup}"
         f"<h1>{title}</h1>"
         f"<p class='lede'>{lede}</p>"
-        f"</div>{header_badge}</div>"
+        "</div></div>"
         "</div></header>"
         "<main class='wrap'>"
         + body_markup(
