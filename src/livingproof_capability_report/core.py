@@ -315,8 +315,6 @@ def render(
                 summary = f"{summary} {finding}" if summary else finding
             line = f"Run {s['system']['id']}:"
             details.append(f"{line} {summary}" if summary else line)
-            if sections.stored_run(report, s).get("failure_summary"):
-                details.append("  Actual: " + sections.actual(report, s))
         details += [
             "Policy: " + canonical(report["policy"]),
             "Grade revision: " + str(report.get("grade_revision", 1)),

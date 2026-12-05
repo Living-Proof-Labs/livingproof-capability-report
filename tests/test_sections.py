@@ -205,16 +205,17 @@ def test_each_new_field_can_be_missing_alone():
 def test_terminal_wording():
     text = render(report(bundle("g1")), "table")
     assert "Run unitree-g1/stock: 12 successes, 60%; overall FAIL. 90% required." in text
-    assert "  Actual: 8 failures, 40%; primary failure: lateral limit exceeded in 8" in text
+    assert "Actual" not in text  # No Actual line of the reporter's own (#233).
     assert "95% interval" not in text
     assert "12/20 PASS" not in text
 
 
 def test_markdown_header_is_above_the_table():
     md = render(report(bundle("t1")), "markdown")
-    assert md.index("**Expected:**") < md.index("| Robot · configuration |")
-    assert md.index("**Actual · booster-t1 · stock:** 20 failures, 100%") < md.index("|---|")
-    assert "- 20× lateral limit exceeded (primary) — seeds 1, 2," in md
+    verdict = "booster-t1 · stock does not pass walk-hallway: 0 successes, 0%; overall FAIL."
+    assert md.index(verdict) < md.index("| Robot · configuration |")
+    # No Expected, Actual or "why" bullets of the reporter's own (#233).
+    assert "**Expected:**" not in md and "**Actual" not in md and "Why runs failed" not in md
     assert "visual only (no collision)" in md
 
 
@@ -274,5 +275,5 @@ def test_text_summaries_never_say_k_of_n_or_quote_the_interval(tmp_path):
     clear["source_bundle_sha256"] = digest(clear["source_bundle"])
     for fmt in ("markdown", "table"):
         text = render(clear, fmt)
-        assert "No trial failed: 12 successes, 60%." in text
+        assert "No trial failed" not in text  # The Actual line went (#233).
         assert _OF_N.search(text) is None

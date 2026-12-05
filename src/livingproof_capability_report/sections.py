@@ -10,14 +10,8 @@ it, rather than being recomputed.
 
 import html
 
-from . import legacy_evidence
 from . import narrative
 from .links import html_links
-from .steps import (
-    disagreement_text,
-    failure_count,
-    success_count,
-)
 
 PASS, FAIL = narrative.PASS, narrative.FAIL
 
@@ -57,61 +51,6 @@ def _seed(result, decision):
             if isinstance(f, dict) and f.get("seed") is not None:
                 return f["seed"]
     return seed
-
-
-def why_lines(report, summary):
-    """Markdown bullets from the stored failure_summary and worst values, or None."""
-    run = stored_run(report, summary)
-    fs = _dict(run.get("failure_summary"))
-    if not fs:
-        return None
-    worst = {w.get("check"): w for w in _list(run.get("worst")) if isinstance(w, dict)}
-    ids = summary.get("result_ids") or []
-    one = narrative.repeat_name(report=report, result_ids=ids)
-    many = narrative.repeat_name(report=report, result_ids=ids, plural=True)
-    lines = []
-    for b in _list(fs.get("by_primary")):
-        if not isinstance(b, dict):
-            continue
-        w = worst.get(b.get("check"), {})
-        tail = ""
-        if w.get("observed") is not None:
-            tail = f" — worst {num(w['observed'])} {w.get('unit', '')} ({one} {w.get('seed')})"
-        seeds = ", ".join(str(x) for x in _list(b.get("seeds")))
-        lines.append(
-            f"- {b.get('count')}× {legacy_evidence.what(b.get('check')) or b.get('check')} "
-            f"(primary) — {many} {seeds}{tail}"
-        )
-    return lines
-
-
-def actual(report, summary):
-    fs = _dict(stored_run(report, summary).get("failure_summary"))
-    if not fs:
-        return narrative._verdict(summary)
-    failed = fs.get("failed_trials")
-    if not failed:
-        counted = success_count(summary.get("k"), summary.get("n"))
-        disagreed = disagreement_text(summary)
-        if disagreed:
-            return disagreed
-        return f"No trial failed: {counted}." if counted else "No trial failed."
-    ids = summary.get("result_ids") or []
-    parts = []
-    for b in _list(fs.get("by_primary")):
-        if not isinstance(b, dict):
-            continue
-        listed = _list(b.get("seeds"))
-        name = narrative.repeat_name(report=report, result_ids=ids, plural=len(listed) != 1)
-        parts.append(
-            f"{legacy_evidence.what(b['check']) or b['check']} in {b['count']} "
-            f"({name} {', '.join(str(s) for s in listed)})"
-        )
-    text = failure_count(failed, summary.get("n")) or f"{failed} failures"
-    if parts:
-        text += "; primary failure: " + "; ".join(parts)
-    disagreed = disagreement_text(summary)
-    return f"{text}. {disagreed}" if disagreed else text + "."
 
 
 def failures(report, summary):

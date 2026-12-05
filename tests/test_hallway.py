@@ -55,13 +55,8 @@ def test_markdown_follows_arts_layout(tmp_path):
         "unitree-g1 · stock does not pass walk-hallway: "
         "12 successes, 60%; overall FAIL. 90% required." in md
     )  # 4
-    # 5: each failing seed once, under its first failure. Seed 7 touched the wall at 4.50 s
-    # before crossing the lateral limit at 10.26 s, so it counts as a wall contact.
-    assert "- 3× lateral limit exceeded — worst: 0.62 > 0.49 m at 10.26 s (seed 18)" in md
-    assert "- 3× touched a wall — worst: touched left wall at 4.50 s (seed 12)" in md
-    assert "- 1× exit not reached in time — worst: not reached by 27.00 s (seed 15)" in md
-    assert "- 1× other first failures; see the per-seed details" in md  # the fall, beyond 3 bullets
-    assert md.index("Why runs failed") < md.index("<details>")
+    # 5: no "Why runs failed" bullets of the reporter's own: no evaluator declares them (#233).
+    assert "Why runs failed" not in md and "worst:" not in md
     assert "| 7 | touched left wall at 4.50 s |" in md  # 6: wall contacts, no observed/limit
     assert "![" not in md  # 7: no stored assets, no thumbnails
     assert "Full report" not in md  # 8: no links given, no links row
@@ -83,8 +78,10 @@ def test_markdown_close_call_keeps_minimal_extra_digit():
         "t": 9.2,
         "seed": 17,
     }
-    assert narrative._describe(f) == "0.492 > 0.490 m at 9.20 s (seed 17)"
-    assert narrative._describe(dict(f, observed=0.62)) == "0.62 > 0.49 m at 9.20 s (seed 17)"
+    # The per-seed table keeps the close-call digit (the "why" bullets went in #233).
+    assert narrative._fmt(f["observed"], f["limit"]) == "0.492"
+    assert narrative._fmt(f["limit"], f["observed"]) == "0.490"
+    assert narrative._fmt(0.62, f["limit"]) == "0.62"
 
 
 def test_markdown_thumbnails_links_and_prototype_line(tmp_path):

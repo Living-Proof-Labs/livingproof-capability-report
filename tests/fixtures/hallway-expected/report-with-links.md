@@ -7,12 +7,6 @@ unitree-g1 · stock does not pass walk-hallway: 12 successes, 60%; overall FAIL.
 |---|---|---|---|
 | unitree-g1 · stock 1.1.0 | **❌ FAIL** | 12 successes, 60% | 90% required |
 
-**Why runs failed · unitree-g1 · stock**
-- 3× lateral limit exceeded — worst: 0.62 > 0.49 m at 10.26 s (seed 18)
-- 3× touched a wall — worst: touched left wall at 4.50 s (seed 12)
-- 1× exit not reached in time — worst: not reached by 27.00 s (seed 15)
-- 1× other first failures; see the per-seed details
-
 **Evidence:** [CI run](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7) · [evidence](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7/artifacts/1) · [MCAP, all trials](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7/artifacts/2)
 - ▶️ seed 4 (fail): [video](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7/artifacts/5)
 - ▶️ seed 1 (pass): [video](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7/artifacts/3) · [MCAP](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/actions/runs/7/artifacts/4)
