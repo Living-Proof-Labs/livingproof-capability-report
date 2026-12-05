@@ -7,12 +7,6 @@ unitree-g1 · stock does not pass walk-hallway: 12 successes, 60%; overall FAIL.
 |---|---|---|---|
 | unitree-g1 · stock 1.1.0 | **❌ FAIL** | 12 successes, 60% | 90% required |
 
-**Why runs failed · unitree-g1 · stock**
-- 3× lateral limit exceeded — worst: 0.62 > 0.49 m at 10.26 s (seed 18)
-- 3× touched a wall — worst: touched left wall at 4.50 s (seed 12)
-- 1× exit not reached in time — worst: not reached by 27.00 s (seed 15)
-- 1× other first failures; see the per-seed details
-
 <details><summary>Per-seed failures · unitree-g1 · stock</summary>
 
 **hallway-exit-reached**

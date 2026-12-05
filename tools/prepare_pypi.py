@@ -35,8 +35,9 @@ def check_common_requirements(project, lock, wheel_requirements=None):
             raise CheckError('Expected one Common registry requirement in build and runtime metadata')
         requirement = matches[0]
         floors = [Version(s.version) for s in requirement.specifier if s.operator in ('>=', '~=')]
+        # A floor at or below the lock passes: Renovate moves Common through uv.lock (#372).
         if (requirement.url or requirement.marker or requirement.extras or not floors
-                or max(floors) < supported or supported not in requirement.specifier
+                or supported not in requirement.specifier
                 or any(s.operator in ('==', '===') for s in requirement.specifier)):
             raise CheckError('Common needs a compatible registry minimum supported by uv.lock')
 

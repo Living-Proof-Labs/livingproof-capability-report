@@ -419,8 +419,8 @@ current Common minimum; it does not claim compatibility with that historical pai
 
 Version policy is supplied by livingproof-common. Runtime and isolated build
 metadata declare the tested compatible minimum rather than an exact runtime pin.
-Renovate's Common-only `pep621` rule bumps this floor; `uv.lock` records the exact
-selected public PyPI wheel and SHA-256 for development and release staging.
+Renovate moves Common through `uv.lock` and leaves this floor alone; `uv.lock` records
+the exact selected public PyPI wheel and SHA-256 for development and release staging.
 
 A normal isolated pip source install resolves the declared build requirements
 from PyPI independently of `uv.lock`; it does not promise the locked build
@@ -577,8 +577,8 @@ stored fields.
 
 writes a PR-comment summary in Art's layout. It starts with a stable
 `<!-- livingproof-verification -->` marker so CI can update one comment in place. Then it gives
-a header (scenario, the plan's trial count, speed, pass bar, lock sha), a grade table, a plain verdict and
-"Why runs failed" bullets (each seed counted once, under its first failure). When the
+a header (scenario, the plan's trial count, speed, pass bar, lock sha), a plain verdict and a
+grade table, with no Expected, Actual or "Why runs failed" lines of the reporter's own. When the
 result's provenance says the repeats were compared, that count is labelled as repeats
 rather than `N=`, and the verdict and Passed cell are the stored agreement statement
 instead of a success rate. Per-seed tables

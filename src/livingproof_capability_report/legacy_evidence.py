@@ -59,23 +59,8 @@ def kind(check):
     return spec["kind"] if spec else None
 
 
-def what(check):
-    spec = _spec(check)
-    return spec["what"] if spec else None
-
-
 def is_contact(check):
     return kind(check) == "wall"
-
-
-def is_fall(check):
-    return kind(check) == "fall"
-
-
-def position(check):
-    """Frozen check order. A check this reader does not know sorts after those."""
-    names = order()
-    return names.index(check) if check in _BY_ID else len(names)
 
 
 def _dict(value):

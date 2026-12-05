@@ -39,10 +39,6 @@ TIER_LABEL = {
     "observation": "Observation",
 }
 GRADED_STATUSES = frozenset({"COMPLETED", "ERROR"})
-NOT_GRADED = {
-    "INCONCLUSIVE": "Not graded: no integrity check applied to this run.",
-}
-NOT_GRADED_UNKNOWN = "Not graded: this report version doesn't recognise this status yet."
 ADVISORY_NOT_GRADED = "Advisory observations only; does not change the grade."
 RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/1\.\d+\.\d+$")
 NO_DESCRIPTOR = "No evaluator descriptor was stored."
@@ -323,17 +319,6 @@ def _percentage(value):
     return None
 
 
-def not_graded_note(status):
-    """Card copy for a run status that was not graded, else ''.
-
-    INCONCLUSIVE (result format 1.2.0) means no check applied. A 1.x minor may
-    add run statuses, and one this report does not know is not graded either.
-    """
-    if not status or status in GRADED_STATUSES:
-        return ""
-    return NOT_GRADED.get(status, NOT_GRADED_UNKNOWN)
-
-
 def _apply_integrity(view, document):
     """Surface stored run-level integrity status, percentage and scope when present."""
     integrity = document.get("integrity")
@@ -343,7 +328,10 @@ def _apply_integrity(view, document):
     status = _visible(run.get("test_system_status"))
     if status:
         view["status"] = status
-        view["not_graded"] = not_graded_note(status)
+        # INCONCLUSIVE (result format 1.2.0) means no check applied. A 1.x minor may add
+        # run statuses, and one this report does not know is not graded either. This sets
+        # the card's neutral state only; the reporter writes no copy of its own (#228).
+        view["ungraded"] = status not in GRADED_STATUSES
         view["integrity_error"] = status == "ERROR"
     percentage = _percentage(run.get("percentage"))
     if percentage is not None:
@@ -720,7 +708,7 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
         klass = f"eval-mark {state} is-graded"
     else:
         # A not-graded run is neither a pass nor a failure: the neutral face has no check pip.
-        ungraded = bool(view.get("not_graded")) and not speaking
+        ungraded = _is_not_graded(view) and not speaking
         # An ERROR integrity status is a failing mark, never the passing tick (#106).
         errored = bool(view.get("integrity_error")) and not speaking
         # An advisory card is never a pass: quiet views otherwise receive _CHECK.
@@ -737,7 +725,7 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
     accessible = view["accessible_name"]
     if _no_problems(view):
         accessible = f"{view['title']}, no problems reported by this evaluator"
-    elif view.get("not_graded") and not speaking:
+    elif _is_not_graded(view) and not speaking:
         accessible = f"{view['title']}, not graded"
     elif view.get("integrity_error") and not speaking:
         accessible = f"{view['title']}: error"
@@ -858,13 +846,9 @@ def _checklist(view):
 
 def _panel(view, *, show_time=True):
     bits = [f"<h4>{esc(view['title'])}</h4>"]
-    if view.get("status") and view["status"] not in GRADED_STATUSES:
-        bits.append(f"<p class='meta'>Status: {esc(view['status'])}</p>")
     if view.get("not_graded"):
-        # Neutral: the muted .meta style the status line uses, not a failing chip.
+        # Neutral: the muted .meta style, not a failing chip.
         bits.append(f"<p class='meta not-graded'>{esc(view['not_graded'])}</p>")
-    if view.get("scope"):
-        bits.append(f"<p class='meta'>Scope: {esc(view['scope'])}</p>")
     if view["purpose"]:
         bits.append(f"<p class='purpose'>{esc(view['purpose'])}</p>")
     if view.get("summary"):
@@ -892,9 +876,14 @@ def _no_problems(view):
     return not (
         view["findings"]
         or view.get("advisory")
-        or view.get("not_graded")
+        or _is_not_graded(view)
         or view.get("integrity_error")
     )
+
+
+def _is_not_graded(view):
+    """An advisory card, or a run status that was not graded (INCONCLUSIVE or unknown)."""
+    return bool(view.get("not_graded") or view.get("ungraded"))
 
 
 def _loose_panel(view, *, show_time=True):
@@ -977,9 +966,7 @@ def _finding_meta(finding):
 def _callouts(views, *, quiet):
     rows = order_findings(views)
     if not rows:
-        if quiet and not any(
-            view.get("not_graded") or view.get("integrity_error") for view in views
-        ):
+        if quiet and not any(_is_not_graded(view) or view.get("integrity_error") for view in views):
             return f"<p class='callout-ok'>{esc(all_quiet_line(len(views)))}</p>"
         return ""
     speakers = [view for view in views if view["findings"]]

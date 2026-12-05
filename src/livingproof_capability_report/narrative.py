@@ -81,51 +81,6 @@ def repeat_name(result=None, *, report=None, result_ids=(), plural=False, capita
     return word
 
 
-def _worse(a, b):
-    """The worse of two failures of one check."""
-    if legacy_evidence.is_fall(a["check"]):
-        return a if a["observed"] < b["observed"] else b
-    if a["observed"] is None or b["observed"] is None:
-        return a if a["observed"] is None else b
-    return a if a["observed"] > b["observed"] else b
-
-
-def _describe(f, result=None):
-    s = f" ({repeat_name(result)} {f['seed']})" if f["seed"] is not None else ""
-    if legacy_evidence.is_contact(f["check"]):
-        return f"touched {_wall(f.get('wall'))} at {_fmt(f['t'])} s{s}"
-    if f["observed"] is None:
-        return f"not reached by {_fmt(f['limit'])} s{s}"
-    op = "<" if legacy_evidence.is_fall(f["check"]) else ">"
-    obs, lim = _fmt(f["observed"], f["limit"]), _fmt(f["limit"], f["observed"])
-    at = f" at {_fmt(f['t'])} s" if f["unit"] != "s" else ""
-    return f"{obs} {op} {lim} {f['unit']}{at}{s}"
-
-
-def why_failed(run, limit=3, result=None):
-    """Each failed result counted once, under its first failure (earliest t, then check order)."""
-    first = {}
-    for f in run["failures"]:
-        key = (f["t"] if f["t"] is not None else float("inf"), legacy_evidence.position(f["check"]))
-        if f["seed"] not in first or key < first[f["seed"]][0]:
-            first[f["seed"]] = (key, f)
-    groups = {}
-    for _, f in first.values():
-        groups.setdefault(f["check"], []).append(f)
-    ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), legacy_evidence.position(kv[0])))
-    lines = []
-    for check, items in ranked[:limit]:
-        worst = items[0]
-        for f in items[1:]:
-            worst = _worse(worst, f)
-        label = legacy_evidence.what(check) or check
-        lines.append(f"- {len(items)}× {label} — worst: {_describe(worst, result)}")
-    rest = sum(len(items) for _, items in ranked[limit:])
-    if rest:
-        lines.append(f"- {rest}× other first failures; see the per-{repeat_name(result)} details")
-    return lines
-
-
 def _interval(w):
     return f"{round(w[0] * 100)}–{round(w[1] * 100)}%"
 
@@ -164,20 +119,12 @@ def markdown(report, links=None, retention=None, evidence_results=None):
     results = {r["id"]: r for r in report["source_bundle"]["results"]}
     lines = [MARKER]
     if runs:
-        from . import sections
-
         plans = {canonical_plan(results[s["result_ids"][0]]) for s in runs}
         for plan in sorted(plans):
             lines.append(f"## {plan}")
-        # #39 header: verdict, expected (spec text) and actual (verifier) above the table.
+        # #39 header: the stored verdict above the table. No Expected, Actual or failure
+        # bullets of the reporter's own: no evaluator declares them (#233).
         lines += ["", *[_verdict(s) for s in graded]]
-        mission = (report["source_bundle"].get("description") or {}).get("mission") or {}
-        if isinstance(mission, dict) and mission.get("description"):
-            lines += ["", f"**Expected:** {mission['description']}"]
-        if any(sections.stored_run(report, s).get("failure_summary") for s in graded):
-            lines += [""] + [
-                f"**Actual · {_robot(s['system'])}:** {sections.actual(report, s)}" for s in graded
-            ]
         from .steps import repeat_statement, required_percentage, success_count
 
         if graded:
@@ -200,13 +147,6 @@ def markdown(report, links=None, retention=None, evidence_results=None):
         block.extend(advisory_markdown_lines(report, evidence_results))
         if block:
             lines += ["", *block]
-        for s in graded:
-            sample = results[s["result_ids"][0]]
-            why = sections.why_lines(report, s)
-            if why is None:  # bundles before capability-verifier v1.12.0
-                why = why_failed(s, result=sample)
-            if why:
-                lines += ["", f"**Why runs failed · {_robot(s['system'])}**", *why]
         for s in runs:
             assets = [(r, results[r]["provenance"].get("assets")) for r in s["result_ids"]]
             assets = [(r, a) for r, a in assets if isinstance(a, dict) and a.get("thumbnail")]
