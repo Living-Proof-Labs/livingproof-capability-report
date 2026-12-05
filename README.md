@@ -419,8 +419,8 @@ current Common minimum; it does not claim compatibility with that historical pai
 
 Version policy is supplied by livingproof-common. Runtime and isolated build
 metadata declare the tested compatible minimum rather than an exact runtime pin.
-Renovate's Common-only `pep621` rule bumps this floor; `uv.lock` records the exact
-selected public PyPI wheel and SHA-256 for development and release staging.
+Renovate moves Common through `uv.lock` and leaves this floor alone; `uv.lock` records
+the exact selected public PyPI wheel and SHA-256 for development and release staging.
 
 A normal isolated pip source install resolves the declared build requirements
 from PyPI independently of `uv.lock`; it does not promise the locked build
