@@ -4,6 +4,10 @@ livingproof-evaluator#38 / PR 51, result format 1.2.0: when no check applies the
 run is INCONCLUSIVE with no percentage. The fixture is PR 51's
 examples/integrity/all-not-applicable/result.json. A 1.x minor may add run
 statuses, and a consumer treats any status it does not recognise as not graded.
+
+The card shows only what the evaluator declared (#228): the reporter writes no
+status line, scope line or "Not graded" sentence of its own. The not-graded state
+shows in the card's neutral mark (test_integrity_inconclusive_mark.py).
 """
 
 import copy
@@ -20,9 +24,12 @@ COMPLETED = json.loads((FIXTURES / "success.json").read_text(encoding="utf-8"))
 RUN_ID = INCONCLUSIVE["integrity"]["run"]["id"]
 RESULT_ID = "stock-seed-01"
 COPY = "Not graded"
-UNKNOWN_COPY = "Not graded: this report version doesn't recognise this status yet."
-INCONCLUSIVE_COPY = "Not graded: no integrity check applied to this run."
-NEUTRAL = "<p class='meta not-graded'>"
+# Reporter-built lines removed by #228. None may appear for an integrity result.
+REPORTER_LINES = (
+    "<p class='meta'>Status: ",
+    "<p class='meta'>Scope: ",
+    "<p class='meta not-graded'>",
+)
 
 
 def _front(document, grade="PASS"):
@@ -56,12 +63,20 @@ def test_the_fixture_is_the_pr51_shape():
     assert "percentage" not in run
 
 
-def test_an_inconclusive_run_shows_the_label_and_copy_and_no_percentage():
-    front = _front(copy.deepcopy(INCONCLUSIVE))
-    assert "Status: INCONCLUSIVE" in front
-    assert INCONCLUSIVE_COPY in front
-    # Neutral: the same muted .meta style as the status line, not a failing chip or speaking mark.
-    assert f"{NEUTRAL}{INCONCLUSIVE_COPY}</p>" in front
+def _reporter_lines(front):
+    panel = _panel(front)
+    return [line for line in REPORTER_LINES if line in panel] + [
+        text for text in ("Status: ", "Scope: ", COPY) if text in panel
+    ]
+
+
+def test_an_inconclusive_run_writes_no_status_scope_or_not_graded_line_and_no_percentage():
+    document = copy.deepcopy(INCONCLUSIVE)
+    document["integrity"]["run"]["scope"] = "the recorded trial files"
+    front = _front(document)
+    assert _reporter_lines(front) == []
+    assert "the recorded trial files" not in front
+    # Neutral: not a failing chip or speaking mark.
     assert "is-speaking" not in front
     assert "chip-fail" not in front
     assert "%</p>" not in _panel(front)
@@ -71,13 +86,13 @@ def test_an_inconclusive_run_shows_the_label_and_copy_and_no_percentage():
     assert "satisfied" not in front
 
 
-def test_an_unrecognised_status_is_shown_and_not_graded():
+def test_an_unrecognised_status_writes_no_status_or_not_graded_line():
     document = copy.deepcopy(INCONCLUSIVE)
     document["format"] = "livingproof-evaluator-result/1.3.0"
     document["integrity"]["run"]["test_system_status"] = "PARTIAL"
     front = _front(document)
-    assert "Status: PARTIAL" in front
-    assert html.escape(UNKNOWN_COPY, quote=True) in front
+    assert _reporter_lines(front) == []
+    assert "PARTIAL" not in html.unescape(front)
     assert "Needs attention" not in front
     assert "satisfied" not in front
 
@@ -87,4 +102,4 @@ def test_recognised_statuses_get_no_not_graded_copy():
     # A graded status has no bare status line, and the reporter writes no trust sentence (#199).
     assert "This run can be trusted." not in front
     assert "Status: COMPLETED" not in front
-    assert COPY not in front
+    assert _reporter_lines(front) == []
