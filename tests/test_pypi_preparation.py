@@ -152,14 +152,15 @@ def test_cli_prepares_checked_bytes_and_handoff_output(release, monkeypatch, tmp
 
 
 @pytest.mark.parametrize('requirement', [COMMON_REQUIREMENT, COMMON_REQUIREMENT + f",<{module.Version(COMMON['version']).major + 1}",
-                                        'livingproof_common~=' + COMMON['version']])
+                                        'livingproof_common~=' + COMMON['version'],
+                                        'livingproof-common>=0.0.1'])
 def test_accepts_ordinary_compatible_registry_requirements(requirement):
     project = {'build-system': {'requires': [requirement]},
                'project': {'dependencies': [requirement]}}
     module.check_common_requirements(project, LOCK)
 
 
-@pytest.mark.parametrize('requirement', ['livingproof-common', 'livingproof-common>=0.0.1',
+@pytest.mark.parametrize('requirement', ['livingproof-common', 'livingproof-common<999.0.0',
     'livingproof-common>=999.0.0', 'livingproof-common==' + COMMON['version'],
     'livingproof-common @ https://example.invalid/common.whl',
     COMMON_REQUIREMENT + '; python_version >= "3.11"',
