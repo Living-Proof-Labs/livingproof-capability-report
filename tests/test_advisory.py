@@ -37,7 +37,7 @@ VENDORED = {
 }
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
-    "html": "62d4c20b91d698074155251ba0dbc393d45ecf523aa4f82cbf9a40aaf23f9ef8",
+    "html": "246e6b804351989a1a9e815f56295acce5cf944428260c63748c53182f4b3b12",
     "markdown": "9c8d47bdead72047049cf0f056fb9be97aeeac08c439c741d5e670d8d9286b3a",
     "table": "307d99d68c2f5bb703fd06b36a5482365cde2849cc03ff7b3da594b8084b8d46",
 }
@@ -261,8 +261,8 @@ def test_grade_and_sibling_cards_stay_byte_identical():
     assert base["summaries"] == advised["summaries"]
     before = render(base, "html")
     after = render(advised, "html")
-    assert _grades(before) == _grades(after)
-    assert _grades(before)
+    # The banner has no grade mark of the reporter's own (#227), with or without advisories.
+    assert _grades(before) == _grades(after) == ""
     for identity in ("livingproof-scenario", "livingproof-run-integrity"):
         assert _card(before, identity) == _card(after, identity)
     assert "Battery thermal" in after

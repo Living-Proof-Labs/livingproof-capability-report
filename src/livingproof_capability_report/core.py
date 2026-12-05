@@ -397,13 +397,6 @@ def render(
             + table
             + "</tbody></table>"
         )
-    badges = []
-    for summary_row in runs:
-        badge = html_theme.grade_badge(
-            summary_row.get("k"), summary_row.get("n"), summary_row.get("grade"), escape
-        )
-        if badge:
-            badges.append(badge)
     lossless = (
         "<details class='lossless'><summary>Full lossless report</summary><pre>"
         + full
@@ -437,7 +430,6 @@ def render(
             pins=pins.section(pinned),
             full=lossless,
             steps=front,
-            header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
             history=nav,
             header_label=_header_label(report),
         )
@@ -456,7 +448,6 @@ def render(
             + full
             + "</pre></details>"
         ),
-        header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
         history=nav,
         header_label=_header_label(report),
     )
