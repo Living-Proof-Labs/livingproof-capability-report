@@ -321,6 +321,19 @@ def render(
         ]
         for decision in decisions:
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
+        from . import assessments
+
+        for decision in decisions:
+            if decision["status"] == PASS:
+                continue
+            for row in assessments.shown(results[decision["result_id"]], decision):
+                if row["status"] == PASS:
+                    continue
+                by = assessments.made_by(row)
+                if row["note"]:
+                    by = f"{by} ({row['note']})" if by else row["note"]
+                line = f"Check {decision['result_id']} {row['step']}: {row['status']}"
+                details.append(" · ".join(x for x in (line, row["summary"], by) if x))
         from .evaluators import advisory_text_lines
 
         details.extend(advisory_text_lines(report, evaluator_results))
