@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Queue verified Reporter publication to PyPI
+run-name: >-
+  Queue PyPI from Verify ${{ github.event.workflow_run.id }}
+  attempt ${{ github.event.workflow_run.run_attempt }} @ ${{ github.event.workflow_run.head_sha }}
+on:
+  workflow_run:
+    workflows: ['Verify, package and release']
+    branches: [main]
+    types: [completed]
+permissions: {}
+jobs:
+  identify-release:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-capability-report' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.status == 'completed' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tag: ${{ steps.identify.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Identify the verified release without downloading run artifacts
+        id: identify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 tools/pypi_handoff.py "$SOURCE_RUN_ID" "$SOURCE_ATTEMPT" "$SOURCE_SHA"
+
+  queue-pypi:
+    needs: identify-release
+    if: needs.identify-release.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    concurrency:
+      group: reporter-queue-pypi-${{ needs.identify-release.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@v9.21.3
+        with:
+          tag: ${{ needs.identify-release.outputs.tag }}
+          source-sha: ${{ github.event.workflow_run.head_sha }}

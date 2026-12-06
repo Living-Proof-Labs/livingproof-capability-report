@@ -114,7 +114,7 @@ def test_index_and_history_label_robot_and_every_scenario_title(reports):
 
 def test_every_run_page_labels_its_card_title_next_to_the_badge(reports):
     runs = sorted(reports.glob("*/*/runs/*/*.html"))
-    assert len(runs) == 16  # 8 runs x (index.html, report.html)
+    assert len(runs) == 18  # 9 runs x (index.html, report.html)
     for page in runs:
         titles = _texts(page.read_text(encoding="utf-8"), "h2", "run-title")
         assert titles and all(LABEL.search(t) for t in titles), (page, titles)

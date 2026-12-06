@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Publish verified Reporter to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Exact immutable GitHub release tag, vX.Y.Z.
+        required: true
+        type: string
+      source_sha:
+        description: Exact 40-character source commit of that release.
+        required: true
+        type: string
+      release_run_id:
+        description: GitHub Actions ID of the protected-main handoff run.
+        required: true
+        type: string
+permissions: {}
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-capability-report' &&
+      github.actor == 'github-actions[bot]' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      checksums: ${{ steps.prepare.outputs.checksums }}
+      artifact: verified-pypi-distributions-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: '0.13.10'
+      - name: Verify immutable release, source and exact distribution bytes
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_COMMIT: ${{ inputs.source_sha }}
+          HANDOFF_RUN_ID: ${{ inputs.release_run_id }}
+        run: uv run --no-project --with packaging==26.3 python tools/prepare_pypi.py "$RELEASE_TAG" "$RELEASE_COMMIT" "$HANDOFF_RUN_ID"
+      - name: Check metadata with the exact tools
+        run: uvx --with packaging==26.2 --from twine==7.0.0 twine check --strict pypi-dist/*
+      # The shared development image (compose service "development"), not the runner's Python:
+      # each original archive gets its own fresh environment there.
+      - name: Clean-install each original distribution from the public index in the shared image
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: bash tools/run_archive_check.sh pypi-dist "${RELEASE_TAG#v}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-pypi-distributions-${{ github.run_attempt }}
+          path: pypi-dist/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    concurrency:
+      group: reporter-pypi-publication-${{ inputs.release_tag }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.prepare.outputs.artifact }}
+          path: pypi-dist/
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist/

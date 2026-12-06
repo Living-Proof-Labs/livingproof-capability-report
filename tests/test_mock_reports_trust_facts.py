@@ -19,11 +19,17 @@ ROW_TITLE = re.compile(
     r"<p class='eval-check-title'>(?:<span class='visually-hidden'>[^<]*</span>)?([^<]*)[<]"
 )
 
+# The demo run whose evaluators are all advisory has no trust check (#218).
+ADVISORY_ONLY = "18100007"
+
 
 def test_every_demo_integrity_result_sends_facts_rows_and_the_page_lists_them():
     seen = 0
     for name, report, _meta in mock_reports.catalog():
         results = report["source_bundle"]["assessment"].get("integrity_results") or {}
+        if name == ADVISORY_ONLY:
+            assert not results, name
+            continue
         assert results, name
         page = core.render(report, "html")
         titles = set(ROW_TITLE.findall(page))
@@ -33,4 +39,4 @@ def test_every_demo_integrity_result_sends_facts_rows_and_the_page_lists_them():
             for row in facts:
                 assert html.escape(row["label"], quote=False) in titles, (name, row["label"])
             seen += 1
-    assert seen == len(mock_reports.catalog())
+    assert seen == len(mock_reports.catalog()) - 1

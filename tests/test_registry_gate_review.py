@@ -28,14 +28,34 @@ def test_publish_release_waits_for_registry_verification_after_the_manifest():
     assert "manifest" in JOBS["verify-registry"]["needs"]
     for name in GATED:
         condition = str(JOBS[name].get("if", ""))
-        assert not any(function in condition for function in STATUS_FUNCTIONS), name
+        if name == "publish-release":
+            # The optional lanes may fail; required release and registry may not.
+            assert (
+                condition.split()
+                == (
+                    "!cancelled() && needs.release.result == 'success' && "
+                    "needs.release.outputs.draft-created == 'true' && "
+                    "needs.verify-registry.result == 'success'"
+                ).split()
+            )
+        else:
+            assert not any(function in condition for function in STATUS_FUNCTIONS), name
 
 
-def test_no_gated_job_or_step_may_continue_on_error():
+def test_only_explicit_optional_debian_steps_may_continue_on_error():
     for name in GATED:
         job = JOBS[name]
         assert "continue-on-error" not in job, name
-        assert all("continue-on-error" not in step for step in job["steps"]), name
+        exceptions = [step for step in job["steps"] if step.get("continue-on-error")]
+        if name == "publish-release":
+            assert {step["with"]["name"] for step in exceptions} == {
+                "debian-candidate-${{ github.run_attempt }}",
+                "debian-proof-amd64-${{ github.run_attempt }}",
+                "debian-proof-arm64-${{ github.run_attempt }}",
+            }
+            assert all("actions/download-artifact@" in step["uses"] for step in exceptions)
+        else:
+            assert not exceptions
 
 
 def test_the_pull_is_anonymous_and_pinned_to_the_recorded_manifest_digest():

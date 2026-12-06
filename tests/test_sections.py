@@ -72,15 +72,12 @@ def test_html_embeds_dm_sans_and_keeps_body_text_above_the_contrast_floor():
     assert "summary::after" in page and "color: var(--link)" in page
 
 
-def test_test_context_scroll_region_is_keyboard_focusable():
-    """The card that holds Test context can scroll at a narrow width, so it is a named region."""
+def test_trials_scroll_region_is_keyboard_focusable():
+    """The card that holds the trials can scroll at a narrow width, so it is a named region."""
     page = render(report(bundle("g1")), "html")
-    region = "<div class='card' tabindex='0' role='region' aria-label='Test context'>"
+    region = "<div class='card' tabindex='0' role='region' aria-label='Trials'>"
     assert page.count(region) == 1
-    assert (
-        region + "<section class='run-detail'><section class='context'><h3>Test context</h3>"
-        in page
-    )
+    assert region + "<section class='run-detail'><section class='trials'>" in page
     assert page.count("tabindex='0'") == 1
     # The only script is the small one that keeps the evaluator tabs' aria-selected current.
     assert page.count("<script") == page.count("<script data-eval-tabs>") + page.count(
@@ -96,14 +93,12 @@ def test_g1_header_context_failures_and_grid():
     assert "<section class='verdict'" not in page
     assert "<strong>Expected:</strong>" not in page
     assert "<strong>Actual:</strong>" not in page
-    # Context card: stored limits, unrounded, with their formulas and inputs.
-    assert (
-        "unitree-g1 · stock may drift up to 0.49 m either side of the centreline: half the "
-        "1.5 m hallway, minus half its 0.52 m width." in page
-    )
-    assert "lateral limit: 0.49 m = clear_width / 2 - robot_width / 2" in page
-    assert "time limit: 27 s = 2 * route_length / command_speed + 5 s" in page
-    assert "0.52 + 2 x 0.05 = 0.620 m &lt;= 1.5 m" in page
+    # No Test context section of the reporter's own (#232): no limits, formulas or inputs.
+    assert "<section class='context'>" not in page
+    assert "may drift up to 0.49 m either side of the centreline" not in page
+    assert "lateral limit: 0.49 m = clear_width / 2 - robot_width / 2" not in page
+    assert "time limit: 27 s = 2 * route_length / command_speed + 5 s" not in page
+    assert "0.52 + 2 x 0.05 = 0.620 m &lt;= 1.5 m" not in page
     assert "walls in the MuJoCo simulation are visual only" not in page
     assert "<code>left_hallway</code>" not in page
     # No failure section of the reporter's own: no Primary failure table (#229) and no
@@ -114,15 +109,11 @@ def test_g1_header_context_failures_and_grid():
         "<td>hallway-lateral-limit</td><td>highest</td><td>0.6887 m</td><td>12</td><td>11.42 s</td>"
         not in page
     )
-    # Grid: each failed trial once, primary then muted secondary; passes as chips.
+    # Trial list: each failed trial once with its stored status; passes as chips. No
+    # failure wording of the reporter's own (#231).
     assert page.count("<tr><td data-label='Trial' title='stock-seed-") == 8
-    assert (
-        "<span class='cell-value'>drifted 0.58 m &gt; 0.49 m from the centreline "
-        "at 10.56 s<br><span class='muted'>"
-        "then touched the left wall at 10.62 s (0.005 m in); then touched the left wall at "
-        "11.10 s (0.036 m in)</span></span>" in page
-    )
-    assert "then left the hallway through the left wall at 10.44 s" in page  # seed 15
+    assert page.count("<td data-label='Status'>FAIL</td>") == 8
+    assert "drifted 0.58 m" not in page and "then touched the left wall" not in page
     assert page.count("<li class='chip pass'") == 12
     assert "Environment</th>" not in page and "{&quot;id&quot;" not in page
 
@@ -131,17 +122,18 @@ def test_t1_failures_are_shown_in_full():
     page = top(render(report(bundle("t1")), "html"))
     assert "0 successes, 0%; overall FAIL" in page
     assert "<table class='primary'>" not in page  # #229
-    assert page.count("then left the hallway through the right wall") == 20
-    assert "&gt; 0.4795 m from the centreline" in page  # stored limit, unrounded
-    assert "half its 0.541 m width" in page
+    assert page.count("<td data-label='Status'>FAIL</td>") == 20
+    assert "left the hallway through the right wall" not in page  # #231
+    assert "half its 0.541 m width" not in page  # No Test context (#232).
     assert "no exit time, 20 failures, 100%" not in page  # The Worst value table went (#230).
     assert "chip pass" not in page
 
 
-def test_go1_limits_come_from_the_bundle():
+def test_go1_limits_are_not_drawn():
+    """The stored limits went with the Test context section (#232)."""
     page = top(render(report(bundle("go1")), "html"))
-    assert "may drift up to 0.609 m" in page and "half its 0.282 m width" in page
-    assert "0.282 + 2 x 0.1" in page  # quadruped clearance, as the verifier stored it
+    assert "may drift up to 0.609 m" not in page and "half its 0.282 m width" not in page
+    assert "0.282 + 2 x 0.1" not in page
     assert "15 successes, 75%; overall FAIL" in page
 
 
@@ -154,19 +146,20 @@ def test_stored_values_are_shown_not_recomputed():
     data["results"][3]["provenance"]["limits"]["lateral_limit"]["value"] = 0.4
     page = top(render(report(data), "html"))
     assert "<td>99</td>" not in page  # No Primary failure table (#229).
-    # No Worst value table (#230).
-    assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" in page
-    # Trials disagreeing on their limits: none is picked, the card says so.
-    assert "may drift up to" not in page and "store different limits" in page
+    # No Worst value table (#230) and no failure wording of the reporter's own (#231).
+    assert "<td>9.87 m</td>" not in page and "drifted 1.23 m" not in page
+    # No Test context (#232), so nothing is said about trials disagreeing on limits.
+    assert "may drift up to" not in page and "store different limits" not in page
 
 
-def test_description_text_is_escaped_and_templates_fill_known_names_only():
+def test_description_text_and_limit_templates_are_not_drawn():
+    """The mission and the limit sentence only showed in Test context (#232)."""
     data = bundle("g1")
     data["description"]["mission"]["description"] = "<script>x</script>"
     data["description"]["limits"]["lateral_limit"]["sentence"] = "{robot} {0.__class__} {value}"
     page = top(render(report(data), "html"))
-    assert "<script>x" not in page and "&lt;script&gt;x&lt;/script&gt;" in page
-    assert "unitree-g1 · stock {0.__class__} 0.49" in page
+    assert "<script>x" not in page and "&lt;script&gt;x&lt;/script&gt;" not in page
+    assert "{0.__class__}" not in page
 
 
 def test_older_bundle_without_the_new_fields_still_renders(tmp_path):
@@ -212,16 +205,17 @@ def test_each_new_field_can_be_missing_alone():
 def test_terminal_wording():
     text = render(report(bundle("g1")), "table")
     assert "Run unitree-g1/stock: 12 successes, 60%; overall FAIL. 90% required." in text
-    assert "  Actual: 8 failures, 40%; primary failure: lateral limit exceeded in 8" in text
+    assert "Actual" not in text  # No Actual line of the reporter's own (#233).
     assert "95% interval" not in text
     assert "12/20 PASS" not in text
 
 
 def test_markdown_header_is_above_the_table():
     md = render(report(bundle("t1")), "markdown")
-    assert md.index("**Expected:**") < md.index("| Robot · configuration |")
-    assert md.index("**Actual · booster-t1 · stock:** 20 failures, 100%") < md.index("|---|")
-    assert "- 20× lateral limit exceeded (primary) — seeds 1, 2," in md
+    verdict = "booster-t1 · stock does not pass walk-hallway: 0 successes, 0%; overall FAIL."
+    assert md.index(verdict) < md.index("| Robot · configuration |")
+    # No Expected, Actual or "why" bullets of the reporter's own (#233).
+    assert "**Expected:**" not in md and "**Actual" not in md and "Why runs failed" not in md
     assert "visual only (no collision)" in md
 
 
@@ -281,5 +275,5 @@ def test_text_summaries_never_say_k_of_n_or_quote_the_interval(tmp_path):
     clear["source_bundle_sha256"] = digest(clear["source_bundle"])
     for fmt in ("markdown", "table"):
         text = render(clear, fmt)
-        assert "No trial failed: 12 successes, 60%." in text
+        assert "No trial failed" not in text  # The Actual line went (#233).
         assert _OF_N.search(text) is None

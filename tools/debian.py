@@ -1,5 +1,6 @@
 """Build a pure-Python Architecture: all package; apt owns runtime dependencies."""
 
+from email.parser import Parser
 import os
 import subprocess
 import sys
@@ -9,25 +10,10 @@ from pathlib import Path
 version = sys.argv[1]
 out = Path("/out")
 wheel = next(out.glob("livingproof_capability_report-*-py3-none-any.whl"))
-wheels = out / "wheels"
-wheels.mkdir(exist_ok=True)
-# These native wheels are ONLY for the architecture-specific container/offline wheelhouse.
-subprocess.run(
-    [
-        "python3",
-        "-m",
-        "pip",
-        "download",
-        "--only-binary=:all:",
-        "--dest",
-        str(wheels),
-        "-r",
-        "/requirements.txt",
-        str(wheel),
-        str(out / "livingproof_common-1.0.0-py3-none-any.whl"),
-    ],
-    check=True,
-)
+common, = out.glob("livingproof_common-*-py3-none-any.whl")
+with zipfile.ZipFile(common) as archive:
+    metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+    common_version = Parser().parsestr(archive.read(metadata).decode())["Version"]
 root = Path("/tmp/debian-stage")
 packages = root / "usr/lib/python3/dist-packages"
 ofl = ""
@@ -58,7 +44,7 @@ Version: {version}
 Section: python
 Priority: optional
 Architecture: all
-Depends: python3-livingproof-common (= 1.0.0), python3 (>= 3.11), python3-click (>= 8.1), python3-jsonschema (>= 4.10), python3-defusedxml (>= 0.7.1)
+Depends: python3-livingproof-common (= {common_version}), python3 (>= 3.11), python3-click (>= 8.1), python3-jsonschema (>= 4.10), python3-defusedxml (>= 0.7.1)
 Maintainer: Living Proof Labs <rivet@rollerbot.ai>
 Description: Portable capability reports using distribution-managed Python dependencies
 """)

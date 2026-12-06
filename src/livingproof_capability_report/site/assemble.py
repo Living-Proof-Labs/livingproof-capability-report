@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
-from ..evaluators import _integrity_documents
+from ..evaluators import NO_EVALUATION, _integrity_documents
 from ..trusted_viewer import FRAME_ENDINGS, FRAME_START, expected_viewer_frames
 from ..viewer_page import shell_after_removing_viewer
 from .details import DetailsPathError, cited_details_uris, read_cited_details, safe_relative
@@ -320,9 +320,9 @@ def check_evaluators(report: object, where: Path) -> None:
             )
             if not integrity and not advisory:
                 raise SiteError(
-                    f"{where}: {trial} has no evaluator result. The report would show a "
-                    "placeholder evaluator. Append the evaluator results to the bundle "
-                    "before rendering the report."
+                    f"{where}: {trial} has no evaluator result. The report would show no "
+                    f'evaluator card, only the line "{NO_EVALUATION}" Append the evaluator '
+                    "results to the bundle before rendering the report."
                 )
             evaluated = integrity + advisory
         for item in evaluated:
@@ -676,11 +676,6 @@ INCONCLUSIVE_COPY = "Not graded: no check applied to this run."
 def failing_evaluators(report: object) -> list[dict]:
     if not isinstance(report, dict):
         return []
-    summaries = report.get("summaries")
-    if isinstance(summaries, list) and summaries:
-        grades = [s.get("grade") for s in summaries if isinstance(s, dict)]
-        if grades and all(g in ("PASS", "UNSUPPORTED") for g in grades):
-            return []
     seen: dict[str, dict] = {}
     for doc in _evaluator_documents(report):
         ev = doc.get("evaluator") if isinstance(doc.get("evaluator"), dict) else {}
@@ -692,14 +687,13 @@ def failing_evaluators(report: object) -> list[dict]:
             desc.get("findings") if isinstance(desc.get("findings"), list) else doc.get("findings")
         )
         findings = raw_findings if isinstance(raw_findings, list) else []
-        grade = desc.get("grade") if "grade" in desc else doc.get("grade")
         integrity = doc.get("integrity") if isinstance(doc.get("integrity"), dict) else {}
         run_info = integrity.get("run") if isinstance(integrity.get("run"), dict) else {}
         status = run_info.get("test_system_status")
+        # Integrity status is #247. This function only adds a chip when the evaluator
+        # declared findings, or when that integrity test still applies.
         spoke = (
             bool(findings)
-            or grade == "FAIL"
-            or (isinstance(grade, (int, float)) and not isinstance(grade, bool) and grade < 100)
             or (isinstance(status, str) and status.upper() in {"ERROR", "WARN", "FAIL"})
             or status == "INCONCLUSIVE"
         )

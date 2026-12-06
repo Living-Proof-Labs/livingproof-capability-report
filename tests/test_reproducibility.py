@@ -20,13 +20,14 @@ bundles carry robot-capability-specs ``description.json`` at d677bd9
 
 import json
 import re
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
+
+import pytest
 
 from livingproof_capability_report.assessed import report_from_bundle
 from livingproof_capability_report.core import load_bundle, render
 from livingproof_capability_report.narrative import _interval
-from livingproof_capability_report.steps import scenario_steps
 
 FIXTURES = Path(__file__).parent / "fixtures/repeats"
 HALLWAY = Path(__file__).parent / "fixtures/hallway-2.0.0"
@@ -54,8 +55,18 @@ def _visible(page):
 
 
 def _face(page):
-    """The summary card. Its bundles have no evaluator results, so it has no cards (#207)."""
+    """The summary card. Its bundles have no evaluator results, so it has no cards (#207).
+
+    It shows the stored capability and the run time only: no outcome of the reporter's
+    own (#226). The stored statement and finding stay in the run record and Markdown.
+    """
     return page[: page.index("</article>")]
+
+
+def _card(page):
+    """The run summary card itself, without the page banner."""
+    start = page.index("<article class='summary-card'")
+    return page[start : page.index("</article>", start)]
 
 
 def _details(page):
@@ -83,9 +94,10 @@ def test_identical_repeats_show_the_statement_and_no_rate():
     page = render(report, "html")
     face, details, visible = _face(page), _details(page), _visible(page)
     markdown = render(report, "markdown")
-    for where in (face, details, markdown):
+    for where in (details, markdown):
         assert statement in where
-    assert "Stored overall status: PASS" in face
+    assert statement not in _card(page)
+    assert "Stored overall status" not in face
     assert "<p class='assessment-failure'" not in face
     assert "<section class='verdict'" not in page
     assert f"<dd>{statement}</dd>" in details
@@ -95,13 +107,8 @@ def test_identical_repeats_show_the_statement_and_no_rate():
         assert banned not in visible, banned
     assert RATE.search(visible) is None
     assert RING.search(face) is None and RING.search(details) is None
-    # The scenario panels are no longer in the report (#207); scenario_steps still builds them.
-    steps = scenario_steps(report)
+    # The scenario panels are no longer in the report (#207, #213).
     assert ">Steps</h2>" not in page
-    assert "Steps, by success" not in steps
-    assert ">Steps</h2>" in steps
-    assert "hallway-exit-reached · v1.0.0" in steps
-    assert "3 successes, 100%" not in steps
 
 
 def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
@@ -112,17 +119,14 @@ def test_disagreement_is_called_out_and_the_differing_repeats_stay_closed():
     assert "statement" not in block and block["finding"]["kind"] == "test-system"
     page = render(report, "html")
     face, visible = _face(page), _visible(page)
-    callout = f"<p class='assessment-failure'>Overall INSUFFICIENT_EVIDENCE. {detail}</p>"
-    assert callout in face
-    assert face.index(callout) < face.index('<p class="no-evaluation"')
+    # The reporter writes no outcome line in the card (#226); the stored finding is in
+    # the Summary's Observed row, the lossless report and the Markdown.
+    assert "<p class='assessment-failure'" not in face and detail not in face
+    assert "INSUFFICIENT_EVIDENCE" not in _card(page)
     assert DISCLOSURE not in page
-    steps = scenario_steps(report)
     for row in block["differing"]:
         assert row["sha256"] not in page[: page.index(LOSSLESS)]
-        assert row["sha256"] in steps
-        assert f"index {row['index']}" in steps
-        assert row["outcome"] in steps
-    assert "Differing repeats" in steps and "Differing repeats" not in face
+    assert "Differing repeats" not in face
     shown = page[: page.index(LOSSLESS)]
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "repeats agree"):
         assert banned not in visible, banned
@@ -148,7 +152,7 @@ def test_a_single_trial_keeps_the_stored_rate():
     assert "1 success, 100%" in visible
     assert "100% required" in visible
     shown = f"95% confidence range for the success rate: {_interval(summary['wilson95'])}"
-    assert shown not in page and shown in scenario_steps(report)
+    assert shown not in page
     assert "repeats agree" not in visible
     assert NOT_STORED not in visible
     markdown = render(report, "markdown")
@@ -168,9 +172,10 @@ def test_a_seeded_run_keeps_k_of_n_as_a_percentage():
     page = render(report, "html")
     visible = _visible(page)
     assert "2 successes, 67%" in visible
-    assert "% success" in visible
+    # The rate is the stored record's, not a ring or phrase in the card (#226).
+    assert "% success" not in _card(page) and RING.search(_card(page)) is None
     shown = f"95% confidence range for the success rate: {_interval(summary['wilson95'])}"
-    assert shown not in page and shown in scenario_steps(report)
+    assert shown not in page
     assert "repeats agree" not in visible
     assert NOT_STORED not in visible
     markdown = render(report, "markdown")
@@ -199,7 +204,7 @@ def test_a_pause_run_uses_the_same_statement_and_names_no_scenario():
     assert report["summaries"][0]["capability"] == "pause"
     page = render(report, "html")
     visible = _visible(page)
-    assert statement in _face(page) and statement in _details(page)
+    assert statement in _details(page) and statement not in _card(page)
     assert "hallway" not in visible.lower()
     assert "hallway" not in render(report, "markdown").lower()
     for banned in (NOT_STORED, RANGE, "successes,", "% success"):
@@ -259,15 +264,6 @@ def test_a_compared_run_stays_beside_a_seeded_rate():
     assert (report["summaries"][1]["k"], report["summaries"][1]["n"]) == (2, 3)
     page = render(report, "html")
     assert "<h2>This run</h2>" not in page
-    steps = scenario_steps(report)
-    starts = [match.start() for match in re.finditer("<h2>This run</h2>", steps)]
-    assert len(starts) == 2
-    compared = steps[starts[0] : starts[1]]
-    seeded_card = steps[starts[1] :]
-    assert "3 of 3 repeats agree" in compared and "success-ring" not in compared
-    assert "2 successes, 67%" not in compared and NOT_STORED not in compared
-    assert "2 successes, 67%" in seeded_card and "success-ring" in seeded_card
-    assert "3 of 3 repeats agree" not in seeded_card
     assert NOT_STORED not in _visible(page)
 
 
@@ -281,10 +277,10 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     assert [row["index"] for row in summary["reproducibility"]["differing"]] == [1, 2, 3]
     page = render(report, "html")
     face, visible = _face(page), _visible(page)
-    assert f"<p class='assessment-failure'>Overall FAIL. {detail}</p>" in face
+    assert "<p class='assessment-failure'" not in face and detail not in face
+    assert "FAIL" not in _card(page)
     for row in summary["reproducibility"]["differing"]:
         assert row["sha256"] not in face
-        assert row["sha256"] in scenario_steps(report)
     for banned in (NOT_STORED, RANGE, "successes,", "% success", "repeats agree"):
         assert banned not in visible, banned
     assert RING.search(page[: page.index(LOSSLESS)]) is None
@@ -294,6 +290,22 @@ def test_a_robot_fail_stays_a_fail_beside_the_finding():
     table = render(report, "table")
     assert "overall FAIL." in table
     assert NOT_STORED not in table and "successes," not in table
+
+
+@pytest.mark.parametrize("name", ["disagreeing", "robot-fail"])
+def test_a_stored_reproducibility_finding_stays_in_the_visible_summary(name):
+    """The verifier's stored finding is shown, word for word, outside the collapsed JSON.
+
+    It sits in the Summary's Observed row beside the stored outcome, not in the run
+    card, and the reporter adds no verdict words to it (#226).
+    """
+    report = _report(name)
+    detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
+    page = render(report, "html")
+    shown = page[: page.index(LOSSLESS)]
+    assert f"<dt>Observed</dt><dd>{escape(detail)}</dd>" in shown
+    assert detail in _visible(page)
+    assert detail not in _card(page)
 
 
 def _actual_lines(report):
@@ -318,11 +330,9 @@ def test_disagreeing_repeats_never_say_no_trial_failed_and_quote_the_stored_find
     block = report["summaries"][0]["reproducibility"]
     detail = block["finding"]["detail"]
     assert block["identical"] is False and "statement" not in block
-    html, markdown, table = _actual_lines(report)
-    expected = f"The repeats disagreed. {detail}"
-    assert html == []
-    assert markdown == [expected]
-    assert table == [expected]
+    # No Actual line of the reporter's own in any format (#233); the stored finding stays.
+    assert _actual_lines(report) == ([], [], [])
+    assert detail in render(report, "markdown") and detail in render(report, "table")
     for text in (render(report, "html"), render(report, "markdown"), render(report, "table")):
         assert "No trial failed" not in text
         assert RATE.search(text) is None
@@ -337,42 +347,21 @@ def test_the_terminal_run_line_carries_the_stored_finding_when_repeats_disagree(
         assert run == f"Run unitree-g1/stock: overall {grade}. {detail}", name
 
 
-def test_a_robot_fail_with_disagreeing_repeats_keeps_its_failures_and_says_they_disagreed():
+def test_a_robot_fail_with_disagreeing_repeats_keeps_the_stored_finding_without_actual_lines():
     report = _report("robot-fail")
     detail = report["summaries"][0]["reproducibility"]["finding"]["detail"]
-    html, markdown, table = _actual_lines(report)
-    assert html == []
-    assert (
-        markdown
-        == table
-        == [
-            f"1 failures; primary failure: lateral limit exceeded in 1 (trial 2). "
-            f"The repeats disagreed. {detail}"
-        ]
-    )
+    assert _actual_lines(report) == ([], [], [])
+    for fmt in ("markdown", "table"):
+        text = render(report, fmt)
+        assert detail in text, fmt
+        assert "primary failure" not in text and "The repeats disagreed." not in text, fmt
 
 
-def test_agreeing_single_seeded_and_no_key_actual_lines_are_unchanged():
+def test_agreeing_single_seeded_and_no_key_runs_have_no_actual_lines():
     no_key = report_from_bundle(load_bundle(HALLWAY / "manifest.json"))
-    assert _actual_lines(_report("identical")) == (
-        [],
-        ["No trial failed."],
-        ["No trial failed."],
-    )
-    single = "No trial failed: 1 success, 100%."
-    assert _actual_lines(_report("single")) == ([], [single], [single])
-    seeded = "1 failure, 33%; primary failure: lateral limit exceeded in 1 (seed 5)."
-    assert _actual_lines(_report("seeded")) == (
-        [],
-        [seeded],
-        [seeded],
-    )
-    key = "2 failures, 67%; primary failure: lateral limit exceeded in 2 (trials 2, 3)."
-    assert _actual_lines(no_key) == (
-        [],
-        [key],
-        [key],
-    )
+    for name in ("identical", "single", "seeded"):
+        assert _actual_lines(_report(name)) == ([], [], []), name
+    assert _actual_lines(no_key) == ([], [], [])
     runs = {
         name: next(line for line in render(report, "table").splitlines() if line.startswith("Run "))
         for name, report in (

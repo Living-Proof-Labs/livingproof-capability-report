@@ -24,7 +24,6 @@ from livingproof_capability_report.cli import report as cli
 from livingproof_capability_report.core import load_bundle, markdown_filename, render
 from livingproof_capability_report.evaluators import NO_EVALUATION
 from livingproof_capability_report.legacy_evidence import kind
-from livingproof_capability_report.steps import scenario_steps
 from test_hallway import example
 from test_sections import bundle, report, top
 
@@ -107,37 +106,63 @@ def test_bundle_schema_accepts_1_0_0_and_rejects_an_invalid_bundle():
         validator.validate({})
 
 
-def _in_the_v3_7_0_layout(stored, page, golden):
+def _in_the_v3_7_0_layout(page, golden):
     """The v3.7.0 layout: a placeholder card holding the scenario steps and run record.
 
     The report no longer makes up a placeholder card, renders the steps, or puts the
-    run record in a card (#207). v3.7.0's placeholder card markup is taken from the
-    golden file; putting the steps and run record back into it shows neither changed.
+    run record in a card (#207), and the code that drew the steps is gone (#213).
+    v3.7.0's placeholder card markup and its steps are both taken from the golden
+    file, so what is compared with v3.7.0 is everything else on the page.
+
+    The run card no longer writes an outcome of its own: no ring, rate, count, stored
+    status or failure line (#226). The card must hold only the stored capability and
+    the run time; v3.7.0's outcome lines are then taken from the golden file too.
     """
     note = f'<p class="no-evaluation" role="status">{NO_EVALUATION}</p></article>'
     assert page.count(note) == 1
     start = page.index(note)
-    placeholder = golden[
-        golden.index("<div class='evaluators'>") : golden.index("<div class='stored-run'>")
+    hero = "<div class='summary-hero'>"
+    title = re.search(r"<h2 class='run-title'>[^<]*</h2>", golden).group(0)
+    assert page[page.index(hero) : start] == (
+        f"{hero}<div>{title}<p class='run-time is-missing'>Time not recorded</p></div></div>"
+    )
+    outcome = golden[golden.index(hero) : golden.index("<div class='evaluators'>")]
+    opener = "<div class='stored-run'>"
+    placeholder = golden[golden.index("<div class='evaluators'>") : golden.index(opener)]
+    steps = golden[
+        golden.index(opener) + len(opener) : golden.index(
+            "<div class='card'>", golden.rindex("<div class='card scenario-steps'>")
+        )
     ]
     return (
-        page[:start]
+        page[: page.index(hero)]
+        + outcome
         + placeholder
-        + "<div class='stored-run'>"
-        + scenario_steps(stored)
+        + opener
+        + steps
         + page[start + len(note) :]
     )
 
 
 @pytest.mark.parametrize("name", ["g1", "go1", "t1"])
 def test_hallway_reports_match_v3_7_0(name):
-    """Same steps, labels, limits and grades as v3.7.0, without the removed label."""
+    """Same steps, labels and grades as v3.7.0, without the removed label.
+
+    The goldens no longer hold v3.7.0's Test context section, which carried the
+    removed label, the criteria and the limits: the reporter draws none (#232).
+    """
     stored = report(bundle(name))
     markdown = render(stored, "markdown")
-    assert legacy_provenance(markdown) == (GOLDEN / f"{name}.md").read_text(encoding="utf-8")
+    # v3.7.0's Expected, Actual and "why" lines are not written: no evaluator declares
+    # them (#233).
+    golden_md = re.sub(
+        r"\*\*(?:Expected|Actual · [^*]*):\*\* [^\n]*\n\n|\*\*Why runs failed · [^\n]*\n(?:- [^\n]*\n)+\n",
+        "",
+        (GOLDEN / f"{name}.md").read_text(encoding="utf-8"),
+    )
+    assert legacy_provenance(markdown) == golden_md
     golden_html = (GOLDEN / f"{name}.html").read_text(encoding="utf-8")
-    html = _in_the_v3_7_0_layout(stored, top(render(stored, "html")), golden_html) + "\n"
-    assert REMOVED_LABEL in golden_html
+    html = _in_the_v3_7_0_layout(top(render(stored, "html")), golden_html) + "\n"
 
     def strip_style(s):
         return re.sub(r"<style>.*?</style>", "<style>...</style>", s, flags=re.S)
@@ -155,8 +180,12 @@ def test_hallway_reports_match_v3_7_0(name):
 
         return re.sub(r"<table class='failed'>.*?</table>", table, s, flags=re.S)
 
+    def strip_stored_checks(s):
+        """The stored per-step results under the trials table (#401) are not in v3.7.0."""
+        return re.sub(r"<div class='trial-checks'.*?</ul></div>", "", s, flags=re.S)
+
     normalized_html = (
-        strip_failed_labels(strip_style(legacy_provenance(html)))
+        strip_failed_labels(strip_style(legacy_provenance(strip_stored_checks(html))))
         .replace("<p class='run-time is-missing'>Time not recorded</p>", "")
         .replace("<p class='meta is-missing'>Time not recorded</p>", "")
         # The details row (#162) holds only the missing graded time on these fixtures.
@@ -170,6 +199,13 @@ def test_hallway_reports_match_v3_7_0(name):
         r"<div class='card'><section class='verdict'[^>]*>.*?</section></div>",
         "",
         golden_html.replace(REMOVED_LABEL, ""),
+        flags=re.S,
+    )
+    # v3.7.0's banner grade mark is not drawn: no evaluator declared it (#227).
+    expected_html = re.sub(
+        r"<div class='grades'>(?:<div class='grade'>\n.*?</svg>\n<div class='meta'>.*?</div>\n</div>)+</div>",
+        "",
+        expected_html,
         flags=re.S,
     )
     assert normalized_html == strip_style(expected_html)
@@ -243,15 +279,14 @@ def _corner_bundle():
     return data
 
 
-def test_corner_description_renders_its_own_step_names():
+def test_corner_description_names_the_report_and_draws_no_step_names():
     description = _corner_description()
     stored = report(_corner_bundle())
     page = render(stored, "html")
-    steps = scenario_steps(stored)  # The report no longer renders these (#207).
     for criterion in description["mission"]["success_criteria"]:
-        text = criterion["text"]
         assert kind(criterion["evaluator"]) is None
-        assert f"<h3 class='step-name'>{text}<span class='colon'>" in steps
+        # The report no longer renders step names (#207, #213).
+        assert f"<h3 class='step-name'>{criterion['text']}<span class='colon'>" not in page
     assert markdown_filename(stored) == "walk-corner.markdown"
     assert "Walk around the corner" in page
     assert REMOVED_LABEL not in page

@@ -315,13 +315,27 @@ def render(
                 summary = f"{summary} {finding}" if summary else finding
             line = f"Run {s['system']['id']}:"
             details.append(f"{line} {summary}" if summary else line)
-            if sections.stored_run(report, s).get("failure_summary"):
-                details.append("  Actual: " + sections.actual(report, s))
         if "policy" in report:  # An ungraded bundle may have none (#271).
             details.append("Policy: " + canonical(report["policy"]))
         details.append("Grade revision: " + str(report.get("grade_revision", 1)))
         for decision in decisions:
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
+        from . import assessments
+
+        shown = []
+        for decision in decisions:
+            if decision["status"] == PASS:
+                continue
+            # A step the decision lists in ``failures`` is already in its line above.
+            listed = {f.get("check") for f in decision.get("failures") or [] if isinstance(f, dict)}
+            for row in assessments.rows(results[decision["result_id"]]):
+                if row["status"] == PASS or row["step"] in listed:
+                    continue
+                shown.append(row)
+                line = f"Check {decision['result_id']} {row['step']}: {row['status']}"
+                parts = (line, row["summary"], assessments.made_by(row))
+                details.append(" · ".join(x for x in parts if x))
+        details.extend(f"Note: {note}" for note in assessments.notes(shown))
         from .evaluators import advisory_text_lines
 
         details.extend(advisory_text_lines(report, evaluator_results))
@@ -360,7 +374,6 @@ def render(
 
     runs = [s for s in report.get("summaries") or [] if isinstance(s, dict)]
     in_runs = {r for s in runs for r in s.get("result_ids", [])}
-    description = bundle.get("description") if isinstance(bundle.get("description"), dict) else None
 
     # Results outside any stored run keep these columns; no Environment JSON column (#40).
     # The status chip repeats the stored decision. It is not a new grade.
@@ -383,7 +396,6 @@ def render(
     summary = html_summary(report, bundle, escape)
     detail = "".join(
         "<section class='run-detail'>"
-        + sections.context(report, s, description)
         + sections.failures(report, s)
         + sections.trials(report, s, retention)
         + "</section>"
@@ -398,13 +410,6 @@ def render(
             + table
             + "</tbody></table>"
         )
-    badges = []
-    for summary_row in runs:
-        badge = html_theme.grade_badge(
-            summary_row.get("k"), summary_row.get("n"), summary_row.get("grade"), escape
-        )
-        if badge:
-            badges.append(badge)
     lossless = (
         "<details class='lossless'><summary>Full lossless report</summary><pre>"
         + full
@@ -438,7 +443,6 @@ def render(
             pins=pins.section(pinned),
             full=lossless,
             steps=front,
-            header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
             history=nav,
             header_label=_header_label(report),
         )
@@ -457,7 +461,6 @@ def render(
             + full
             + "</pre></details>"
         ),
-        header_badge=f"<div class='grades'>{''.join(badges)}</div>" if badges else "",
         history=nav,
         header_label=_header_label(report),
     )
@@ -487,7 +490,13 @@ def html_summary(report, bundle, escape):
             if v not in (None, "")
         )
 
-    from .steps import repeat_statement, required_percentage, success_count
+    from .steps import (
+        compared_block,
+        repeat_statement,
+        required_percentage,
+        stored_finding_text,
+        success_count,
+    )
 
     parts = []
     for s in report.get("summaries") or []:
@@ -495,8 +504,13 @@ def html_summary(report, bundle, escape):
             check_grade(s.get("grade"))
         spec = s.get("spec") if isinstance(s.get("spec"), dict) else {}
         statement = repeat_statement(s)
-        if statement:
-            observed = statement
+        # Repeats that disagreed show the verifier's stored finding, word for word,
+        # beside the stored outcome. The run card no longer carries it (#226).
+        block = compared_block(s)
+        finding = stored_finding_text(block) if block and block.get("identical") is False else ""
+        stored = [text for text in (statement, finding) if text]
+        if stored:
+            observed = "; ".join(stored)
         else:
             counted = success_count(s.get("k"), s.get("n"))
             observed = f"{counted}; overall {s['grade']}" if counted and s.get("grade") else counted

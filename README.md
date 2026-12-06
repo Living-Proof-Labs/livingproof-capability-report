@@ -22,16 +22,16 @@ A [demo reports site (demo data)](reports/index.html) is published with this doc
 
 ## Install a release
 
-Download the wheel or Debian package and `SHA256SUMS` from
+In a fresh directory for one release, download the Reporter wheel or Debian package and `SHA256SUMS` from
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
-The Debian package is `Architecture: all`: it ships only pure-Python reporter
+When the release lists a verified Debian package, it is `Architecture: all`: it ships only pure-Python reporter
 files and metadata. Apt installs architecture-appropriate `python3-click`,
 `python3-jsonschema`, and `python3-defusedxml` dependencies. All files are managed by dpkg; no pip writes
 into system Python, private interpreter, native wheel or vendored virtual
 environment is included. The native support matrix is documented below.
 
 ```sh
-sudo apt install ./python3-livingproof-common_1.0.0_all.deb ./livingproof-capability-report_*_all.deb
+sudo apt install ./python3-livingproof-common_*_all.deb ./livingproof-capability-report_*_all.deb
 livingproof-capability-report --help
 ```
 
@@ -39,15 +39,30 @@ Alternatively, use a Python 3.11+ virtual environment (never system-wide pip):
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install ./livingproof_common-1.0.0-py3-none-any.whl ./livingproof_capability_report-*.whl
+.venv/bin/pip install ./livingproof_common-*-py3-none-any.whl ./livingproof_capability_report-*.whl
 .venv/bin/livingproof-capability-report --help
 ```
 
-The common wheel and `python3-livingproof-common_1.0.0_all.deb` are included as
-unchanged, checksum-verified upstream release assets. Install the common Debian
-package alongside the reporter `.deb` with apt. No PyPI or apt index is assumed
-for this library. Other wheel dependencies resolve normally; the architecture-specific downloadable wheelhouse targets CPython 3.12 and
-supports offline installation with `--no-index --find-links=./wheels`. The source
+Common is published only by [Living Proof Common](https://github.com/Living-Proof-Labs/livingproof-common/releases).
+Before the commands above, download its wheel or Debian package separately from
+that canonical release and verify its `SHA256SUMS`. Select the Common version
+recorded in `uv.lock` at the exact Reporter release tag; the Reporter Debian
+package also declares that exact version in its `Depends` field. Do not use
+`latest` or an independently selected version for the Debian dependency.
+
+For scripted preparation from an exact Reporter release checkout,
+`python3 tools/fetch_common.py` stages and verifies those canonical bytes in
+`dist/` using the lock selection and reviewed checksums. These remain internal
+build/test inputs, not Reporter release assets. Place the verified Common wheel
+beside the Reporter wheel for the Python command above, or the Common Debian
+package beside the Reporter Debian package for apt.
+
+Other wheel dependencies resolve normally. For offline CPython 3.12 installation,
+extract the matching architecture's Reporter wheelhouse and copy the separately
+verified Common wheel into `wheels/` before disconnecting. Then install with
+`pip install --no-index --find-links=./wheels livingproof-capability-report`.
+The public wheelhouse excludes Common; the internal image/test wheelhouse stays
+complete. Historical immutable releases and their bundled assets are unchanged. The source
 archive is also attached. Release package versions come from the release tag;
 there are no generated version commits. Python 3.11, 3.12 and 3.13 are exercised through the distribution packages below.
 Other Python versions and platforms are not claimed.
@@ -59,8 +74,9 @@ reference for reproducible use. The manifest digest is distinct from Docker's
 local image ID; native release jobs verify both the installed version and that
 the pulled image matches the exact CI-tested image.
 
-Routine releases attach wheels, source archives, Debian packages, offline
-wheelhouses, compatibility reports and their checksums. Image archives remain
+Routine releases attach wheels, source archives, offline wheelhouses, compatibility
+reports and their checksums. Debian is optional: the release notes say whether the
+same Debian candidate passed on both native architectures and was attached. Image archives remain
 short-lived internal CI transfers, retained for 14 days, rather than routine
 public release attachments. Historical saved-image release assets remain intact.
 For an explicit offline image export, first pull the release's digest for the
@@ -186,21 +202,23 @@ What changes for callers:
 
 A [demo reports site (demo data)](reports/index.html) is published with this manual and uses the same renderer and `site` assembly as a production reports section.
 
-`--format html` opens with a summary card: the stored success ring, the success
-count and percentage (for example "12 successes, 60%"), the
-mission title when the feature spec has one, and one mark per evaluator result.
-Finding rows appear only when a result's descriptor lists them. The ring is the
-stored rate. A finding that is not in the verdict tier does not change it. Opening
+`--format html` opens with a summary card: the run's stored capability title, the
+run time, and one mark per evaluator result. The card writes no outcome of its own:
+no success ring, rate, success count, stored status or outcome sentence, and it never
+calls a run failed that no evaluator reported (#226). The stored outcome is in the
+Summary after the card. Finding rows appear only when a result's descriptor lists
+them. Opening
 a mark shows only what that result declared: its descriptor (title, version,
 purpose, source, tier, and detail text). A card never holds the run record: the
-test context, trials, evidence, pins and full report follow the summary card at
-run level, and the reporter's own scenario step panels are not shown (#207). A
+trials, evidence, pins and full report follow the summary card at run level, and
+the reporter's own scenario step panels are not shown (#207), nor its own Test
+context section (#232). A
 spec sentence that restates a plan, such as `description.mission.grading`, is not
 shown: a stock sentence can still say "20 runs" on a 3-trial assessment. The
 acceptance line is that required count as a percentage of `n`, for example
 "90% required". A result without a descriptor uses the fallback name and the
 letter disc and says so. Each mark shows its own declared state, so a mark can show
-a tick on a failed run; the overall run status says FAIL. A quiet non-advisory
+a tick on a failed run; the stored overall status in the Summary says FAIL. A quiet non-advisory
 mark says "No problems reported by this evaluator." in its panel and its
 accessible name. A run with no evaluator results gets no marks: the card says
 "No evaluation was stored for this run." The reporter makes up no placeholder mark.
@@ -254,8 +272,10 @@ Task delegates to locked native tools. `PACKAGE_NETWORK=host` optionally selects
 Docker networking for environments that require it; no daemon configuration changes.
 Packaging uses the official Python build backend, pip, venv and `dpkg-deb`.
 
-CI attaches the wheel, source archive, Debian packages, native dependency wheelhouses,
+CI attaches the wheel, source archive, native dependency wheelhouses,
 compatibility reports and SHA-256 checksums after anonymous registry verification.
+`task package:debian` and `task smoke:debian` are separate optional checks. A build,
+APT, or smoke failure warns rather than blocking the wheel or its required render checks.
 Image archives are 14-day CI artifacts and are not routine release attachments.
 The shared release workflow is pinned to
 [collaboration-guidelines v3.0.0](https://github.com/Living-Proof-Labs/collaboration-guidelines/tree/v3.0.0).
@@ -276,7 +296,10 @@ not manually contributed machine claims. Each run summary and package artifact
 contains `compatibility-amd64.json` / `.md` and `compatibility-arm64.json` / `.md`.
 Published versions attach those same machine-generated reports to
 [Releases](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases).
-They record actual OS/version details, architecture, Python, installation method,
+The required reports cover wheel, source and image probes. Complete optional
+Debian install records are separate CI evidence; release notes report whether the
+exact Debian asset was published. These records cover actual OS/version details,
+architecture, Python, installation method,
 native versus emulated execution, outcome and the evidence run URL. A missing
 probe is explicitly NOT_COMPLETED, never counted as supported.
 
@@ -288,8 +311,10 @@ The jobs use `ubuntu-24.04` and `ubuntu-24.04-arm` hosts, with matching-architec
 clean distribution containers. This is native CPU testing, not QEMU emulation or
 testing on a particular Googlebook. Installation, commands, importable logic and
 removal are checked; distribution-owned dependencies remain after removal.
-Release verification installs the same candidate `all.deb` on both CPUs before
-publication, then checks anonymous downloads against the published checksums.
+When Debian is published, optional release verification installed the same candidate
+`all.deb` on both CPUs first. Without both proofs the release omits the Debian
+asset and reports why. Anonymous downloads of every attached asset are still
+checked against the published checksums.
 
 The older v1.0.0 package really is amd64/Python-3.12-specific: its private environment
 contains `rpds.cpython-312-x86_64-linux-gnu.so`. Do not force its architecture or
@@ -306,8 +331,9 @@ No changes to a user's device or system Python are performed by this project.
 
 Multi-architecture releases publish immutable version-specific `-amd64` and
 `-arm64` images, then one versioned manifest after both native checks pass.
-Published previous tags are unchanged. Check `SHA256SUMS` for the common wheel,
-source archive and `all.deb`, plus architecture-specific images and wheelhouses.
+Published previous tags are unchanged. Check Reporter’s `SHA256SUMS` for its wheel,
+source archive, `all.deb` and architecture-specific wheelhouses. Check the canonical
+Common release’s separate `SHA256SUMS` for Common inputs.
 
 ## Test results in GitHub
 
@@ -354,6 +380,14 @@ task dev:verify
 task dev:shell
 ```
 
+On a host using a TLS-inspecting proxy, set `DEV_CA_BUNDLE` to the host's PEM
+CA bundle before starting Compose or the devcontainer. It is mounted read-only;
+the released development image's `dev-ca-env.sh` combines it with the container
+trust bundle for development commands. With no override, `/dev/null` is mounted
+and normal container trust remains in effect. Both paths forward the host's
+uppercase and lowercase HTTP/HTTPS proxy and no-proxy variables. No certificate
+or credential belongs in this repository.
+
 The [devcontainer](.devcontainer/devcontainer.json) builds that same target for
 VS Code, Cursor and GitHub Codespaces. Reopen in the container; its creation hook
 runs `task setup`. Inside, use `task check`, `task test` and `task verify` directly.
@@ -377,9 +411,32 @@ the verifier's run grade in the bundle's `assessment`.
 
 ## Identify the version you are testing
 
-Version policy is supplied by released [livingproof-common v1.0.0](https://github.com/Living-Proof-Labs/livingproof-common/releases/tag/v1.0.0).
-The reporter supplies only its own package and repository context; no version
-algorithm is copied here. Build and runtime dependencies pin the same library.
+Native shared-environment CI tests the candidate with checksum-verified Living
+Proof 2.2.6 and the Common wheel selected by `uv.lock`, including both standalone
+and `livingproof capability report` commands. This replaces the older 1.5.17
+host baseline, whose exact Common 1.0.0 requirement is incompatible with the
+current Common minimum; it does not claim compatibility with that historical pair.
+
+Version policy is supplied by livingproof-common. Runtime and isolated build
+metadata declare the tested compatible minimum rather than an exact runtime pin.
+Renovate moves Common through `uv.lock` and leaves this floor alone; `uv.lock` records
+the exact selected public PyPI wheel and SHA-256 for development and release staging.
+
+A normal isolated pip source install resolves the declared build requirements
+from PyPI independently of `uv.lock`; it does not promise the locked build
+version. From a fresh directory containing one Reporter source archive:
+
+```sh
+.venv/bin/pip install ./livingproof_capability_report-*.tar.gz
+.venv/bin/livingproof-capability-report --help
+```
+
+Release staging verifies the original Common wheel against the lock and its
+immutable upstream checksum manifest. The matching Common Debian asset and
+digest come from that same locked version's immutable GitHub release. Native
+apt compatibility remains exact; no second manually maintained Debian digest
+is needed for a future dependency bump. The reporter supplies only its own
+package and repository context; no version algorithm is copied here.
 
 Run `livingproof-capability-report --version` and include both output lines in a
 problem report. For example:
@@ -443,7 +500,7 @@ publishes on GitHub Pages. Each folder in `DIR` is one run: `report.html`, `repo
 `report.md`, `report.txt`, `SHA256SUMS` and `run.json`. The command checks every checksum,
 copies the run under `ROBOT/SCENARIO/runs/RUN_ID/`, and writes:
 
-- `index.html`, the latest grade of each scenario, failures first;
+- `index.html`, the latest run of each scenario, in title order;
 - `ROBOT/SCENARIO/index.html`, the scenario's run history, and `latest/`, a redirect to the
   newest run;
 - each run's published page, with the site navigation and spec provenance added and the
@@ -520,8 +577,8 @@ stored fields.
 
 writes a PR-comment summary in Art's layout. It starts with a stable
 `<!-- livingproof-verification -->` marker so CI can update one comment in place. Then it gives
-a header (scenario, the plan's trial count, speed, pass bar, lock sha), a grade table, a plain verdict and
-"Why runs failed" bullets (each seed counted once, under its first failure). When the
+a header (scenario, the plan's trial count, speed, pass bar, lock sha), a plain verdict and a
+grade table, with no Expected, Actual or "Why runs failed" lines of the reporter's own. When the
 result's provenance says the repeats were compared, that count is labelled as repeats
 rather than `N=`, and the verdict and Passed cell are the stored agreement statement
 instead of a success rate. Per-seed tables
@@ -592,3 +649,9 @@ Absent flags keep the previous render, except that a public page no longer shows
 GitHub Actions artifact address. Markdown still lists a stored https url when no
 `path` was supplied, so an existing links file keeps its pull-request text. Rendering
 refuses a per-trial link whose status disagrees with the stored decision for that seed.
+
+The development target (used by Compose and the devcontainer) extends the
+immutable Living Proof development image pinned in `Dockerfile`. `task setup`
+still installs this Reporter checkout and its own `uv.lock` into
+`/tmp/report-venv`; it does not use a preinstalled Reporter. Host packaging,
+Debian, runtime-image and browser verification retain their existing paths.

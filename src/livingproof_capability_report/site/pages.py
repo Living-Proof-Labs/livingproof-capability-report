@@ -26,6 +26,7 @@ from .common import (
     listing_path,
     site_path,
 )
+from .details import advisory_documents, advisory_results_store
 
 ASSETS_DIR = Path(__file__).resolve().with_name("assets")
 DOCS_HOME_URL = "https://docs.livingprooflabs.com/"
@@ -174,6 +175,7 @@ def _evaluator_documents(report: object) -> list[dict]:
                     docs.append(item)
                 elif isinstance(item, list):
                     docs.extend(d for d in item if isinstance(d, dict))
+        docs.extend(advisory_documents(advisory_results_store(report)))
     summaries = report.get("summaries")
     if isinstance(summaries, list):
         for summary in summaries:
@@ -507,47 +509,6 @@ def _variant_subtitle(record: dict, variant: str) -> str:
     return f"{config} · {sim}" if sim else config
 
 
-def _record_grade(record: dict) -> str:
-    outcomes = record.get("outcome") or []
-    grades = [o.get("grade", "") for o in outcomes if isinstance(o, dict)]
-    if "FAIL" in grades:
-        return "FAIL"
-    if "INSUFFICIENT_EVIDENCE" in grades:
-        return "INSUFFICIENT_EVIDENCE"
-    if grades and all(g == "UNSUPPORTED" for g in grades):
-        return "UNSUPPORTED"
-    if "PASS" in grades:
-        return "PASS"
-    return (grades[0] if grades else "") or "UNKNOWN"
-
-
-def _grade_sort_rank(grade: str) -> int:
-    return {
-        "FAIL": 0,
-        "INSUFFICIENT_EVIDENCE": 1,
-        "PASS": 2,
-        "UNSUPPORTED": 3,
-    }.get(grade, 4)
-
-
-def _badge_label(grade: str) -> str:
-    if grade == "UNSUPPORTED":
-        return "Not supported"
-    if grade == "INSUFFICIENT_EVIDENCE":
-        return "Insufficient evidence"
-    return grade
-
-
-def _badge_html(grade: str) -> str:
-    cls = {
-        "PASS": "badge-pass",
-        "FAIL": "badge-fail",
-        "UNSUPPORTED": "badge-muted",
-        "INSUFFICIENT_EVIDENCE": "badge-warn",
-    }.get(grade, "badge-muted")
-    return f'<span class="badge {cls}">{html.escape(_badge_label(grade))}</span>'
-
-
 def _utc_time_text(created: str) -> str:
     created_dt = _stamp(created)
     return f"{created_dt.day} {created_dt.strftime('%b %Y, %H:%M')} UTC"
@@ -628,10 +589,10 @@ def _integrity_chip(
 def _chips_html(
     record: dict, prefix: str, *, linked: bool = True, extra: str = "", report: object = None
 ) -> str:
-    grade = _record_grade(record)
     evaluators = record.get("failing_evaluators") or []
     items = []
-    if grade not in ("PASS", "UNSUPPORTED") and isinstance(evaluators, list):
+    seen_ids: set[str] = set()
+    if isinstance(evaluators, list):
         for ev in evaluators:
             if not isinstance(ev, dict):
                 continue
@@ -639,6 +600,9 @@ def _chips_html(
             href = _stored_text(ev.get("href"))
             if title is None or href is None:
                 continue
+            ev_id = _stored_text(ev.get("id"))
+            if ev_id is not None:
+                seen_ids.add(ev_id)
             if ev.get("not_graded") is True:
                 items.append(
                     _integrity_chip(
@@ -660,7 +624,7 @@ def _chips_html(
             else:
                 items.append(f'<span class="chip">{html.escape(title)}</span>')
     markers = record.get("integrity_status") or []
-    if grade in ("PASS", "UNSUPPORTED") and isinstance(markers, list):
+    if isinstance(markers, list):
         for marker in markers:
             if not isinstance(marker, dict):
                 continue
@@ -668,8 +632,10 @@ def _chips_html(
             status = marker.get("status")
             if title is None or status not in MARKED_INTEGRITY_STATUSES:
                 continue
-            if _stored_text(marker.get("id")) is None:
+            marker_id = _stored_text(marker.get("id"))
+            if marker_id is None or marker_id in seen_ids:
                 continue
+            seen_ids.add(marker_id)
             items.append(
                 _integrity_chip(
                     title,
@@ -721,9 +687,6 @@ def _spec_chip_html(change: str | None) -> str:
 
 
 def _finding_html(record: dict) -> str:
-    grade = _record_grade(record)
-    if grade in ("PASS", "UNSUPPORTED"):
-        return ""
     for ev in record.get("failing_evaluators") or []:
         if isinstance(ev, dict):
             summary = _stored_text(ev.get("summary"))
@@ -835,8 +798,6 @@ def _history_page_html(
     )
     row_cards = []
     for position, record in enumerate(records):
-        grade = _record_grade(record)
-        row_class = "row is-fail" if grade in ("FAIL", "INSUFFICIENT_EVIDENCE") else "row is-pass"
         run_prefix = f"runs/{record['folder']}/"
         poster = record.get("poster")
         poster_name = (
@@ -857,9 +818,8 @@ def _history_page_html(
         )
         finding = _finding_html(record)
         row_cards.append(
-            f'<article class="{row_class}">'
+            '<article class="row">'
             '<div class="row-top">'
-            f"{_badge_html(grade)}"
             "<div>"
             f'<h2 class="title">{html.escape(scenario_title)}</h2>'
             f"{chips}{finding}"
@@ -890,8 +850,6 @@ def _history_page_html(
 
 def _index_card_html(robot: str, variant: str, records: list[dict]) -> str:
     newest = records[0]
-    grade = _record_grade(newest)
-    card_class = "card is-fail" if grade in ("FAIL", "INSUFFICIENT_EVIDENCE") else "card"
     scenario_title = _scenario_title(newest, variant)
     subtitle = _variant_subtitle(newest, variant)
     latest_href = f"{robot}/{variant}/latest/"
@@ -899,11 +857,10 @@ def _index_card_html(robot: str, variant: str, records: list[dict]) -> str:
     run_prefix = f"{robot}/{variant}/runs/{newest['folder']}/"
     chips = _chips_html(newest, run_prefix, linked=False)
     finding = _finding_html(newest)
-    card_label = f"{scenario_title}, latest report ({_badge_label(grade)})"
+    card_label = f"{scenario_title}, latest report"
     return (
-        f'<article class="{card_class}">'
+        '<article class="card">'
         '<div class="entry-main">'
-        f"{_badge_html(grade)}"
         '<div class="entry-body">'
         f'<h3 class="title"><a class="card-link" href="{html.escape(latest_href, quote=True)}" '
         f'aria-label="{html.escape(card_label, quote=True)}">{html.escape(scenario_title)}</a></h3>'
@@ -931,7 +888,6 @@ def _index_page_html(history: dict[tuple[str, str], list[dict]]) -> str:
     ordered = sorted(
         variants,
         key=lambda item: (
-            _grade_sort_rank(_record_grade(item[1][0])),
             _scenario_title(item[1][0], item[0]).lower(),
             _variant_subtitle(item[1][0], item[0]).lower(),
             item[0],
@@ -943,66 +899,12 @@ def _index_page_html(history: dict[tuple[str, str], list[dict]]) -> str:
     if total_count == 0:
         body_html = '<p class="status">No verification reports published yet.</p>'
     else:
-        fail_count = sum(1 for r in all_latest if _record_grade(r) == "FAIL")
-        insuff_count = sum(1 for r in all_latest if _record_grade(r) == "INSUFFICIENT_EVIDENCE")
-        pass_count = sum(1 for r in all_latest if _record_grade(r) == "PASS")
-        unsup_count = sum(1 for r in all_latest if _record_grade(r) == "UNSUPPORTED")
-        unknown_count = total_count - fail_count - insuff_count - pass_count - unsup_count
-
-        if fail_count:
-            noun = "result" if fail_count == 1 else "results"
-            status_line = (
-                f'<p class="status"><strong>{fail_count} latest {noun} failed.</strong> '
-                "Failing scenarios are listed first below.</p>"
-            )
-        elif all(_record_grade(r) == "PASS" for r in all_latest):
-            noun = "result" if total_count == 1 else "results"
-            Verb = "passes" if total_count == 1 else "pass"
-            status_line = f'<p class="all-pass">All {total_count} latest {noun} {Verb}.</p>'
-        else:
-            labels = {
-                "PASS": "passed",
-                "INSUFFICIENT_EVIDENCE": "insufficient evidence",
-                "UNSUPPORTED": "not supported",
-            }
-            tally = {label: 0 for label in (*labels.values(), "unknown")}
-            for rec in all_latest:
-                tally[labels.get(_record_grade(rec), "unknown")] += 1
-            summary = ", ".join(f"{c} {lbl}" for lbl, c in tally.items() if c)
-            noun = "result" if total_count == 1 else "results"
-            status_line = f'<p class="status">{total_count} latest {noun}: {summary}.</p>'
-
         scenario_noun = "scenario" if total_count == 1 else "scenarios"
-        count_parts = [f"{total_count} {scenario_noun}"]
-        if fail_count:
-            count_parts.append(f'<span class="fail-count">{fail_count} failed</span>')
-        if insuff_count:
-            count_parts.append(f'<span class="fail-count">{insuff_count} insufficient</span>')
-        if pass_count:
-            count_parts.append(f'<span class="pass-count">{pass_count} passed</span>')
-        if unsup_count:
-            count_parts.append(f'<span class="pass-count">{unsup_count} not supported</span>')
-        if unknown_count:
-            count_parts.append(f'<span class="counts">{unknown_count} unknown</span>')
-        counts_html = '<span class="count-sep">·</span>'.join(count_parts)
+        counts_html = f"{total_count} {scenario_noun}"
 
-        dots = []
         cards = []
         assert robot is not None
         for variant, records in ordered:
-            newest = records[0]
-            grade = _record_grade(newest)
-            scenario_title = _scenario_title(newest, variant)
-            pip_cls, pip_status = {
-                "FAIL": ("pip-fail", "failed"),
-                "PASS": ("pip-pass", "passed"),
-                "INSUFFICIENT_EVIDENCE": ("pip-warn", "insufficient evidence"),
-                "UNSUPPORTED": ("pip-muted", "not supported"),
-            }.get(grade, ("pip-muted", grade.lower()))
-            dots.append(
-                f'<span class="pip {pip_cls}" '
-                f'title="{html.escape(f"{scenario_title}: {pip_status}", quote=True)}"></span>'
-            )
             cards.append(_index_card_html(robot, variant, records))
 
         latest_record = max(
@@ -1017,7 +919,6 @@ def _index_page_html(history: dict[tuple[str, str], list[dict]]) -> str:
         summary_bar = (
             '<div class="summary-bar">'
             f'<div class="counts">{counts_html}</div>'
-            f'<span class="dots">{"".join(dots)}<span class="pip-more" hidden></span></span>'
             f'<span class="meta-latest">{meta_latest}</span>'
             "</div>"
         )
@@ -1027,7 +928,7 @@ def _index_page_html(history: dict[tuple[str, str], list[dict]]) -> str:
             f'<div class="stack">{"".join(cards)}</div>'
             "</section>"
         )
-        body_html = status_line + summary_bar + scenarios_section
+        body_html = summary_bar + scenarios_section
 
     masthead = (
         f"{_site_nav_html('../index.html', 'index.html', on_reports_index=True)}"
@@ -1036,7 +937,7 @@ def _index_page_html(history: dict[tuple[str, str], list[dict]]) -> str:
         f"{THEME_SWITCH}"
         "</div>"
         "<h1>Verification reports</h1>"
-        '<p class="lede">The latest result for each scenario, with failures first.</p>'
+        '<p class="lede">The latest run of each scenario.</p>'
     )
     page_title = f"{robot_title} · verification reports" if robot else "Verification reports"
     return _styled_document(

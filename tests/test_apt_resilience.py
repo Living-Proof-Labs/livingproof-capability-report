@@ -14,6 +14,7 @@ import os
 import re
 import stat
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -88,7 +89,13 @@ def run(
         **(extra or {}),
     }
     result = subprocess.run(
-        ["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True, check=False
+        ["sh", str(SCRIPT), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        # A hung apt attempt must fail the test, not hang it (#268).
+        timeout=60,
     )
     calls = [line.split(" | ") for line in log.read_text().splitlines()]
     after = (sources_dir / name).read_text()
@@ -235,5 +242,55 @@ def test_packager_image_installs_through_the_resilient_script():
 def test_clean_install_smoke_installs_through_the_resilient_script():
     smoke = (ROOT / "tools/smoke.py").read_text()
     assert "tools/apt-install.sh:/apt-install.sh:ro" in smoke
-    assert re.search(r"^sh /apt-install\.sh /packages/", smoke, re.M)
+    assert re.search(r"^[ \t]*sh /apt-install\.sh /packages/", smoke, re.M)
     assert not re.search(r"apt-get\s+(-\S+\s+)*(update|install)", smoke), smoke
+
+
+HANGING_STUB = STUB.replace(
+    'case "$uris" in *"$host"*) echo "E: Failed to fetch from $host" >&2; exit 100;; esac',
+    'case "$uris" in *"$host"*) exec sleep 600;; esac',
+)
+
+
+def test_a_silently_dropped_archive_cannot_stall_the_fallback(tmp_path):
+    """#268: when a mirror silently drops connections, one `apt-get update` can wait for
+    hours (livingproof-common PR 63 run 46431292274 hung 77 minutes after
+    `Ign:6 ... noble InRelease`). Each update attempt must be time-bounded so the
+    existing mirror fallback still runs."""
+    assert HANGING_STUB != STUB
+    started = time.monotonic()
+    result, calls, after, _ = run(
+        tmp_path,
+        os_release=UBUNTU_RELEASE,
+        sources=UBUNTU_AMD64_SOURCES,
+        arch="amd64",
+        down=["archive.ubuntu.com", "security.ubuntu.com"],
+        stub_text=HANGING_STUB,
+        extra={"LPL_APT_UPDATE_TIMEOUT": "2"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert time.monotonic() - started < 30
+    # The stub's "archive.ubuntu.com" also matches azure.archive.ubuntu.com, so the
+    # image's sources and the first fallback both hang; the script must reach the next.
+    assert len(updates(calls)) == 3
+    assert "mirrors.edge.kernel.org" in updates(calls)[-1]
+    [(_, uris)] = installs(calls)
+    assert "mirrors.edge.kernel.org" in uris
+    assert after == UBUNTU_AMD64_SOURCES
+
+
+def test_every_update_attempt_has_a_default_time_bound():
+    text = SCRIPT.read_text()
+    assert re.search(
+        r'timeout (-k [1-9][0-9]* )?"\$\{LPL_APT_UPDATE_TIMEOUT:-[1-9][0-9]*\}" apt-get', text
+    )
+
+
+def test_a_timed_out_update_is_killed_if_it_ignores_sigterm():
+    """Vera's review of livingproof-common PR 63: `timeout` without `-k` only sends
+    SIGTERM, so an apt-get that ignores it would still hang. Each update attempt
+    sends SIGKILL 10 seconds after the SIGTERM. apt-get install stays unbounded here;
+    the job's timeout-minutes covers it."""
+    text = SCRIPT.read_text()
+    assert 'timeout -k 10 "${LPL_APT_UPDATE_TIMEOUT:-120}" apt-get' in text
+    assert not re.search(r"timeout[^\n]*apt-get \$apt_options install", text)

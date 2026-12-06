@@ -47,7 +47,7 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Demo Data Hexapod" in index_text
     assert "Walk the lorem hallway demo data" in index_text
     assert "Hold the lorem pose demo data" in index_text
-    assert "History (6)" in index_text
+    assert "History (7)" in index_text
     assert "History (2)" in index_text
     assert "UTC" in index_text
     assert " ago" not in index_text.lower()
@@ -56,7 +56,7 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     run_ids = sorted(path.name for path in (hallway / "runs").iterdir() if path.is_dir())
     assert len(run_ids) >= 5
     history = (hallway / "index.html").read_text(encoding="utf-8")
-    assert "badge-pass" in history and "badge-fail" in history
+    assert "badge" not in history
 
     pages = {
         path.name: (hallway / "runs" / path.name / "index.html").read_text(encoding="utf-8")
@@ -66,8 +66,10 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
 
     inconclusive = _visible(pages["18100001"])
     assert "Mock trust check" in inconclusive
-    assert "Not graded" in inconclusive
-    assert "INCONCLUSIVE" in inconclusive
+    # The card shows only declared content: no reporter-built status or not-graded line (#228).
+    assert "Not graded" not in inconclusive
+    assert "Status: INCONCLUSIVE" not in inconclusive
+    assert "aria-label='Mock trust check, not graded'" in pages["18100001"]
 
     late = _visible(pages["18100002"])
     assert "after the run" in late
@@ -87,8 +89,8 @@ def test_docs_hook_publishes_required_card_types_and_history(tmp_path):
     assert "Default" in many_text or "Default" in many
 
     failed = _visible(pages["18100004"])
-    assert "This run can't be trusted." in failed or "This run can&#x27;t be trusted." in failed
-    assert "Failed:" in failed
+    assert "This run can't be trusted." not in failed
+    assert "This run can&#x27;t be trusted." not in failed
 
     facts = _visible(pages["18100006"])
     assert "Passed:" in facts
