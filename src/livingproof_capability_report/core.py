@@ -315,10 +315,9 @@ def render(
                 summary = f"{summary} {finding}" if summary else finding
             line = f"Run {s['system']['id']}:"
             details.append(f"{line} {summary}" if summary else line)
-        details += [
-            "Policy: " + canonical(report["policy"]),
-            "Grade revision: " + str(report.get("grade_revision", 1)),
-        ]
+        if "policy" in report:  # An ungraded bundle may have none (#271).
+            details.append("Policy: " + canonical(report["policy"]))
+        details.append("Grade revision: " + str(report.get("grade_revision", 1)))
         for decision in decisions:
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
         from . import assessments

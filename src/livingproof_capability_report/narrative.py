@@ -237,7 +237,9 @@ def markdown(report, links=None, retention=None, evidence_results=None):
     catalogs = sorted({commit_link(s["spec"]) for s in runs}) or sorted(
         {commit_link(r["spec"]) for r in results.values()}
     )
-    footer = [f"Policy {report['policy']}", "catalog " + ", ".join(catalogs)]
+    # An ungraded bundle may have no policy (#271).
+    footer = [f"Policy {report['policy']}"] if "policy" in report else []
+    footer.append("catalog " + ", ".join(catalogs))
     footer += [f"run {s['run_id']}" for s in runs if s.get("run_id")]
     note = next(
         (item for item in (legacy_evidence.mujoco_note(report, run) for run in runs) if item),
