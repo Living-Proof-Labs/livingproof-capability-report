@@ -1,0 +1,77 @@
+{
+  "format": "livingproof-evaluator-result/2.0.0",
+  "evaluator": {
+    "id": "livingproof-scenario",
+    "version": "1.0.0",
+    "execution": "deterministic",
+    "display_name": "Scenario",
+    "publisher": "Living Proof Labs",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><g stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 7L10.5 11L17.5 4\"/><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"4\"/></g><g fill=\"currentColor\"><circle cx=\"8.5\" cy=\"14.5\" r=\"1.5\"/><circle cx=\"15.5\" cy=\"14.5\" r=\"1.5\"/></g></svg>"
+  },
+  "inputs": [
+    {
+      "role": "recording",
+      "uri": "recordings/trial-01.mcap",
+      "sha256": "a6a843b45a462ddb62bf01854077792b2472cd0c883f0207a17c878c90de3fd0"
+    },
+    {
+      "role": "binding",
+      "uri": "binding.json",
+      "sha256": "2a10c161750085c813675ccf00f8768efa3d288bf8a409fc7f264f58b5335bc6"
+    },
+    {
+      "role": "scenario",
+      "uri": "scenario.json",
+      "sha256": "c48ef2292cf252d4751a0f0f0a2fbb75bcb736d166844aa9cf0a6371662f4de2"
+    },
+    {
+      "role": "manifest",
+      "uri": "run/manifest.json",
+      "sha256": "f08c8a2f0c578e8d93c7ec9ef358ea191195049e2e975a2ef66f1011b69a0ad8"
+    }
+  ],
+  "timestamps": {
+    "started_at": "2026-11-12T03:40:01Z",
+    "completed_at": "2026-11-12T03:40:02Z"
+  },
+  "scenario": {
+    "trial_id": "trial-01",
+    "steps": [
+      {
+        "id": "reach-the-exit",
+        "verdict": "PASS",
+        "summary": "The base entered the exit within 30 seconds."
+      },
+      {
+        "id": "stay-near-centerline",
+        "verdict": "FAIL",
+        "summary": "The base lateral offset from the centerline exceeded 0.5 meters."
+      },
+      {
+        "id": "stay-upright",
+        "verdict": "INCONCLUSIVE",
+        "summary": "The recording does not show whether the base height stayed above the fall height."
+      }
+    ]
+  },
+  "descriptor": {
+    "title": "Scenario",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><g stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 7L10.5 11L17.5 4\"/><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"4\"/></g><g fill=\"currentColor\"><circle cx=\"8.5\" cy=\"14.5\" r=\"1.5\"/><circle cx=\"15.5\" cy=\"14.5\" r=\"1.5\"/></g></svg>",
+    "icon_accessible_name": "Scenario",
+    "purpose": "Grades one trial's steps from its recording.",
+    "version": "1.0.0",
+    "kind": "Step grading",
+    "source": "Living Proof Labs",
+    "tier": "verdict",
+    "details_copy": "One step missed the centerline limit. One step was inconclusive.",
+    "grade": 67,
+    "findings": [
+      {
+        "text": "The base lateral offset from the centerline exceeded 0.5 meters.",
+        "severity": "Needs attention",
+        "time": "12.4 s",
+        "trial": 1
+      }
+    ]
+  }
+}

@@ -188,7 +188,6 @@ def viewer_panels(items, report, asset_root, *, layout="page-flow-v1"):
         if (
             identity.get("version") != item.evaluator_version
             or identity.get("publisher") != item.evaluator_publisher
-            or identity.get("kind") != "advisory"
         ):
             raise ValueError("Trusted viewer evaluator identity mismatch")
         selected, details = _bound_trial(document, report)

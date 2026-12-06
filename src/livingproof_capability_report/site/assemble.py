@@ -260,9 +260,10 @@ def _advisory_for_trial(report: dict, trial: str) -> list:
     results = report["source_bundle"]["results"]
     accepted = []
     for document in documents:
-        if document.get("evaluator", {}).get("kind") != "advisory":
-            continue
-        bindings = document.get("advisory", {}).get("trials")
+        payload = document.get("advisory")
+        if not isinstance(payload, dict):
+            continue  # Placed by payload: no advisory payload, no trial binding.
+        bindings = payload.get("trials")
         if bindings is None:
             continue  # A valid run-level presentation is not proof for a particular trial.
         if not isinstance(bindings, list) or not bindings:

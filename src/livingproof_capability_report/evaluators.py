@@ -40,7 +40,8 @@ TIER_LABEL = {
 }
 GRADED_STATUSES = frozenset({"COMPLETED", "ERROR"})
 ADVISORY_NOT_GRADED = "Advisory observations only; does not change the grade."
-RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/1\.\d+\.\d+$")
+# 1.x results carry ``evaluator.kind``; 2.x results carry none. Both are read by payload.
+RESULT_FORMAT = re.compile(r"^livingproof-evaluator-result/[12]\.\d+\.\d+$")
 NO_DESCRIPTOR = "No evaluator descriptor was stored."
 NO_EVALUATION = "No evaluation was stored for this run."
 NO_PROBLEMS = "No problems reported by this evaluator."
