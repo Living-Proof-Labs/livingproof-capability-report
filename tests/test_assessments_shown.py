@@ -135,11 +135,6 @@ def test_a_bundle_without_assessments_renders_as_before():
     md = render(report, "markdown")
     assert "No failed checks." in md and "**Checks**" not in md
     assert "Check stock-seed-01" not in render(report, "table")
-    # The page with assessments is the same page plus the checks block.
-    full = visible(render(fail_report(), "html"))
-    start = full.index("<div class='trial-checks'")
-    end = full.index("</ul></div>", start) + len("</ul></div>")
-    assert full[:start] + full[end:] == page
 
 
 def test_a_decision_that_stores_failures_keeps_showing_those():
@@ -151,3 +146,65 @@ def test_a_decision_that_stores_failures_keeps_showing_those():
     page = visible(render(report, "html"))
     assert "trial-checks" not in page
     assert "**Checks**" not in render(report, "markdown")
+
+
+def card(page, title):
+    """The evaluator card (tab panel) whose heading is ``title``."""
+    start = page.index(f"<div class='eval-panel'><h4>{title}</h4>")
+    return page[start : page.index("<div class='stored-run'>", start)]
+
+
+def pass_report():
+    report = copy.deepcopy(fail_report())
+    for item in report["source_bundle"]["results"][0]["assessments"]:
+        item["status"] = "PASS"
+    report["decisions"][0]["status"] = "PASS"
+    return seal(report)
+
+
+def test_a_failed_verdict_never_reads_as_satisfied():
+    """The verifier's per-step verdicts and decision are shown as stored (#401)."""
+    page = visible(render(fail_report(), "html"))
+    scenario = card(page, "Scenario")
+    assert "No problems reported" not in scenario
+    for step, summary in FAILING.items():
+        assert f"<strong>trial 1 · {step}</strong> {html.escape(summary)}" in scenario
+    for step in PASSING:
+        assert step not in scenario
+    assert scenario.count("chip chip-fail") == 2
+    assert "evaluators are satisfied" not in page and "evaluator is satisfied" not in page
+    assert (
+        "<p class='assessment-failure'>Verifier decision · trial 1: FAIL · "
+        "All declared grading verdicts for this trial</p>"
+    ) in page
+    # The mark says so too: a failing pip, never the passing tick.
+    tab = page[page.index("<summary class='eval-mark is-quiet'") :].split("</summary>", 1)[0]
+    assert "pip-fail" in tab and "no problems reported" not in tab
+
+
+def test_run_status_is_shown_apart_from_the_verdict():
+    page = visible(render(fail_report(), "html"))
+    integrity = card(page, "Run Integrity")
+    assert "<p class='meta ran-status'>Run status: COMPLETED</p>" in integrity
+    assert "verdict-step" not in integrity  # the verifier stored none for its items
+    scenario = card(page, "Scenario")
+    assert "ran-status" not in scenario  # the Scenario result stores no run status
+
+
+def test_a_passing_verdict_still_reads_as_satisfied():
+    page = visible(render(pass_report(), "html"))
+    assert "verdict-step" not in page and "<p class='assessment-failure'" not in page
+    assert "No problems reported by this evaluator." in card(page, "Scenario")
+    assert "All 2 evaluators are satisfied." in page
+    assert "ran-status" not in page
+
+
+def test_a_stored_failing_decision_is_shown_when_no_card_owns_the_step():
+    report = copy.deepcopy(fail_report())
+    for item in report["source_bundle"]["results"][0]["assessments"]:
+        item["evaluator"] = "another-evaluator"
+    seal(report)
+    page = visible(render(report, "html"))
+    assert "verdict-step" not in page
+    assert "evaluators are satisfied" not in page
+    assert "Verifier decision · trial 1: FAIL" in page
