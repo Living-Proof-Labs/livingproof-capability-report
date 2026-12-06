@@ -181,7 +181,7 @@ decision, plus per run k of N, the Wilson 95% interval, the grade and its ration
 
 `render` accepts that manifest directly and computes nothing: statuses, k, N, interval and
 grade are shown as stored. `report.json` is the same report document 1.x `grade` wrote
-(`summaries` keep the `wilson95` pair), so `report.md` and the `comment` body are
+(`summaries` keep the `wilson95` pair), so `report.md` is
 byte-identical to what 1.x produced from the same evidence. `--evidence-links` adds CI
 links (see below). A missing or malformed required field is an error naming the field
 and the result. Evidence is still checked: a stored PASS whose evidence is missing or
@@ -584,11 +584,6 @@ rather than `N=`, and the verdict and Passed cell are the stored agreement state
 instead of a success rate. Per-seed tables
 are in `<details>`, followed by a footer. Thumbnails appear only when results carry
 `provenance.assets`. `--report-url`, `--clips-url` and `--lock-diff-url` add a links row.
-
-`livingproof-capability-report comment --repo OWNER/NAME --pr N reports/*/report.md` posts the
-rendered markdown as one pull-request comment under `<!-- livingproof-capability-report -->`,
-updating that comment in place on later runs. It uses `GITHUB_TOKEN` (needs
-`pull-requests: write`) and the REST API directly; `--dry-run` posts nothing.
 
 `render MANIFEST --evidence-links FILE` (repeatable; bundle 1.1.0 manifest only) stores
 evidence links in the report under `evidence_links`, outside the source bundle, so no

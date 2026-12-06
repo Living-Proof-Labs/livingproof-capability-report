@@ -4,8 +4,8 @@ Nothing here grades. Per-result statuses come from each result's ``decision`` an
 k of N, interval and grade from the bundle's ``assessment`` (livingproof-run-assessment/0.1,
 robot-capability-specs). When that assessment stored a ``reproducibility`` object it is
 copied onto the summary; assessments that omit it keep today's summary shape. The report
-keeps the report 1.0.0 document layout that reporter 1.x wrote, so ``render`` and
-``comment`` print the same bytes; ``wilson95`` is kept. Null ``k``, ``n`` and interval
+keeps the report 1.0.0 document layout that reporter 1.x wrote, so ``render`` prints
+the same bytes; ``wilson95`` is kept. Null ``k``, ``n`` and interval
 bounds are not a success rate.
 
 A missing or malformed field is an error naming the field and the result. The one check

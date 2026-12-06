@@ -82,15 +82,6 @@ def test_markdown_names_the_expired_file_as_expired(tmp_path, retention):
     assert "Evidence kept for" not in text
 
 
-def test_the_pr_comment_carries_the_expired_markdown_phrase(tmp_path):
-    from livingproof_capability_report.comment import body
-
-    text = render(stored(example(tmp_path), [MIXED]), "markdown", retention=7)
-    posted = body([text])
-    assert "video (Evidence expired after 7 days)" in posted
-    assert "Evidence kept for" not in posted
-
-
 def test_zero_retention_is_refused(tmp_path):
     report = stored(example(tmp_path), [PRUNED])
     for fmt in ("html", "markdown"):
