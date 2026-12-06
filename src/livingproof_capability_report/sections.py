@@ -45,11 +45,19 @@ def stored_run(report, summary):
 
 
 def _seed(result, decision):
-    seed = _dict(result.get("original_result")).get("seed")
+    """The trial number that keys this result's per-trial evidence links.
+
+    Older bundles store it as ``original_result.seed`` or a ``failures[].seed``. A bundle
+    whose trials are seedless stores only ``original_result.index``, and its evidence
+    links carry that index in their ``seed`` field, so the index is the key there.
+    """
+    original = _dict(result.get("original_result"))
+    seed = original.get("seed")
     if seed is None:
         for f in _list(decision.get("failures")):
             if isinstance(f, dict) and f.get("seed") is not None:
                 return f["seed"]
+        return original.get("index")
     return seed
 
 
