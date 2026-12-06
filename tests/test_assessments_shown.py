@@ -155,7 +155,7 @@ def test_placeholder_without_a_recorded_version_is_not_shown_as_one():
 def test_a_bundle_without_assessments_renders_as_before():
     report = bare_report()
     page = visible(render(report, "html"))
-    assert "trial-checks" not in page and "Checks ·" not in page
+    assert "class='trial-checks'" not in page and "Checks ·" not in page
     md = render(report, "markdown")
     assert "No failed checks." in md and "**Checks**" not in md
     assert "Check stock-seed-01" not in render(report, "table")
@@ -285,3 +285,32 @@ def test_a_missing_run_status_shows_no_line():
     page = visible(render(seal(report), "html"))
     assert "ran-status" not in page and "Run status" not in page
     assert "verdict-step" in page  # the verdict is still shown
+
+
+def _css_font_sizes():
+    """``selector -> font-size`` from the theme's flat rules (later rules win)."""
+    from livingproof_capability_report import html_theme
+
+    css = re.sub(r"/\*.*?\*/", "", html_theme.CSS, flags=re.S)
+    sizes = {}
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        size = re.search(r"(?:^|;)\s*font-size:\s*([0-9.]+)rem\s*(?:;|$)", body.strip())
+        if size:
+            for selector in selectors.split(","):
+                sizes[" ".join(selector.split())] = float(size.group(1))
+    return sizes
+
+
+def test_the_placeholder_note_is_smaller_than_the_step_rows():
+    """The note is provenance for the list, so it is muted and smaller than its rows."""
+    page = visible(render(placeholder_report(), "html"))
+    assert "<div class='trial-checks'" in page and "<p class='meta check-note'>" in page
+    sizes = _css_font_sizes()
+    note = sizes.get(".trial-checks .check-note")
+    assert note is not None, "no font-size rule reaches the note under the Checks heading"
+    # A step row is li.check in ul.checks; with no rule of its own it has the body size.
+    row = next(
+        (sizes[s] for s in (".trial-checks .check", ".checks .check", ".check") if s in sizes),
+        sizes["body"],
+    )
+    assert note < row, (note, row)

@@ -1168,7 +1168,7 @@ time { white-space: nowrap; }
 }
 .eval-panel h4 { margin: 0 0 0.2rem; font-size: 0.95rem; color: var(--link); }
 .eval-panel .purpose, .eval-panel .more { margin: 0.35rem 0 0; }
-.eval-panel .meta, .descriptor-note { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.86rem; }
+.eval-panel .meta, .descriptor-note, .trial-checks .check-note { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.86rem; }
 /* Evaluator checklist (#166). Shape, a word and colour say each state; colour is never alone. */
 .eval-checklist { overflow-wrap: anywhere; }
 .eval-group {
