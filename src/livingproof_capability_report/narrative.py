@@ -15,7 +15,6 @@ PASS, FAIL, INSUFFICIENT, INCOMPATIBLE = "PASS", "FAIL", "INSUFFICIENT_EVIDENCE"
 ORDER = legacy_evidence.order()
 
 
-MARKER = "<!-- livingproof-verification -->"
 GRADE = {
     PASS: "✅ PASS",
     FAIL: "❌ FAIL",
@@ -112,12 +111,12 @@ def _verdict(run):
 
 
 def markdown(report, links=None, retention=None, evidence_results=None):
-    """PR-comment summary in Art's layout (review of 2026-11-01); update one comment in place."""
+    """Markdown summary in Art's layout (review of 2026-11-01)."""
     runs = report.get("summaries", [])
     # An ungraded run (no grade stored, #252) gets no verdict, grade row or failures.
     graded = [s for s in runs if "grade" in s]
     results = {r["id"]: r for r in report["source_bundle"]["results"]}
-    lines = [MARKER]
+    lines = []
     if runs:
         plans = {canonical_plan(results[s["result_ids"][0]]) for s in runs}
         for plan in sorted(plans):
