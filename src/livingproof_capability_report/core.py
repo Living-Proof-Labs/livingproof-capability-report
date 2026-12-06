@@ -323,17 +323,20 @@ def render(
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
         from . import assessments
 
+        shown = []
         for decision in decisions:
             if decision["status"] == PASS:
                 continue
-            for row in assessments.shown(results[decision["result_id"]], decision):
-                if row["status"] == PASS:
+            # A step the decision lists in ``failures`` is already in its line above.
+            listed = {f.get("check") for f in decision.get("failures") or [] if isinstance(f, dict)}
+            for row in assessments.rows(results[decision["result_id"]]):
+                if row["status"] == PASS or row["step"] in listed:
                     continue
-                by = assessments.made_by(row)
-                if row["note"]:
-                    by = f"{by} ({row['note']})" if by else row["note"]
+                shown.append(row)
                 line = f"Check {decision['result_id']} {row['step']}: {row['status']}"
-                details.append(" · ".join(x for x in (line, row["summary"], by) if x))
+                parts = (line, row["summary"], assessments.made_by(row))
+                details.append(" · ".join(x for x in parts if x))
+        details.extend(f"Note: {note}" for note in assessments.notes(shown))
         from .evaluators import advisory_text_lines
 
         details.extend(advisory_text_lines(report, evaluator_results))

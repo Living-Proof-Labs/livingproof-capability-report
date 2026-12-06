@@ -73,23 +73,28 @@ def _value(inner):
     return f"<span class='cell-value'>{inner}</span>" if inner else ""
 
 
-def _checks(result, decision):
+def _checks(result):
     """A trial's stored per-step results as a list, or empty without assessments."""
+    rows = assessments.rows(result)
     items = []
-    for row in assessments.shown(result, decision):
+    for row in rows:
         chip = html_theme.CHIP.get(row["status"], "chip")
         by = assessments.made_by(row)
-        note = f" ({esc(row['note'])})" if row["note"] else ""
-        by_html = f" <small>{esc(by)}{note}</small>" if by else ""
+        by_html = f" <small>{esc(by)}</small>" if by else ""
         summary = f" {esc(row['summary'])}" if row["summary"] else ""
         items.append(
             f"<li class='check'><span class='{chip}'>{esc(row['status'])}</span> "
             f"<strong>{esc(row['step'])}</strong>{summary}{by_html}</li>"
         )
+    if not items:
+        return ""
+    # A placeholder note is provenance for the list, shown once under its heading.
+    notes = "".join(
+        f"<p class='meta check-note'>{esc(note)}</p>" for note in assessments.notes(rows)
+    )
     return (
-        f"<ul class='checks' style='list-style:none;margin:0;padding:0'>{''.join(items)}</ul>"
-        if items
-        else ""
+        f"{notes}<ul class='checks' style='list-style:none;margin:0;padding:0'>"
+        f"{''.join(items)}</ul>"
     )
 
 
@@ -113,7 +118,7 @@ def trials(report, summary, retention=None):
         if decision.get("status") == PASS:
             chips.append(f"<li class='chip pass' title='{esc(rid)}'>{esc(label)}{links}</li>")
             continue
-        rows.append((rid, label, decision.get("status", ""), _checks(result, decision), links))
+        rows.append((rid, label, decision.get("status", ""), _checks(result), links))
     out = [f"<section class='trials'><h3>Trials · {esc(narrative._robot(summary['system']))}</h3>"]
     if rows:
         body = "".join(

@@ -12,6 +12,8 @@ in ``provenance.evaluator_version``.
 import copy
 import html
 import json
+import re
+import sys
 from pathlib import Path
 
 from livingproof_capability_report.core import digest, render
@@ -26,7 +28,10 @@ PASSING = {
     "hallway-fall": "base height 0.75 m >= 0.50 m, lowest at 8.46 s (trial 1)",
 }
 REAL = "1.12.1-dev.4"
-NOTE = f"Unreleased evaluator {REAL} at 0123abc; 0.0.0 is a placeholder"
+COMMIT = "0123456789abcdef0123456789abcdef01234567"  # a real-shaped 40-hex commit
+NOTE = f"Unreleased evaluator {REAL} at {COMMIT}; 0.0.0 is a placeholder"
+SHOWN_NOTE = f"Unreleased evaluator {REAL} at commit; 0.0.0 is a placeholder"
+HEX_RUN = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{7,40}(?![0-9A-Za-z])")
 
 
 def seal(report):
@@ -104,19 +109,38 @@ def test_fail_text_output_names_the_failing_steps():
         assert step not in text
 
 
-def test_placeholder_version_shows_the_real_version_and_the_note():
+def test_placeholder_version_shows_the_real_version_and_the_note_once():
     report = placeholder_report()
     page = visible(render(report, "html"))
     block = checks(page)
-    assert f"livingproof-scenario {REAL} ({NOTE})" in block
+    assert block.count(f"<p class='meta check-note'>{SHOWN_NOTE}</p>") == 1
+    assert block.count(f"<small>livingproof-scenario {REAL}</small>") == 4
     assert "livingproof-scenario 0.0.0" not in block
-    assert block.count("0.0.0") == len(report["source_bundle"]["results"][0]["assessments"])
+    assert block.count("0.0.0") == 1  # only inside the note, never as a version
     md = render(report, "markdown")
-    assert f"| livingproof-scenario {REAL} ({NOTE}) |" in md
+    assert f"| livingproof-scenario {REAL} |" in md and md.count(SHOWN_NOTE) == 1
     assert "livingproof-scenario 0.0.0" not in md
     text = render(report, "table")
-    assert f"livingproof-scenario {REAL} ({NOTE})" in text
+    assert f"livingproof-scenario {REAL}" in text and text.count(f"Note: {SHOWN_NOTE}") == 1
     assert "livingproof-scenario 0.0.0" not in text
+
+
+def test_a_commit_id_in_the_note_is_never_shown():
+    """The verifier's note carries the real commit; no 7 to 40 hex run is shown from it."""
+    report = placeholder_report()
+    assert COMMIT in json.dumps(report["source_bundle"])
+    outputs = {
+        "html": visible(render(report, "html")),
+        "markdown": render(report, "markdown"),
+        "table": render(report, "table"),
+    }
+    for fmt, body in outputs.items():
+        for size in (40, 12, 7):
+            assert COMMIT[:size] not in body, (fmt, size)
+        assert SHOWN_NOTE in body, fmt
+    notes = re.findall(r"<p class='meta check-note'>([^<]*)</p>", outputs["html"])
+    assert notes and not any(HEX_RUN.search(note) for note in notes)
+    assert not HEX_RUN.search(SHOWN_NOTE)
 
 
 def test_placeholder_without_a_recorded_version_is_not_shown_as_one():
@@ -137,15 +161,39 @@ def test_a_bundle_without_assessments_renders_as_before():
     assert "Check stock-seed-01" not in render(report, "table")
 
 
-def test_a_decision_that_stores_failures_keeps_showing_those():
+def test_a_legacy_bundle_with_failures_and_assessments_shows_its_failing_steps():
+    """Older bundles store decision.failures and assessments. The HTML draws no failures[]
+    (#229), so the stored step results are what names the failing checks there."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_sections import bundle, report as legacy_report
+
+    stored = legacy_report(bundle("t1"))
+    failing = [d for d in stored["decisions"] if d["status"] == "FAIL"]
+    assert failing and all(d["failures"] for d in failing)
+    results = {r["id"]: r for r in stored["source_bundle"]["results"]}
+    page = visible(render(stored, "html"))
+    for decision in failing:
+        rid = decision["result_id"]
+        block = page.split(f"<div class='trial-checks' data-result='{rid}'>", 1)[1]
+        block = block.split("</ul></div>", 1)[0]
+        for item in results[rid]["assessments"]:
+            if item["status"] == "FAIL":
+                step = item["id"].rsplit("/", 1)[-1]
+                assert f"<strong>{step}</strong> {html.escape(item['rationale'])}" in block
+
+
+def test_markdown_does_not_repeat_a_step_already_in_failures():
     report = copy.deepcopy(fail_report())
     report["decisions"][0]["failures"] = [
         {"check": "hallway-lateral-limit", "observed": 0.6, "limit": 0.49, "unit": "m",
          "t": 10.46, "seed": 1}
     ]  # fmt: skip
     page = visible(render(report, "html"))
-    assert "trial-checks" not in page
-    assert "**Checks**" not in render(report, "markdown")
+    for step in FAILING:
+        assert f"<strong>{step}</strong>" in checks(page)  # HTML lists every step
+    md = render(report, "markdown")
+    assert "| trial 1 | hallway-wall-contact | FAIL |" in md
+    assert "| trial 1 | hallway-lateral-limit |" not in md
 
 
 def card(page, title):
@@ -208,3 +256,32 @@ def test_a_stored_failing_decision_is_shown_when_no_card_owns_the_step():
     assert "verdict-step" not in page
     assert "evaluators are satisfied" not in page
     assert "Verifier decision · trial 1: FAIL" in page
+
+
+def _integrity(report):
+    for doc in report["source_bundle"]["results"][0]["evaluator_results"]:
+        if "integrity" in doc:
+            return doc["integrity"]["run"]
+    raise AssertionError("no integrity result")
+
+
+def test_run_status_is_the_bundle_value_verbatim():
+    report = copy.deepcopy(fail_report())
+    _integrity(report)["test_system_status"] = "INCONCLUSIVE"
+    page = visible(render(seal(report), "html"))
+    lines = re.findall(r"<p class='meta ran-status'>Run status: ([^<]*)</p>", page)
+    assert lines == ["INCONCLUSIVE"]
+    stored = {
+        doc["integrity"]["run"]["test_system_status"]
+        for doc in report["source_bundle"]["results"][0]["evaluator_results"]
+        if "integrity" in doc
+    }
+    assert set(lines) <= stored
+
+
+def test_a_missing_run_status_shows_no_line():
+    report = copy.deepcopy(fail_report())
+    del _integrity(report)["test_system_status"]
+    page = visible(render(seal(report), "html"))
+    assert "ran-status" not in page and "Run status" not in page
+    assert "verdict-step" in page  # the verdict is still shown
