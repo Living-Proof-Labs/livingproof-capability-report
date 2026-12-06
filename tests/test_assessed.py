@@ -213,27 +213,6 @@ def test_golden_reports_are_byte_identical(tmp_path):
             r.pop("decision")
         source["producer"]["commit"] = theirs["source_bundle"]["producer"]["commit"]
         assert source == theirs["source_bundle"], config
-    empty = tmp_path / "comments.json"
-    empty.write_text("[]")
-    for robot in ("unitree-g1", "unitree-go1", "booster-t1"):
-        reports = sorted(str(p) for p in tmp_path.glob(f"{robot}-*/report.md"))
-        out = runner.invoke(
-            cli,
-            [
-                "comment",
-                "--repo",
-                "Living-Proof-Labs/example",
-                "--pr",
-                "1",
-                "--dry-run",
-                "--comments",
-                str(empty),
-                *reports,
-            ],
-        )
-        assert out.exit_code == 0, out.output
-        expected = (golden / f"comment-{robot}.md").read_bytes()
-        assert sha(legacy_provenance(out.output).encode()) == sha(expected), robot
 
 
 @pytest.mark.parametrize("grade", [["PASS"], {"grade": "PASS"}, 1])

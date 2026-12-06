@@ -1,4 +1,4 @@
-"""The pull-request comment and the text report add no outcome lines of their own (#233).
+"""The Markdown and text reports add no outcome lines of their own (#233).
 
 The reporter used to write "**Expected:**" (the catalog mission), "**Actual · <robot>:**"
 and "  Actual:" (its own failure count and primary-failure wording), and "Why runs
@@ -12,7 +12,6 @@ import pytest
 from test_hallway import example, stored
 from test_sections import bundle, report
 
-from livingproof_capability_report import comment
 from livingproof_capability_report.core import render
 
 REPORTER_LINES = (
@@ -39,8 +38,6 @@ def test_failed_runs_carry_no_expected_actual_or_failure_bullets(tmp_path, fmt):
     for name, failed in _failed_reports(tmp_path):
         assert failed["summaries"][0]["grade"] == "FAIL", name
         text = render(failed, fmt)
-        bodies = [text, comment.body([text])] if fmt == "markdown" else [text]
-        for body in bodies:
-            for line in REPORTER_LINES:
-                assert line not in body, (name, fmt, line)
+        for line in REPORTER_LINES:
+            assert line not in text, (name, fmt, line)
         assert "overall FAIL" in text, (name, fmt)

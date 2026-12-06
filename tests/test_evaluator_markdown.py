@@ -1,4 +1,4 @@
-"""The Markdown report and PR comment name the evaluators that contributed (#55).
+"""The Markdown report names the evaluators that contributed (#55).
 
 Built from each evaluator result's descriptor: its title, plus its version when
 known. Problems are mentioned only when an evaluator reported some. A bundle with no

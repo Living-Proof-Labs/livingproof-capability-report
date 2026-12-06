@@ -223,11 +223,10 @@ _OF_N = re.compile(r"\b\d+ of \d+\b")
 
 
 def test_text_summaries_never_say_k_of_n_or_quote_the_interval(tmp_path):
-    """Markdown, the terminal run line and the PR-comment body share these words.
+    """Markdown and the terminal run line share these words.
 
     A rounded 100% is not written as complete success. Zero trials add no percentage.
     """
-    from livingproof_capability_report import comment
     from test_hallway import example, stored
 
     reports = [report(bundle(name)) for name in ("g1", "go1", "t1")]
@@ -235,8 +234,7 @@ def test_text_summaries_never_say_k_of_n_or_quote_the_interval(tmp_path):
     for stored_report in reports:
         markdown = render(stored_report, "markdown")
         terminal = render(stored_report, "table")
-        posted = comment.body([markdown])
-        for label, text in (("markdown", markdown), ("terminal", terminal), ("comment", posted)):
+        for label, text in (("markdown", markdown), ("terminal", terminal)):
             assert _OF_N.search(text) is None, label
         assert "95% interval" not in markdown
         assert "95% interval" not in terminal
