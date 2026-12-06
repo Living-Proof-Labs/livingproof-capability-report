@@ -180,8 +180,12 @@ def test_hallway_reports_match_v3_7_0(name):
 
         return re.sub(r"<table class='failed'>.*?</table>", table, s, flags=re.S)
 
+    def strip_stored_checks(s):
+        """The stored per-step results under the trials table (#401) are not in v3.7.0."""
+        return re.sub(r"<div class='trial-checks'.*?</ul></div>", "", s, flags=re.S)
+
     normalized_html = (
-        strip_failed_labels(strip_style(legacy_provenance(html)))
+        strip_failed_labels(strip_style(legacy_provenance(strip_stored_checks(html))))
         .replace("<p class='run-time is-missing'>Time not recorded</p>", "")
         .replace("<p class='meta is-missing'>Time not recorded</p>", "")
         # The details row (#162) holds only the missing graded time on these fixtures.

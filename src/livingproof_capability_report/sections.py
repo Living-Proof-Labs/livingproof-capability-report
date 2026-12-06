@@ -10,7 +10,7 @@ it, rather than being recomputed.
 
 import html
 
-from . import narrative
+from . import assessments, html_theme, narrative
 from .links import html_links
 
 PASS, FAIL = narrative.PASS, narrative.FAIL
@@ -73,6 +73,31 @@ def _value(inner):
     return f"<span class='cell-value'>{inner}</span>" if inner else ""
 
 
+def _checks(result):
+    """A trial's stored per-step results as a list, or empty without assessments."""
+    rows = assessments.rows(result)
+    items = []
+    for row in rows:
+        chip = html_theme.CHIP.get(row["status"], "chip")
+        by = assessments.made_by(row)
+        by_html = f" <small>{esc(by)}</small>" if by else ""
+        summary = f" {esc(row['summary'])}" if row["summary"] else ""
+        items.append(
+            f"<li class='check'><span class='{chip}'>{esc(row['status'])}</span> "
+            f"<strong>{esc(row['step'])}</strong>{summary}{by_html}</li>"
+        )
+    if not items:
+        return ""
+    # A placeholder note is provenance for the list, shown once under its heading.
+    notes = "".join(
+        f"<p class='meta check-note'>{esc(note)}</p>" for note in assessments.notes(rows)
+    )
+    return (
+        f"{notes}<ul class='checks' style='list-style:none;margin:0;padding:0'>"
+        f"{''.join(items)}</ul>"
+    )
+
+
 def trials(report, summary, retention=None):
     """#40 trial list: each non-passing trial with its stored status and evidence links,
     passes as chips. The reporter writes no failure wording or column of its own (#231)."""
@@ -93,17 +118,26 @@ def trials(report, summary, retention=None):
         if decision.get("status") == PASS:
             chips.append(f"<li class='chip pass' title='{esc(rid)}'>{esc(label)}{links}</li>")
             continue
-        rows.append(
-            f"<tr><td data-label='Trial' title='{esc(rid)}'>{esc(label)}</td>"
-            f"<td data-label='Status'>{esc(decision.get('status', ''))}</td>"
-            f"<td data-label='Evidence'>{_value(links.strip())}</td></tr>"
-        )
+        rows.append((rid, label, decision.get("status", ""), _checks(result), links))
     out = [f"<section class='trials'><h3>Trials · {esc(narrative._robot(summary['system']))}</h3>"]
     if rows:
+        body = "".join(
+            f"<tr><td data-label='Trial' title='{esc(rid)}'>{esc(label)}</td>"
+            f"<td data-label='Status'>{esc(status)}</td>"
+            f"<td data-label='Evidence'>{_value(links.strip())}</td></tr>"
+            for rid, label, status, _, links in rows
+        )
         out.append(
             "<table class='failed'><thead><tr><th>Trial</th><th>Status</th>"
-            "<th>Evidence</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
+            f"<th>Evidence</th></tr></thead><tbody>{body}</tbody></table>"
         )
+        # Each listed trial's stored per-step results, under the table so its columns stay.
+        for rid, label, _, checks, _ in rows:
+            if checks:
+                out.append(
+                    f"<div class='trial-checks' data-result='{esc(rid)}'>"
+                    f"<p>Checks · {esc(label)}</p>{checks}</div>"
+                )
     if chips:
         out.append("<p>Passed:</p><ul class='chips'>" + "".join(chips) + "</ul>")
     out.append("</section>")

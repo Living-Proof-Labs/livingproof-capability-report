@@ -41,7 +41,10 @@ def test_every_trial_keeps_its_stored_decision_and_no_failure_wording(name, fail
     assert statuses == expected
     if failed is not None:
         assert len(statuses) == failed
-    assert not HALLWAY.search(trials), HALLWAY.search(trials)
+    # The stored step rationales (#401) are the evaluator's own text, not reporter wording.
+    own = re.sub(r"<div class='trial-checks'.*?</ul></div>", "", trials, flags=re.S)
+    assert "class='trial-checks'" in trials and "class='trial-checks'" not in own
+    assert not HALLWAY.search(own), HALLWAY.search(own)
     assert "Primary failure" not in trials
     assert "data-label='Primary failure" not in trials
     assert "class='muted'>then " not in trials

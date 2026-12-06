@@ -189,7 +189,8 @@ def markdown(report, links=None, retention=None, evidence_results=None):
                 f"<details><summary>Per-{name} failures · {_robot(s['system'])}</summary>",
                 "",
             ]
-            if not s["failures"]:
+            checks = _check_lines(report, s, results)
+            if not s["failures"] and not checks:
                 lines.append("No failed checks.")
             by_check = {}
             for f in s["failures"]:
@@ -219,6 +220,8 @@ def markdown(report, links=None, retention=None, evidence_results=None):
                         for f in items
                     ]
                 lines.append("")
+            if checks:
+                lines += checks + [""]
             lines.append("</details>")
     others = [
         d for d in report["decisions"] if not any(d["result_id"] in s["result_ids"] for s in runs)
@@ -248,6 +251,53 @@ def markdown(report, links=None, retention=None, evidence_results=None):
     if notes:
         lines += ["", "<sub>" + " ".join(notes) + "</sub>"]  # own paragraph, one line
     return "\n".join(lines) + "\n"
+
+
+def _cell(value):
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def _check_lines(report, summary, results):
+    """Stored per-step results that did not pass, for each trial that did not (or []).
+
+    A step the trial's decision already lists in ``failures`` is in the table above, so it
+    is not repeated here. A placeholder note is shown once, under the table.
+    """
+    from . import assessments, sections
+
+    status = {d["result_id"]: d["status"] for d in report["decisions"]}
+    decisions = {d["result_id"]: d for d in report["decisions"]}
+    rows, shown = [], []
+    for rid in summary["result_ids"]:
+        if status.get(rid) == PASS or rid not in results:
+            continue
+        result = results[rid]
+        decision = decisions.get(rid, {})
+        listed = {f.get("check") for f in decision.get("failures") or [] if isinstance(f, dict)}
+        seed = sections._seed(result, decision)
+        trial = f"{repeat_name(result)} {seed}" if seed is not None else rid
+        for row in assessments.rows(result):
+            if row["status"] == PASS or row["step"] in listed:
+                continue  # The comment names the checks that did not pass; the page lists all.
+            shown.append(row)
+            rows.append(
+                f"| {_cell(trial)} | {_cell(row['step'])} | {_cell(row['status'])} | "
+                f"{_cell(row['summary'])} | {_cell(assessments.made_by(row))} |"
+            )
+    if not rows:
+        return []
+    return [
+        "**Checks**",
+        "",
+        "| Trial | Step | Status | Summary | Evaluator |",
+        "|---|---|---|---|---|",
+        *rows,
+        *(
+            ["", *(_cell(note) for note in assessments.notes(shown))]
+            if assessments.notes(shown)
+            else []
+        ),
+    ]
 
 
 def canonical_plan(result):

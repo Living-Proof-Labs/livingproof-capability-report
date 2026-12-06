@@ -321,6 +321,22 @@ def render(
         ]
         for decision in decisions:
             details.append(json.dumps(decision, ensure_ascii=True, sort_keys=True))
+        from . import assessments
+
+        shown = []
+        for decision in decisions:
+            if decision["status"] == PASS:
+                continue
+            # A step the decision lists in ``failures`` is already in its line above.
+            listed = {f.get("check") for f in decision.get("failures") or [] if isinstance(f, dict)}
+            for row in assessments.rows(results[decision["result_id"]]):
+                if row["status"] == PASS or row["step"] in listed:
+                    continue
+                shown.append(row)
+                line = f"Check {decision['result_id']} {row['step']}: {row['status']}"
+                parts = (line, row["summary"], assessments.made_by(row))
+                details.append(" · ".join(x for x in parts if x))
+        details.extend(f"Note: {note}" for note in assessments.notes(shown))
         from .evaluators import advisory_text_lines
 
         details.extend(advisory_text_lines(report, evaluator_results))

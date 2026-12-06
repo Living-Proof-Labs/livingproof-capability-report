@@ -716,6 +716,8 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
             pip = ""
         elif errored:
             pip = f"<span class='pip pip-fail' aria-hidden='true'>{_CROSS}</span>"
+        elif view.get("verdict_rows") and not speaking:
+            pip = f"<span class='pip pip-fail' aria-hidden='true'>{_CROSS}</span>"
         elif speaking or ungraded:
             pip = ""
         else:
@@ -723,7 +725,9 @@ def _mark(view, group, column, anchor=None, *, show_time=True):
         face = f"{_icon_html(view)}{pip}"
         klass = f"eval-mark {state}{' is-error' if errored else ''}"
     accessible = view["accessible_name"]
-    if _no_problems(view):
+    if view.get("verdict_rows") and not speaking:
+        accessible = f"{view['title']}: the verifier recorded a verdict that did not pass"
+    elif _no_problems(view):
         accessible = f"{view['title']}, no problems reported by this evaluator"
     elif _is_not_graded(view) and not speaking:
         accessible = f"{view['title']}, not graded"
@@ -844,6 +848,28 @@ def _checklist(view):
     return f"<div class='eval-checklist'>{''.join(bits)}</div>"
 
 
+def _verdict_block(view):
+    """The verifier's stored verdicts that did not pass for this evaluator's items (#401).
+
+    Step, stored status and stored rationale, as the bundle's assessments carry them.
+    Nothing is rolled up here, and it is apart from the run status the evaluator reports.
+    """
+    rows = view.get("verdict_rows") or []
+    if not rows:
+        return ""
+    items = "".join(
+        f"<li class='verdict-step'><span class='{html_theme.CHIP.get(r['status'], 'chip')}'>"
+        f"{esc(r['status'])}</span> <strong>{esc(r['trial'])} · {esc(r['step'])}</strong>"
+        + (f" {esc(r['summary'])}" if r["summary"] else "")
+        + "</li>"
+        for r in rows
+    )
+    return (
+        "<div class='eval-verdict'><h5 class='eval-group'>Verifier verdict</h5>"
+        f"<ul class='verdict-steps' style='list-style:none;margin:0;padding:0'>{items}</ul></div>"
+    )
+
+
 def _panel(view, *, show_time=True):
     bits = [f"<h4>{esc(view['title'])}</h4>"]
     if view.get("not_graded"):
@@ -853,6 +879,11 @@ def _panel(view, *, show_time=True):
         bits.append(f"<p class='purpose'>{esc(view['purpose'])}</p>")
     if view.get("summary"):
         bits.append(f"<p class='more'>{esc(view['summary'])}</p>")
+    if view.get("ran_status"):
+        bits.append(f"<p class='meta ran-status'>Run status: {esc(view['ran_status'])}</p>")
+    verdict = _verdict_block(view)
+    if verdict:
+        bits.append(verdict)
     checklist = _checklist(view)
     if checklist:
         bits.append(checklist)
@@ -872,12 +903,16 @@ def _panel(view, *, show_time=True):
 
 
 def _no_problems(view):
-    """A quiet non-advisory card: its tick means only that it reported no problems (#207)."""
+    """A quiet non-advisory card: its tick means only that it reported no problems (#207).
+
+    Never when the verifier stored a verdict that did not pass for this evaluator's items.
+    """
     return not (
         view["findings"]
         or view.get("advisory")
         or _is_not_graded(view)
         or view.get("integrity_error")
+        or view.get("verdict_rows")
     )
 
 
@@ -963,9 +998,24 @@ def _finding_meta(finding):
     return f"<p class='finding-meta'>{esc(' · '.join(parts))}</p>"
 
 
-def _callouts(views, *, quiet):
+def _decision_lines(decisions):
+    """The verifier's stored decisions that did not pass, as stored, one line per reason."""
+    grouped = {}
+    for item in decisions:
+        grouped.setdefault((item["status"], item["reason"]), []).append(item["trial"])
+    return "".join(
+        f"<p class='assessment-failure'>Verifier decision · {esc(', '.join(trials))}: "
+        f"{esc(status)}{' · ' + esc(reason) if reason else ''}</p>"
+        for (status, reason), trials in grouped.items()
+    )
+
+
+def _callouts(views, *, quiet, decisions=()):
     rows = order_findings(views)
+    stored = _decision_lines(decisions)
     if not rows:
+        if stored:
+            return stored
         if quiet and not any(_is_not_graded(view) or view.get("integrity_error") for view in views):
             return f"<p class='callout-ok'>{esc(all_quiet_line(len(views)))}</p>"
         return ""
@@ -984,6 +1034,7 @@ def _callouts(views, *, quiet):
             f"{_finding_text(finding)}</p>{_finding_meta(finding)}</div></li>"
         )
     bits.append("</ul>")
+    bits.append(stored)
     return "".join(bits)
 
 
@@ -1032,7 +1083,9 @@ _TABS_SCRIPT = (
 )
 
 
-def render_marks(views, *, group="eval-marks", quiet=False, anchors=False, show_time=True):
+def render_marks(
+    views, *, group="eval-marks", quiet=False, anchors=False, show_time=True, decisions=()
+):
     """The tabs and panels. With ``anchors``, each tab also gets ``id="evaluator-<id>"``."""
     ordered = order_marks(views)
     tabs, panels = [], []
@@ -1055,7 +1108,11 @@ def render_marks(views, *, group="eval-marks", quiet=False, anchors=False, show_
         f"style='--eval-count:{len(tabs) or 1}'>{''.join(tabs)}</div>"
         f"<div class='eval-tabpanels'>{''.join(panels)}</div>"
         f"{_TABS_SCRIPT}</div>"
-        + _callouts([view for view in ordered if not view.get("advisory")], quiet=quiet)
+        + _callouts(
+            [view for view in ordered if not view.get("advisory")],
+            quiet=quiet,
+            decisions=decisions,
+        )
     )
 
 
@@ -1105,6 +1162,54 @@ def render_example_card(
     )
 
 
+def _attach_verdicts(report, runs, views):
+    """Hand each card the verifier's stored non-passing verdicts for its own items.
+
+    A step verdict is an entry of ``results[].assessments`` whose ``evaluator`` is the
+    card's evaluator id. It is copied as stored: step, status, rationale. The decisions
+    that did not pass are returned as stored (status and reason). Nothing is rolled up
+    or recomputed. A card that gets a verdict also shows the run status it reported,
+    apart from that verdict. Returns the non-passing decisions of these runs.
+    """
+    from . import assessments, narrative, sections
+
+    results = {
+        r["id"]: r for r in report["source_bundle"]["results"] if isinstance(r, dict) and "id" in r
+    }
+    stored = {
+        d["result_id"]: d
+        for d in report.get("decisions") or []
+        if isinstance(d, dict) and "result_id" in d
+    }
+    by_evaluator, decisions = {}, []
+    for summary in runs:
+        for rid in summary.get("result_ids") or []:
+            result = results.get(rid)
+            if not result:
+                continue
+            decision = stored.get(rid, {})
+            seed = sections._seed(result, decision)
+            trial = f"{narrative.repeat_name(result)} {seed}" if seed is not None else rid
+            for row in assessments.rows(result):
+                if row["status"] != "PASS" and row["evaluator"]:
+                    by_evaluator.setdefault(row["evaluator"], []).append({**row, "trial": trial})
+            status = decision.get("status")
+            if isinstance(status, str) and status != "PASS":
+                reason = decision.get("reason")
+                decisions.append(
+                    {"trial": trial, "status": status, "reason": reason if reason else ""}
+                )
+    for view in views:
+        rows = by_evaluator.get(view["identity"])
+        if rows:
+            view["verdict_rows"] = rows
+    if any(view.get("verdict_rows") for view in views):
+        for view in views:
+            if view.get("status"):
+                view["ran_status"] = view["status"]
+    return decisions
+
+
 def summary_front(report, evidence_results=None, *, presentations=(), viewer_panels=None):
     """Visible ring and marks. A mark shows only what its evaluator declared (#207)."""
     runs = [summary for summary in report.get("summaries") or [] if isinstance(summary, dict)]
@@ -1128,8 +1233,10 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
     if not views and not runs:
         return ""
     # Quiet means no evaluator reported a finding. The reporter does not call a run
-    # failed on its own (#226).
-    quiet = not any(view["findings"] for view in views)
+    # failed on its own (#226). A verdict the verifier stored (a per-step assessment or a
+    # decision that did not pass) is shown as stored and is never called satisfied (#401).
+    decisions = _attach_verdicts(report, runs, views)
+    quiet = not any(view["findings"] for view in views) and not decisions
     run_times = [_run_completed_at(report, summary) for summary in runs]
     valid_run_times = [dt for dt in run_times if dt is not None]
     latest_run_dt = max(valid_run_times) if valid_run_times else None
@@ -1140,7 +1247,7 @@ def summary_front(report, evidence_results=None, *, presentations=(), viewer_pan
     )
     # No evaluator results means no cards: the reporter makes up no placeholder (#207).
     marks = (
-        render_marks(views, group="run-evaluators", quiet=quiet, anchors=True)
+        render_marks(views, group="run-evaluators", quiet=quiet, anchors=True, decisions=decisions)
         if views
         else f'<p class="no-evaluation" role="status">{esc(NO_EVALUATION)}</p>'
     )
