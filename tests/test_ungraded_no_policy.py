@@ -119,3 +119,17 @@ def test_a_graded_bundle_still_needs_both(key):
     state = {r["id"]: {e["id"]: "verified" for e in r["evidence"]} for r in graded["results"]}
     with pytest.raises(ValueError, match=f"missing required field '{key}'"):
         assessed.report_from_bundle({"bundle": graded, "evidence_state": state})
+
+
+@pytest.mark.parametrize("policy", [None, {"id": "all-required-v1", "version": "1.0.0"}])
+def test_the_grade_revision_is_written_with_or_without_a_policy(tmp_path, policy):
+    manifest = _ungraded(tmp_path)
+    if policy is not None:
+        bundle = json.loads(manifest.read_text())
+        bundle["assessment"]["policy"] = policy
+        bundle["assessment"]["aggregation"] = {"id": "k-of-n-wilson95", "version": "1.0.0"}
+        manifest.write_text(json.dumps(bundle))
+    report = _report(manifest)
+    assert ("policy" in report) is (policy is not None)
+    assert "Grade revision: 1" in render(report, "table").splitlines()
+    assert "<dt>Grade revision</dt><dd>1</dd>" in render(report, "html")
