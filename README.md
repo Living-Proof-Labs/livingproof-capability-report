@@ -575,8 +575,7 @@ stored fields.
 
     livingproof-capability-report render bundle/manifest.json --format markdown -o summary.md
 
-writes a PR-comment summary in Art's layout. It starts with a stable
-`<!-- livingproof-verification -->` marker so CI can update one comment in place. Then it gives
+writes a Markdown summary in Art's layout. It gives
 a header (scenario, the plan's trial count, speed, pass bar, lock sha), a plain verdict and a
 grade table, with no Expected, Actual or "Why runs failed" lines of the reporter's own. When the
 result's provenance says the repeats were compared, that count is labelled as repeats

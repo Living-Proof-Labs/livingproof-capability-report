@@ -42,9 +42,9 @@ def test_markdown_follows_arts_layout(tmp_path):
     md = render(stored(example(tmp_path)), "markdown")
     assert legacy_provenance(md) == (EXPECTED / "report.md").read_text()
     lines = md.splitlines()
-    assert lines[0] == "<!-- livingproof-verification -->"  # 1: stable marker
+    assert "<!--" not in md  # 1: no hidden comment marker (capability-verifier#443)
     assert "draft" not in md.lower()
-    assert lines[1] == (
+    assert lines[0] == (
         "## walk-hallway@0.1.0 · N=20 · 0.50 m/s · pass bar 90% · "
         "`verification.lock.json @ abcdef1`"
     )  # 2: header

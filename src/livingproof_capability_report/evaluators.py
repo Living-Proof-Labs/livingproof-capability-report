@@ -1269,7 +1269,7 @@ def _plain(value):
 
 
 def markdown_line(report, evidence_results=None):
-    """``**Evaluators:** Title version · ...`` for the Markdown report and PR comment.
+    """``**Evaluators:** Title version · ...`` for the Markdown report.
 
     Built from each contributing evaluator's descriptor (title, and version where
     known), in the same order as the HTML marks. An evaluator's problems (findings)

@@ -37,7 +37,7 @@ VENDORED = {
 }
 # both() with advisory results and no provenance or not-run record.
 TODAY = {
-    "markdown": "476c6bcfb232bfd3b71ddc94cf9ddeaa3df3e1938c2234696fd6083f016f6b39",
+    "markdown": "c836ba813a7ff85b179a4a7e2ef40c2ad5c75bebbb6ccbc2abf42c31ef78c6b3",
     "table": "2c51dbaf92acfa4cc7669749168b3e34a994ac66ac49e299cd7bba2b0436ed8b",
 }
 CHECK_PATH = "M3.2 8.2 6.1 11.1 12.8 4.4"
